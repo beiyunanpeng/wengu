@@ -9,6 +9,17 @@
 
 ### Added
 
+- **P6-6 背诵页课标词表灌库入口 + 家长只读预览（零迁移、零新依赖）**（2026-11-28，实际基线
+  `origin/main` `6d9efd9`，已实现待审，界面人工验收待补）：
+  新增 `GET /api/recitations/seed-vocab/preview`（家长门、调用时热 band、可见词数、英语 seed
+  已灌数、缺词表/坏结构 200 降级）与背诵页家长区块；POST 显式使用 120 秒超时，含确认、同步防抖、
+  六计数回执、三种 409 差异文案及超时后的安全幂等重试提示。`ItemView` / `RecitationItem`
+  字段集合不变，不做富词卡、词表详情、source 徽标或后台任务。
+  新增后端 6 条与前端 8 条测试；12 个蕴含靶全部基线绿→变异红→恢复绿，恢复后 SHA-256 一致。
+  真实 seed + 临时库 band=9 首灌 `seen=created=1775 / null_answer=17` **5.871s**，幂等重跑
+  `created=0 / duplicate_exact=1775` **0.367s**。后端全量 **1043 passed**（基线 1037 + 6）、
+  Ruff 全绿、迁移/EOL/文档守卫 35 passed；前端 **69 tests / 0 fail**、tsc 与 build 绿。
+  内置浏览器无法附着可见视口，未取得界面回执与截图；不得将本条的自动验证视为渲染层人工验收。
 - **P6-5 家长灌库触发端点（`POST /api/recitations/seed-vocab`；零迁移、零新依赖、零 service/seed 改动）**（2026-11-28，基线 `origin/main` `9374bc8`，已交付待审）：
   新增家长专属无请求体写端点，响应仅 `band / seen / created / duplicate_exact /
   duplicate_casefold / null_answer` 六计数。写事务前依次校验 Alembic head（含空库无

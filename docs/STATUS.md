@@ -1,9 +1,9 @@
 # STATUS.md — 开发计划与完成情况
 
-> 快照日期：2026-11-28（**P6-5 家长灌库触发端点已合并 PR #81 → main `c23480c`**；P6-4 课标词表灌库服务已合并 PR #80 → main `cdf90fe`，Phase 6 背单词数据层收官；P6-3 已合并 PR #79 → `a46b4a8`，P6-1 已合并 PR #78 → `118c7e8`，P5-20 已合并 PR #77 → `da2a718`，P6-2 已合并 PR #76 → `10f731b`）
-> 基线：`origin/main` = `c23480c`（P6-5 合并）；P6-5 / PR #81 → `c23480c`、P6-4 / PR #80 → `cdf90fe`、P6-3 / PR #79 → `a46b4a8`、P6-1 / PR #78 → `118c7e8`、P5-20 / PR #77 → `da2a718`、P6-2 / PR #76 → `10f731b`、P5-19 / PR #75 → `e951e80`、P3-5 / PR #74 → `1478476` 已合并
-> 全量测试：**1037 passed**（2026-11-28，开工基线 1028 + 本票新增 9；PR #81 CI 三 job 全绿 api 5m17s；审核方实跑的 `f164fda` 与合并树 `c23480c` tree 同为 `4a38365`，即合并后 main 复跑同数）
-> `ruff check --no-cache .` 全仓绿；`wengu-api/tests/unit/test_repo_eol.py` **6 passed**；P6-5 新测试文件为 LF / UTF-8 / 无 BOM；
+> 快照日期：2026-11-28（**P6-6 背诵页灌库入口与只读预览已实现待审，界面人工验收待补**；P6-5 家长灌库触发端点已合并 PR #81 → main `c23480c`；P6-4 课标词表灌库服务已合并 PR #80 → main `cdf90fe`，Phase 6 背单词数据层收官；P6-3 已合并 PR #79 → `a46b4a8`，P6-1 已合并 PR #78 → `118c7e8`，P5-20 已合并 PR #77 → `da2a718`，P6-2 已合并 PR #76 → `10f731b`）
+> 基线：`origin/main` = `6d9efd9`（P6-6 完整卡落盘）；P6-5 / PR #81 → `c23480c`、P6-4 / PR #80 → `cdf90fe`、P6-3 / PR #79 → `a46b4a8`、P6-1 / PR #78 → `118c7e8`、P5-20 / PR #77 → `da2a718`、P6-2 / PR #76 → `10f731b`、P5-19 / PR #75 → `e951e80`、P3-5 / PR #74 → `1478476` 已合并
+> 全量测试：**1043 passed**（2026-11-28，P6-6 开工基线 1037 + 新增 6；前端 **69 tests / 0 fail**）；P6-6 尚未合并，无 PR/合并 SHA 锚点
+> `ruff check --no-cache .` 全仓绿；`wengu-api/tests/unit/test_repo_eol.py` **6 passed**；迁移/EOL/文档当前态守卫合计 **35 passed**；P6-6 新文件为 LF / UTF-8 / 无 BOM；前端 tsc 与 build 绿（build 仅既有大包提示）；内置浏览器人工验收未完成
 > Alembic head：`0026_recitation_source`（P6-2 新增，本票不变）；业务表 **23 张**（当前态由 `wengu-api/tests/unit/test_docs_current_state.py` 字面守卫钉住）
 
 本文件是**状态快照**，不替代以下事实源；冲突时以它们为准：
@@ -499,6 +499,16 @@
   `UNIQUE` 冲突 500"，与 P6-4 实码不符——`create_item`（:359）已按 subject+prompt 抛
   `RecitationDuplicate`、service `except` 已计入 `duplicate_exact`，单删该闸报告仍正确；
   施工方按投单纪律以盘上为准上报、改用"同时破坏冲突计数"证伪，处置正确，不记施工方。
+- **P6-6 背诵页灌库入口与家长只读预览已实现待审（2026-11-28，分支 `feat/p6-6-seed-vocab-ui`；界面人工验收待补）**：
+  新增 `GET /api/recitations/seed-vocab/preview`（家长门、只读、热 band、英语 seed 计数、缺词表/坏结构
+  200 降级）与 `SeedVocabPanel` / `seedVocab.ts`；页面只加一处挂载，P6-5 POST、service/seed/models/
+  迁移/client/package 零改动，`ItemView` / `RecitationItem` 字段不变，无富词卡或后台任务。
+  后端新增 6 条、前端新增 8 条；12 靶全部基线绿→变异红→恢复绿且 SHA-256 一致。真实 seed +
+  临时库 band=9 首灌 **5.871s**、幂等重跑 **0.367s**；后端全量 **1043 passed**、Ruff 全绿、
+  迁移/EOL/文档守卫 35 passed，前端 **69 tests / 0 fail**、tsc/build 绿。
+  内置浏览器无法附着可见视口，未取得界面回执与截图；渲染层人工验收仍是待办，不宣称 DoD 全绿。
+  实际开工基线为 `6d9efd9`（P6-6 卡落盘），卡面实读值 `fa6e244` 已过时；`ItemView` 实为 8 键，
+  卡面“七键”口误已按盘上八键守完整键集合。
 - **P6-3 审核方合并前复验（单 commit `660032b`，5 文件恰为白名单，`app/**` 仅 `seed/vocab.py`、
   迁移 / requirements / CI / scripts / seeds 零改动）**：
   全量复跑 **1016 passed / 0 failed**（unit+e2e 726 / 68.36s + integration 分三批 65+154+71=290）、
@@ -635,13 +645,15 @@
   **PWA 已砍**（设计文档 §17-A / §12 反清单）。
   扩科同步已随 P5-16 完成（PR#69 → `7ca7014`，10 学科 / 3557 点 / 5132 边 / 14375 题）；
   P5-17 行尾根治已合并（PR#70 → `2daa331`）；P5-18 对照审计脚本已合并（PR#71 → `2b8b033`）；
-  **当前待审 = 无**；下一张 = 词卡 UI（待出卡，含首次导入向导、只读预览与按钮防抖）。
-  P6-5 已合并 PR#81 → `c23480c`，家长专属写端点与三道 409 闸门就位，但页面上仍无按钮。
+  **当前待审 = P6-6（背诵页灌库入口 + 只读预览，界面人工验收待补）**；下一张 = P6-7 富词卡
+  （待出卡，首次导入向导是否纳入等 12-01 试用反馈再定）。
+  P6-6 已在 `feat/p6-6-seed-vocab-ui` 实现，自动验证全绿但未合并；P6-5 已合并 PR#81 → `c23480c`，
+  家长专属写端点与三道 409 闸门就位，P6-6 已补页面按钮与预览。
   P6-4 已合并 PR#80 → `cdf90fe`；P6-3 已合并 PR#79 → `a46b4a8`；P5-20 已合并 PR#77 → `da2a718`、
   P6-1 已合并 PR#78 → `118c7e8`、
   P6-2 已合并 PR#76 → `10f731b`、P5-19 已合并 PR#75 → `e951e80`、P3-5 已合并 PR#74。
-  **Phase 6 数据层已全部合并收官（2026-11-27）**；P6-5 家长灌库触发端点已合并 PR#81 → `c23480c`，
-  词卡 UI 与首次导入向导不在本票，需各另立卡。
+  **Phase 6 数据层已全部合并收官（2026-11-27）**；P6-6 只读预览与页面入口已实现待审，
+  富词卡、source 徽标与首次导入向导不在本票，需各另立卡。
   P3-4b 已合并，按 §19-G-3 定案三处置 B：化学 2 环 + 15 条缺失/反向边
   攒批提上游 issue（另票人工决定），本地补（C）与兜底（A）不预先动手。
 
@@ -658,7 +670,7 @@
 各自触发条件已写死 |
 | Phase 4 | 基础设施演进 | 进行中 | **P4-1 Tailscale 可达性 + 默认只绑回环已合并**（PR#39；两项待试用机实测：`tailscale serve` CLI 形式、sidecar 路径 A 运行时验证）；**P4-1b 部署面命令体检已合并**（PR#40 → `6f6c4cf`；死 `make backup`/`.PHONY restore` 删除、`make dev-api` 默认回环、`make lint --no-cache`、`seeds/README.md --src` 层级、`docs/manuals` 空骨架清理）；P4-1c 命令行备份入口已合并（PR#41 → `8bbef94`；CLI 只调 `create_backup`，与 UI 同目录同命名同 10 份轮转、无 PIN、Windows 计划任务示例已实测）；**P4-4 后端健壮性与可观测性小修已合并**（2026-11-13，PR#51 → `cb6ab4c`；seed 显式降级 + 迁移 0023 `occurred_at` 索引 + `save_config` 改 `to_thread` + 0013/0019 回退说明）；**P4-6 公式题判分已合并**（2026-11-13，PR#53 → `6a4346a`；受限 LaTeX 子集 + `sympy` 等值、不可判降级自评标 `formula_fallback`、不引入 antlr、`requirements.txt` 零变化）；P4-2 可移植部署、P4-3 可选本地模型未开始 |
 | Phase 5 | 开源分发与打包 | 部分完成 | LICENSE / README / CHANGELOG / `.env.example` / 第三方署名已就位；**P5-5 开源基线收口已合并**（2026-11-16，PR#61 → `0928104`；LICENSE 恢复纯 MIT + 数据许可另置 `LICENSE-data.md` + 独立隐私声明 `PRIVACY.md` + seed 快照 provenance 钉死 `d58785ce`（P5-16 起已换 `8b57f2e`，见 §1 P5-16 条） + `--upstream-commit` 显式探测；英文 README 已合并（PR#67 → `847bc03`），仓库元数据/首个 Release 属审核方侧 GitHub 动作：v0.7.0 已发布（2026-11-17，tag→`9bbcb6b`）、description/topics 已设；homepage 留空、Discussions 未做）；P5-2 备份 v1（导出一致性快照 + 停机恢复脚本）已交付；**P5-1b 首次运行向导已合并（PR#33 → `285fba7`）**；**P5-16 全量同步扩科已交付待评审（2026-11-19，10 学科 / 快照 `8b57f2e`）**；工程欠账 **P5-20 文档当前态自述对齐 + 字面守卫已合并（2026-11-26，PR#77 → `da2a718`）**——治的是 `wengu-api/README.md` / §4.8 / §5.2 三处过实的 head 与业务表数自述（第 34 次卡面缺陷的欠账面），当前态由 `test_docs_current_state.py` 从盘上派生钉住；在线恢复、云备份 / 清空级联、鉴权开关、教材包安装器未做 |
-| Phase 6 | 背单词数据层（不含前端页） | **数据层已合并收官；P6-5 家长灌库端点已合并（2026-11-28）** | 2026-11-25 决策轮登记；依赖 `P6-3(需 P6-1) → P6-4(需 P6-2+P6-3)`；**P6-2 已合并**（PR#76 → `10f731b`，迁移 0026，head 推至 `0026_recitation_source`，审核方合并后 main 复跑 985 passed）；**P6-1 已合并**（PR#78 → `118c7e8`，union 3318 / matched 3301 / no_detail 17 / roots 2233 家族 23,982 词节点 / wordroot 611，四份衍生 JSON 在审核方克隆上逐字节复现，合并后 main 复跑 1002 passed）；**P6-3 已合并**（PR#79 → `a46b4a8`，查询时 band 过滤 501/1775/3318，交集可见语义、缺文件容忍、零 SQLite 写入/零新依赖/无服务接线，审核方合并后 main 复跑 1016 passed；`rootless` 1041/3318 为 engra 自然覆盖）；**P6-4 已合并**（PR#80 → `cdf90fe`，2026-11-27；三级查重、热 band、seed 来源与共用 due 队列，真仓一次灌入 3318 行 / no_detail 17 / 8.629s，二次 created=0，全量 1028 passed，审核方合并后 main 复跑同数）；**P6-5 已合并**（PR#81 → `c23480c`，2026-11-28；家长专属 `POST /api/recitations/seed-vocab` + head/空词表/坏结构三道 409 闸门 + 六计数响应，9 条新测试，全量 1037 passed；审核方自主 7 靶另证、实跑同数且合并树与交付树 tree hash 一致）；词卡 UI、首次导入向导与只读预览另票 |
+| Phase 6 | 背单词数据层（不含前端页） | **数据层已合并收官；P6-6 页面入口与只读预览已实现待审（界面人工验收待补）** | 2026-11-25 决策轮登记；依赖 `P6-3(需 P6-1) → P6-4(需 P6-2+P6-3)`；**P6-2 已合并**（PR#76 → `10f731b`，迁移 0026，head 推至 `0026_recitation_source`，审核方合并后 main 复跑 985 passed）；**P6-1 已合并**（PR#78 → `118c7e8`，union 3318 / matched 3301 / no_detail 17 / roots 2233 家族 23,982 词节点 / wordroot 611，四份衍生 JSON 在审核方克隆上逐字节复现，合并后 main 复跑 1002 passed）；**P6-3 已合并**（PR#79 → `a46b4a8`，查询时 band 过滤 501/1775/3318，交集可见语义、缺文件容忍、零 SQLite 写入/零新依赖/无服务接线，审核方合并后 main 复跑 1016 passed；`rootless` 1041/3318 为 engra 自然覆盖）；**P6-4 已合并**（PR#80 → `cdf90fe`，2026-11-27；三级查重、热 band、seed 来源与共用 due 队列，真仓一次灌入 3318 行 / no_detail 17 / 8.629s，二次 created=0，全量 1028 passed，审核方合并后 main 复跑同数）；**P6-5 已合并**（PR#81 → `c23480c`，2026-11-28；家长专属 `POST /api/recitations/seed-vocab` + head/空词表/坏结构三道 409 闸门 + 六计数响应，9 条新测试，全量 1037 passed；审核方自主 7 靶另证、实跑同数且合并树与交付树 tree hash 一致）；**P6-6 已实现待审**（家长只读预览 + 页面灌库入口，零迁移/零新依赖，后端新增 6 条、前端新增 8 条，12 靶 RED→GREEN，全量 1043 passed / 前端 69 tests，界面人工验收待补）；富词卡、source 徽标与首次导入向导另票 |
 
 ## 3. Phase 1 工单完成情况（v2.5 收口后）
 
@@ -1143,8 +1155,12 @@
   `seed_grade_ceiling()` 取 band，把 `VocabIndex.visible()` 的词以 `source='seed'` 写入同一
   `recitation_items` 池；exact 命中任意行即跳过，casefold 只拦非 seed，seed-vs-seed 允许
   `miss`/`Miss` 并存。prompt/answer 保留官方原文，retired 不复活，新 seed 词无历史即进入既有
-  `due_items`；不写 mistakes，不改记忆阶梯。P6-5 家长触发端点已合并 PR#81 → `c23480c`，
-  首次导入向导与词卡 UI 各另票。
+  `due_items`；不写 mistakes，不改记忆阶梯。P6-5 家长触发端点已合并 PR#81 → `c23480c`。
+- **P6-6 家长只读预览与页面灌库入口（已实现待审，界面人工验收待补）**：新增
+  `GET /api/recitations/seed-vocab/preview`，每次读取热 band，返回可见词数、英语 seed 已灌数与
+  `not_installed`；缺词表/坏结构返回 200 降级，不沿用 POST 的 409。家长解锁后在背诵维护卡之后
+  显示档位与两计数、确认/防抖/loading、六计数回执、三种 409 差异文案和超时安全幂等提示；
+  POST 显式 120 秒超时。`ItemView` / `RecitationItem` 不加 source；富词卡与首次导入向导仍另票。
 - **数据（迁移 0020，可逆；0026 增 source 列）**：`recitation_items`（`subject / prompt / answer? / unit? /
   status(active|retired) / created_by / created_at / source(seed|manual|candidate)`，`UNIQUE(subject,prompt)` +
   `CHECK status` / `CHECK source`）与 `recitation_reviews`（`verdict(remembered|forgot) / rung /
@@ -1463,12 +1479,13 @@ P3-1b 后题库相关端点（练习记录、组卷、到期考核、看板 gap�
 22. **seed 与家长 CSV 的大小写轨尚未统一（P6-4 残留）**：seed 保留官方 prompt 大小写，
     家长 CSV 导入仍 `.strip().lower()`；seed `China` 落库后再导入含 `China` 的 CSV 会创建
     小写 `china` 第二行。P6-4 明确不修 `recitation_import.py`，试用出现时另票统一口径。
-23. **课标词表首灌长事务与入口缺口（P6-5 边界）**：P6-5 已补家长专属
-    `POST /api/recitations/seed-vocab` 与三道 409 闸门，但页面仍无触发按钮，10 个多词短语与
-    91 条大写专名的词卡展示效果需在前端票验证；band 改档前也仍无只读预览端点。
-    真仓临时库 band=9 首灌 1775 行实测 **6.827s**、`busy_timeout=5000`，写事务期间并发写
-    可能 `database is locked`；本票按定案不加锁、限流或后台任务，按钮防抖与“预计耗时”提示
-    归词卡 UI 票。head 闸门使用字面 `0026_recitation_source`，将来加迁移必须同步更新该路由。
+23. **课标词表首灌长事务与富词卡展示缺口（P6-5/P6-6 后残留）**：P6-5 已补家长专属
+    `POST /api/recitations/seed-vocab` 与三道 409 闸门；P6-6 已实现页面触发按钮、家长只读预览与
+    同步防抖（待审，界面人工验收待补），但 10 个多词短语与 91 条大写专名的富词卡展示仍归 P6-7。
+    真实 seed + 临时库 band=9 首灌 1775 行实测 **5.871s**、重跑 **0.367s**，`busy_timeout=5000`，
+    写事务期间并发写仍可能 `database is locked`；本票按定案不加锁、限流或后台任务。
+    `AbortController` 只中断前端等待，服务端事务照常完成，超时后可安全幂等重试。
+    head 闸门使用字面 `0026_recitation_source`，将来加迁移必须同步更新该路由。
 
 ## 8. 工程不变量（已落地，后续不得回退）
 

@@ -5136,3 +5136,21 @@ F) 文档：`CHANGELOG.md` 新条目；`docs/STATUS.md` 六处翻新；`TICKETS.
 RED→GREEN、第 13 / 14 条"不列靶"的理由复述、【人工验收步骤】界面回执原文、后端 pytest / ruff /
 EOL 与前端 `node --test` / tsc / build 尾部统计；单列「审核方需复核的点」；卡面与盘上不符时
 以盘上为准并上报，不要硬凑。
+
+### P6-6 交付后补记（2026-11-28，分支 `feat/p6-6-seed-vocab-ui` 待审未合并）
+
+- **盘上校准**：实际 `HEAD == origin/main == 6d9efd9`，是 P6-6 完整卡落盘提交；投单块实读基线
+  `fa6e244` 已过时一轮。`ItemView` 实为 **8 键**（卡面两处称“七键”），测试按盘上八键做
+  “先存在、后精确相等、再断言无 source”，没有为迎合卡面少守一个字段。
+- **实现与自动验证**：只新增家长只读预览与 `SeedVocabPanel` / `seedVocab.ts`，P6-5 POST、
+  service/seed/models/迁移/client/package 均零改动。后端新增 6 条、前端新增 8 条；12 靶均
+  基线绿→变异红→恢复绿且 SHA-256 一致。后端 **1043 passed in 624.02s**、Ruff 全绿、
+  迁移/EOL/文档守卫 **35 passed**；前端 **69 tests / 69 pass / 0 fail**、tsc 绿、Vite build
+  **6.17s**（仅既有 >500kB 提示）。
+- **真实运行态**：真实 seed + 临时库 band=9 预览 `visible_total=1775`；首灌
+  `seen=created=1775 / duplicate_exact=0 / duplicate_casefold=0 / null_answer=17`，**5.871s**；
+  重跑 `created=0 / duplicate_exact=1775 / duplicate_casefold=0 / null_answer=0`，**0.367s**；
+  灌后预览 `seeded_total=1775`。临时 PIN 与数据库不进入仓库。
+- **未完成项**：Qoder 内置浏览器 `tabs.new()` / 页面附着持续超时，未获得 AX、截图或界面回执；
+  解锁后计数、六计数回执、loading 防重入、未解锁/未装词表置灰及三种 409 的渲染层验收仍待人工补做。
+  本条不以纯函数测试或 API 计时冒充该验收。

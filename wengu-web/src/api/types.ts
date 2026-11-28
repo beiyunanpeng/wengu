@@ -802,6 +802,22 @@ export interface RecitationCandidateBatchResponse {
   errors: RecitationImportError[];
 }
 
+export interface SeedVocabPreview {
+  band: number;
+  visible_total: number;
+  seeded_total: number;
+  not_installed: boolean;
+}
+
+export interface SeedVocabReport {
+  band: number;
+  seen: number;
+  created: number;
+  duplicate_exact: number;
+  duplicate_casefold: number;
+  null_answer: number;
+}
+
 export type DictationSheetStatus = "open" | "recorded";
 
 export interface DictationSheet {
