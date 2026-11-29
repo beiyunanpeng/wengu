@@ -1040,6 +1040,172 @@
   - 禁止：seed 失败直接 crash 服务；把 seed 错误明细（题目/路径）暴露给前端；async 路由内保留同步 fsync；
     顺手改 0013/0019 历史行为；给 dashboard 加缓存绕过索引。
 
+### P4-2 可移植部署：原生形态单进程 + 单命令部署脚本（免 Docker；Windows）
+
+- **状态**：**可投**（2026-11-29 出卡。四条口径由决策人 2026-11-29 拍板：**D1** 新建
+  `deploy-local.ps1`、`run-trial.ps1` 保留不动；**D2** 免 Node 路径入本票；**D3** 三份部署文档
+  全列必改；**D4** Windows only。蕴含自检 10 条有牙靶 + 2 条 ③ 兜底注记，见下表与投单块）。
+- **需求出处**：Phase 4 路线表既登记项"P4-2 可移植部署未开始"；2026-11-29 决策人提出
+  "部署到孩子电脑（免 Docker 单命令形态）"——真实需求信号出现，正式立项，非凭推演排期。
+- **依赖**：P4-1（默认只绑回环纪律）/ P4-1b（部署面命令体检）/ P4-1c（备份 CLI）。
+  **本票性质**：把 `docs/deploy/from-zero.md` 已文档化的"形态 B：原生"从**试用形态**（双进程 +
+  Vite dev）升级为**可分发形态**（api 单进程托管构建产物 + 单命令脚本）。零迁移、零新依赖
+  （`StaticFiles`/`FileResponse` 是 starlette 内置）、零 compose/nginx/Dockerfile 改动。
+- **盘上实读（2026-11-29 审核方实测，写断言时逐字以此为准）**：
+  ① `app/main.py` 只有 `include_router`，**无 StaticFiles / CORS / mount**——静态托管是真增量。
+  ② `run-trial.ps1`（84 行）：预检 venv+npm → 清端口 → `alembic upgrade head` → 后端
+  `127.0.0.1:8000` 新窗口 → `npm install` → 前端 `npm run dev` 新窗口（Vite 把 `/api` 代理到
+  8000）；`-Stop` 幂等停止。它是**双进程试用形态**，不是分发形态。
+  ③ `requirements.txt` 无 pyproject；`Dockerfile FROM python:3.12-slim`；from-zero 写
+  "Python ≥ 3.11 / Node ≥ 18（形态 B）"。
+  ④ 根 `.gitignore` 已忽略 `wengu-web/dist/`（:16/:24/:26）——构建产物不进仓库。
+  ⑤ `docs/deploy/from-zero.md` 已是正式 runbook：第 0 步形态表（A Docker / B 原生）、
+  **双库陷阱已有警告**（形态 B 数据在 `wengu-api\data\`，与形态 A 的 `data\` 不是同一份）、
+  首启检查开的是 `localhost:5173`。
+  ⑥ `docs/deploy/mobile-access.md`：远程只认 Tailscale；`tailscale serve` 示例指向 5173
+  ——单进程后形态 B 应指 8000，两形态端口双口径要写清。
+  ⑦ compose api/web 默认只绑回环；容器内 web 由 nginx 托管，**容器镜像里没有
+  `wengu-web/dist`**——这是"挂载逻辑对 compose 零影响"的天然保证。
+  ⑧ CLI 测试先例：`test_backup_cli_service.py` 直接 import `scripts.backup_cli.main` 用 pytest
+  测——Python 侧可测，**PowerShell 脚本无自动测试框架**（走人工验收步骤，P6-6 先例）。
+  ⑨ 现网无 CORS 中间件（dev 靠 Vite 代理）——同源托管后依然不需要，**不加**。
+  ⑩ 未知路径 404 语义：多份集成测试断言 404——SPA fallback **必须保持 `/api/*` 的
+  404 JSON 语义**。
+  ⑪ `app/core/config.py:13` 有 `PROJECT_ROOT = API_DIR.parent`；`seeds_dir` 的
+  `Field(default=..., validation_alias=...)` + `_normalize_paths` 的 `_resolve` 是新字段
+  `web_dist_dir` 的照抄样板。
+  ⑫ `目录结构.md` 对**根级文件是逐个列举的**（`docker-compose.yml` :18、`run-trial.ps1` :19
+  都在）——新增 `deploy-local.ps1` **必须登记**，与既有条目同款格式。
+  ⑬ 基线：后端 **1043 passed** / 前端 **69 tests**（main `ad9d655`，交付时以 `--collect-only`
+  实取为准）；业务表 **23 张**、head `0026_recitation_source` 本票不变。
+  ⑭ `.ps1` 编码纪律（AGENTS 记忆层）：UTF-8 **BOM + LF**、PS 5.1 兼容（不用 `&&`）——
+  新脚本照 `run-trial.ps1` 盘上现状（施工方开工前先读它）。
+
+- **口径裁定（决策人已拍板，不要重开、不要"顺手改好"）**：
+  1. **R1 静态托管（唯一新 Python 代码）**：`Settings` 加 `web_dist_dir`（默认
+     `PROJECT_ROOT / "wengu-web" / "dist"`，env `WENGU_WEB_DIST_DIR`，解析照 `seeds_dir` 样板）；
+     `create_app()` 在**全部 `include_router` 之后**：dist 目录存在**且含 `index.html`** 才挂载
+     ——compose 容器天然没有该目录 → 零行为变化，同一份代码两形态无分叉。行为要求四条：
+     `/assets/*` 静态 200；非 `/api` 深链（如 `/recitations`）SPA fallback 返回 `index.html`；
+     **`/api/*` 未匹配路径保持 404 JSON**；挂载根必须是 dist 目录本身（**不得挂仓库根**，
+     防 `/data/wengu.db` 可下载）。
+  2. **R2 单命令脚本（D1）**：新建 `deploy-local.ps1`（仓库根，与 `run-trial.ps1` 平级，
+     UTF-8 BOM + LF、PS 5.1 兼容）：参数 `-Rebuild`（强制重建 dist）与 `-Stop`（幂等清端口）。
+     流程：预检（git/python 必须；**node 缺失且 `dist\index.html` 已存在 → 放行**并提示免构建
+     路径；dist 缺失且 node 缺失 → 可读报错）→ venv + `pip install -r requirements.txt`
+     （venv 已在则跳过建）→ 构建（dist 缺失或 `-Rebuild` 时 `npm install` + `npm run build`，
+     照 `run-trial.ps1` 现网写法）→ `alembic upgrade head`（失败即停）→ 清 8000 → 起
+     uvicorn `127.0.0.1:8000` **单进程**（托管 dist）→ `Start-Process` 打开浏览器。
+     `run-trial.ps1` **保留不动**（开发者试用脚本，历史不改写），from-zero.md 形态 B 改指向
+     新脚本。
+  3. **R3 免 Node 路径（D2）**：dist 已存在则脚本不要求 Node——孩子电脑依赖从
+     "Git + Python + Node"降到 **Git + Python**；dist 由家长在任意机器构建后拷贝
+     （from-zero.md 写明拷贝目标路径与"构建版本要与服务代码同版本"的对应关系）。
+  4. **R4 文档（D3）**：`from-zero.md`（第 0 步形态表 B 行改"单进程 `127.0.0.1:8000`/免
+     Docker"、形态 B 段改写为 `deploy-local.ps1` 单命令、首启检查 URL 改 8000、保留
+     双库陷阱警告）；`mobile-access.md`（tailscale serve 端口双口径：形态 A 5173 / 形态 B
+     8000）；`README.md` 部署表补形态 B 一行。三处均为必改清单正式成员。
+  5. **R5 平台（D4）**：Windows only（PowerShell 5.1 兼容）；macOS/Linux 原生形态不在本票
+     （compose 覆盖）。
+  6. **R6 可验证性边界**：Python 侧（挂载/容忍/安全/404 语义）进 DoD 断言；**PowerShell
+     脚本行为无自动测试框架**，全部写进【人工验收步骤】（交付要求、非断言，P6-6 先例）。
+
+- **任务**：
+  A) `wengu-api/app/core/config.py`：`Settings` 加 `web_dist_dir`（照 `seeds_dir` 样板：
+     default + validation_alias + `_normalize_paths` 解析）。
+  B) `wengu-api/app/main.py`：`create_app()` 按裁定 1 挂载与 fallback（`FileResponse` /
+     `StaticFiles` 来自 starlette，零新依赖）。
+  C) `deploy-local.ps1`（新增，仓库根）：按裁定 2。
+  D) `wengu-api/tests/integration/test_static_hosting.py`（新增）：fixture 造 tmp dist
+     （`index.html` 含唯一标记串 + `assets/app.js` 含资产标记串），
+     `monkeypatch.setenv("WENGU_WEB_DIST_DIR", ...)` + `get_settings.cache_clear()`
+     （P6-6 先例），ASGITransport 客户端断言 DoD 2–6。
+  E) 文档三处（裁定 4）。
+  F) `目录结构.md` 根级登记 `deploy-local.ps1`（实读 ⑫）；`CHANGELOG.md`；`TICKETS.md`
+     本票状态行；`docs/STATUS.md` 六处翻新（含 **§2 路线表 Phase 4 行**：P4-2 从"未开始"
+     改为已交付状态）。
+
+- **DoD（要运行态证据；每条都要有"因不 X 而红"的测试；合成 fixture dist；不写会漂的计数）**：
+  1. 白名单 12 文件 + `requirements.txt` / `docker-compose.yml` / `wengu-api/Dockerfile` /
+     `wengu-web/**` / `run-trial.ps1` diff 全空；零迁移（head 仍 0026、业务表仍 **23 张**、
+     `test_migrations.py` 未改仍绿）。
+  2. dist 存在：`GET /` → **200** text/html 且含 fixture 唯一标记串；`GET /recitations` →
+     **200** 同 HTML（SPA 深链 fallback）。
+  3. `GET /assets/app.js` → **200** 含资产标记串（存在性断言在前）；`GET /data/wengu.db` →
+     **404**（安全语义：挂载根不得是仓库根）。
+  4. `GET /api/nonexistent` 与 `POST /api/nonexistent` → **404** 且响应体为
+     `{"detail": ...}` JSON（现网 404 语义保持，不得被 HTML fallback 吃掉）。
+  5. 缺 dist：`create_app()` 正常启动，`GET /` → FastAPI 默认 404 JSON（现行为零变化）；
+     dist 存在但缺 `index.html` → 同样不挂载（容忍半成品目录）。
+  6. `WENGU_WEB_DIST_DIR` 覆盖默认路径生效（指向 tmp fixture）。
+  7. 挂载注册在全部 `include_router` 之后：**既有全套测试零改动仍绿**。
+  8. 后端全量 `pytest -q` = 开工基线（`--collect-only` 实取，现值 1043）+ 本票新增条数；
+     `ruff check --no-cache .` 全仓绿；EOL 守卫绿（新 `.ps1` 的 BOM/LF 口径照
+     `run-trial.ps1` 盘上现状，施工方开工前实读确认）。
+  9. 文档三处（from-zero / mobile-access / README）与实跑一致：形态 B 单命令、双端口口径、
+     免 Node 路径、双库陷阱警告保留；`目录结构.md` 根级登记新脚本。
+  10. 前端 `npm run build` 产物可被单进程托管（人工验收佐证）；`npm --test` 基线
+     **69 tests / 0 fail** 不变（本票零前端代码改动）。
+  - **【人工验收步骤】（交付要求，非断言——PowerShell 无自动测试框架，本票不假装）**：
+    贴实际输出：`deploy-local.ps1` 全流程（预检→venv/pip→构建→迁移→起服务→浏览器自动打开
+    界面）+ `-Stop` 幂等 + 重跑幂等 + **免 Node 路径**（`node_modules` 临时改名模拟无
+    Node，dist 在 → 可启动）+ 单进程形态下 P6-6 灌库按钮与只读预览可用（回归）+ 实测耗时。
+
+- **蕴含自检（审核方已按 §8 三条自检逐条纸面推演；推不出的立刻停下上报，别硬凑）**：
+
+  | # | 变异靶 | 期望 | 由哪条规则推出 | 纸面推演 |
+  |---|---|---|---|---|
+  | 1 | 去掉"dist 存在且含 index.html"判断直接挂载 | 红 | R1 容忍语义 | DoD 5：缺目录启动应正常；直接挂载 `StaticFiles` 对不存在目录抛错 → 红 |
+  | 2 | SPA fallback 不排除 `api/` 前缀 | 红 | R1 的 404 语义保持 | DoD 4 断言未知 `/api` 为 JSON；返回 HTML 即红 |
+  | 3 | 只挂 `/assets` 不写 catch-all | 红 | R1 深链要求 | DoD 2 的 `/recitations` 得 404 → 红 |
+  | 4 | 挂载根改成仓库根 | 红 | R1 安全语义 | DoD 3 断言 `/data/wengu.db` 404；可下载即红 |
+  | 5 | 默认路径写死为容器内路径 | 红 | R1 默认值口径 | DoD 2 在原生仓库布局下找不到 dist → 红 |
+  | 6 | `WENGU_WEB_DIST_DIR` 不读 | 红 | R1 env 覆盖 | DoD 6 红 |
+  | 7 | catch-all 注册成全方法 | 红 | R1"仅 GET" | DoD 4 的 POST 断言被 HTML 打中 → 红 |
+  | 8 | 挂载注册在 `include_router` 之前 | 红 | Starlette 按注册顺序匹配 | 任意 API GET 被 fallback 抢答 → 既有全套测试崩（兜底③ 兜住） |
+  | 9 | `requirements.txt` 加新依赖 | 红 | 禁止项 | diff 红 |
+  | 10 | 动 compose / Dockerfile / `wengu-web/**` | 红 | 禁止项 + DoD 5 | diff 红；容器内无 dist 目录、行为必须零变化 |
+  | 11 | 〔**不列靶**〕脚本跳过 `alembic upgrade` / 免 Node 判断写反等脚本行为 | — | **§8 ③ 兜底**：PowerShell 无自动测试框架，写自动靶即假绿守卫 | 全部列入 DoD 9 人工验收步骤逐项核 |
+  | 12 | 〔**不列靶**〕`run-trial.ps1` 旧行为不变 | — | **§8 ③ 兜底**：它被禁止改动，`git diff` 空即证，无需单列靶 |
+
+  空集自检：fixture 的 `index.html` 与 `assets/app.js` 都写入唯一标记串（防"200 但内容错"
+  恒真）；靶 4 的安全断言前先断 `/assets/app.js` 200 可达（防"静态全 404 也恒真"）。
+
+- **必改清单**（共 **12 个文件**）：`wengu-api/app/core/config.py` / `wengu-api/app/main.py` /
+  `wengu-api/tests/integration/test_static_hosting.py`（新增）/ `deploy-local.ps1`（新增，
+  仓库根）/ `docs/deploy/from-zero.md` / `docs/deploy/mobile-access.md` / `README.md` /
+  `目录结构.md`（根级登记新脚本）/ `CHANGELOG.md` / `TICKETS.md`（本票状态行）/
+  `docs/STATUS.md`（头部三行 + 交付区新增本票 + **§1 内所有「当前待审」指针句一并翻转** +
+  §2 路线表 **Phase 4 行**（P4-2 从"未开始"改为已交付）+ §4 相关节 + §7 视残留增补）/
+  `docs/tooling/qoder-build-plan.md`（本投单块 + 交付后补记）。
+  **明确不改**：`app/services/**`、`app/seed/**`、`app/models/**`、`migrations/**`、
+  `requirements.txt`、`docker-compose.yml`、`wengu-api/Dockerfile`、`wengu-web/**`（零前端代码
+  改动）、`run-trial.ps1`（D1 定案保留不动）、`scripts/**`。
+
+- **禁止**：挂载根用仓库根；catch-all 注册成非 GET 方法；挂载在 `include_router` 之前；
+  加 CORS 中间件（实读 ⑨ 同源不需要）；加任何 Python 依赖；把 `dist` 提交进仓库；动
+  `run-trial.ps1` / compose / Dockerfile / nginx 配置 / `wengu-web/**`；做开机自启 /
+  计划任务注册（家长按需自行配，P4-1c 文档已有备份先例）；做 macOS/Linux 原生形态（D4）；
+  改数据目录语义（形态 B 仍 `wengu-api\data\`，双库陷阱警告必须保留）；给 `ItemView`/
+  API 契约加字段；`--skip` / `xfail`；测试里 subprocess 跑 git / alembic / npm。
+
+- **残留风险（交付时如实报告）**：
+  - Vite dev 与生产 build 的差异首见真机——人工验收步骤覆盖；若发现构建产物行为差异
+    （如路由 base），如实报告另议，不现场改。
+  - `8000` 落 Hyper-V 保留段的既有处置照旧（from-zero 第 1 步的 netsh 检查）。
+  - 单进程 = 起服务即自动 `alembic upgrade head`（与 Dockerfile CMD 同语义）——
+    **升级前备份先行**纪律不变，from-zero 第 4 步保留。
+  - "release 附 dist 完全免构建"路径不在本票（等真有第二台免 Node 机器的需求再议，
+    不预设）。
+  - 双库陷阱照旧：形态 A 与形态 B 数据目录不同，from-zero 警告必须保留。
+
+- **投单纪律**：`git fetch origin; git switch -c feat/p4-2-portable-deploy origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对并贴清单（越界即停，**白名单是 12 个文件**）；交付贴十条 DoD
+  的运行态输出、蕴含表 1–10 各 RED→GREEN、第 11/12 两条"不列靶"的理由复述、
+  【人工验收步骤】的实跑原文、全量 pytest / ruff / EOL 尾部统计；单列「审核方需复核的点」；
+  卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
 ### P4-5 mastery 近期窗口（v2.8 §19-E；改掌握度语义，零迁移）
 - **背景（2026-11-12 读盘）**：`services/recompute.py:98-125` 的 `mastery()` = 该 concept **全部历史**正确率，
   docstring 自述"确定性占位实现"；而 `review_policy.review_interval()` 用 `基础档 × (1 + mastery × 4)` 算间隔
