@@ -5362,3 +5362,31 @@ nginx / `wengu-web/**`；做开机自启 / 计划任务注册；做 macOS/Linux 
 - **卡面偏差**：靶 11 所称“DoD 9 人工验收”实际应为 DoD 10（DoD 9 是文档核对）；免 Node 验收
   应从 PATH 排除 Node，不能仅临时改名 `node_modules`。审核方需重点复核未匹配 POST 的
   404/405 分流，以及真机接管端口前是否会停止 Docker/WSL relay。
+
+### P4-2 审核方复验补记（2026-11-29，PR #83 → main `61de803`，squash）
+
+- **白名单**：12 文件恰为本票必改清单（+513/−44），compose/Dockerfile/nginx/`wengu-web/**`/
+  `run-trial.ps1`/`scripts/**` diff 全空；工作区干净；交付 commit `0942c27` 基线 = `bd7b276`。
+- **独立运行态**：分五批实跑 **1049 passed / 0 failed**（729 + 背诵+静态 60 + 99 + 152 +
+  unit 内集成标 9），collect 恰 1049；`ruff check --no-cache .` 全仓绿；EOL + 文档当前态
+  11 passed；前端 **69/69/0**。真机 `wengu-web/dist` 恰存在（P6-6 构建残留）→ 挂载在默认
+  路径真实激活，729 条非集成全绿即 DoD 7 强证据；`0942c27` 与合并树 `61de803` tree 同为
+  `25f24b0` → 该 1049 即合并后 main 的数。
+- **读码要点**：双条件容忍门（目录存在**且含 index.html**）；挂载在全部路由之后；fallback
+  排除 `api` 与 `data` 两前缀（后者为满足 `/data/wengu.db` 安全断言的合理延伸）；未匹配
+  POST 回 405+`Allow: GET`（语义改善，全量绿证无消费方破坏）；脚本 BOM+LF、免 Node 分支、
+  Node≥18 检查、拷贝 dist 提示齐全；**默认路径两条 Settings 值断言单测**堵死靶 5 悬空面。
+- **自主 4 探针（换机制，避开施工方 1–10）全红**：`/assets` 挂到 dist 根（资产路径错位）、
+  fallback 排除集去 `data`（首跑锚点命中 2 处被脚本跳过，改两处同改重跑）、容忍门去
+  index 检查、`web_dist_dir` 去 `_resolve`；字节级还原（SHA-256 一致）。
+- **真机 8100 端口托管实测**（真实 dist、不碰 8000 试用 compose 栈）：`/`→200、
+  `/recitations`→200、真实资产 `index-iEfEyur9.js`（985KB）→200、`/api/nonexistent` 与
+  `/data/wengu.db`→404 JSON、`/health`→200。审核方探针瑕疵如实披露：一条 `$ASSET` 变量在
+  命令链中途丢失致资产 404 假象，硬编码文件名重测澄清，非产品问题。
+- **两项欠账登记（决策人 2026-11-29 照合拍板）**：① PowerShell 脚本人工验收转 12-01 试用
+  窗口（§7 第 24 条）；② **`Stop-OnPort 8000` Docker 隐患**——同机 Docker 运行时强杀的
+  监听进程是 Docker 端口转发（com.docker.backend / WSL relay），会殃及 compose 栈可达性；
+  卡面口径即"照 run-trial 写法"非施工偏差，运行纪律 = Docker 运行期间勿跑本脚本，改进方向
+  （占用即报错不强杀）登 §7 第 25 条，视反馈随 P4-2b 统一形态选择器一并处理。
+- **合并方式**：守卫脚本 squash → main `61de803`；`--delete-branch` 再次假删远端分支，
+  已 `git push origin --delete` 补删并 `ls-remote` 复核确认。
