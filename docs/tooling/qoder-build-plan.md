@@ -5137,7 +5137,7 @@ RED→GREEN、第 13 / 14 条"不列靶"的理由复述、【人工验收步骤�
 EOL 与前端 `node --test` / tsc / build 尾部统计；单列「审核方需复核的点」；卡面与盘上不符时
 以盘上为准并上报，不要硬凑。
 
-### P6-6 交付后补记（2026-11-28，分支 `feat/p6-6-seed-vocab-ui` 待审未合并）
+### P6-6 交付后补记（2026-11-28，交付时分支 `feat/p6-6-seed-vocab-ui` 待审未合并；**其后已合并 PR #82 → main `848cb3d`**，见下方审核方复验补记）
 
 - **盘上校准**：实际 `HEAD == origin/main == 6d9efd9`，是 P6-6 完整卡落盘提交；投单块实读基线
   `fa6e244` 已过时一轮。`ItemView` 实为 **8 键**（卡面两处称“七键”），测试按盘上八键做
@@ -5154,3 +5154,35 @@ EOL 与前端 `node --test` / tsc / build 尾部统计；单列「审核方需�
 - **未完成项**：Qoder 内置浏览器 `tabs.new()` / 页面附着持续超时，未获得 AX、截图或界面回执；
   解锁后计数、六计数回执、loading 防重入、未解锁/未装词表置灰及三种 409 的渲染层验收仍待人工补做。
   本条不以纯函数测试或 API 计时冒充该验收。
+
+### P6-6 审核方复验补记（2026-11-28，PR #82 → main `848cb3d`，squash）
+
+- **白名单**：12 文件恰为本票必改清单（+811/−20），`RecitationsPage.tsx` 仅 +2 行挂载；
+  P6-5 POST / service / seed / models / `client.ts` / `package.json` / migrations /
+  `requirements.txt` diff 全空；工作区干净，交付 commit `cd35d10` 基线 = `6d9efd9`。
+- **独立运行态**：后端分五批实跑 **1043 passed / 0 failed**（729 + 背诵 54 + 99 + 152 +
+  unit 内集成标 9），collect 恰 1043；`ruff check --no-cache .` 全仓绿；EOL + 文档当前态
+  11 passed。前端 **69 / 69 / 0**、`tsc --noEmit` 绿、`vite build` 7.91s。
+  `cd35d10` 与合并树 `848cb3d` tree 同为 `8184b84` → 该 1043 / 69 即合并后 main 的数。
+- **自主 4 探针（换靶，避开施工方 1–12）**：MA `visible_total` 改 `index.stats.total`（绕过档位
+  过滤）→ 红；MB `not_installed` 恒 `False` → 红；MC `seeded_total` 加 `status='active'` → 绿
+  （**卡面未钉 status 条件**，fixture 无 retired 行测不出——如实记为守卫边界，非缺陷）；
+  MD 洁净版把 `session.begin()` 换 `if True:` → 绿（包裹非承重，autobegin 等效，实现选择无需整改）。
+  源码逐条还原，SHA-256 与改前一致。
+- **审核方探针瑕疵（如实披露，不记施工方）**：首个 MD 变异因替换缩进把 COUNT 语句落进 `else:`
+  分支制造了 `UnboundLocalError` 假红——已当场作废并公开作废原因，改用洁净版重测后才下结论；
+  中途一次还原脚本断言失败使文件短暂处于变异态，已 `git restore` 恢复并校验。
+- **真仓独立复现完整序列（band=9）**：preview `{band:9, visible_total:1775, seeded_total:0,
+  not_installed:false}` → 首灌 **10.215s** `{band:9, seen:1775, created:1775, duplicate_exact:0,
+  duplicate_casefold:0, null_answer:17}` → 幂等重跑 **0.663s**（`created=0 duplicate_exact=1775`）
+  → preview `{seeded_total:1775}`，与施工方自述（5.871s / 0.367s）逐字段一致，耗时差异为机器波动。
+- **第 42 次卡面缺陷（自述与自列清单矛盾，归审核方，不记施工方）**：卡面 DoD 9 / 靶 11 写
+  "原**七**键"，`ItemView` 实为 **8 键**（盘上实读①自己列的就是 8 个字段）——数数没核。
+  施工方按盘上八键守完整键集合（先存在、后精确相等、再断言无 source），三处文档如实登记，
+  未迎合卡面少守一个字段。基线漂移 `fa6e244`→`6d9efd9` 按卡面自带"以 `--collect-only` 实取为准"
+  处置，不计缺陷。教训与第 34 / 35 次同族：卡面里凡出现计数与清单并列，写完必须回头对一遍自己
+  列的清单。
+- **界面人工验收欠账（决策人 2026-11-28 照合拍板）**：转 **12-01 恢复试用首日**真机执行，
+  清单见 STATUS §7 第 23 条；有缺陷另开小票修，不在本票补做。
+- **合并方式**：守卫脚本 squash → main `848cb3d`；`--delete-branch` 再次假删远端分支（本仓 15+ 次
+  同款），已 `git push origin --delete` 补删并 `ls-remote` 复核确认。
