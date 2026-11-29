@@ -1,9 +1,9 @@
 # STATUS.md — 开发计划与完成情况
 
-> 快照日期：2026-11-28（**P6-6 背诵页灌库入口与只读预览已合并 PR #82 → main `848cb3d`**；界面人工验收转 12-01 试用首日执行；P6-5 家长灌库触发端点已合并 PR #81 → main `c23480c`；P6-4 课标词表灌库服务已合并 PR #80 → main `cdf90fe`，Phase 6 背单词数据层收官；P6-3 已合并 PR #79 → `a46b4a8`，P6-1 已合并 PR #78 → `118c7e8`，P5-20 已合并 PR #77 → `da2a718`，P6-2 已合并 PR #76 → `10f731b`）
-> 基线：`origin/main` = `848cb3d`（P6-6 合并）；P6-6 / PR #82 → `848cb3d`、P6-5 / PR #81 → `c23480c`、P6-4 / PR #80 → `cdf90fe`、P6-3 / PR #79 → `a46b4a8`、P6-1 / PR #78 → `118c7e8`、P5-20 / PR #77 → `da2a718`、P6-2 / PR #76 → `10f731b`、P5-19 / PR #75 → `e951e80`、P3-5 / PR #74 → `1478476` 已合并
-> 全量测试：**1043 passed**（2026-11-28，P6-6 开工基线 1037 + 新增 6；前端 **69 tests / 0 fail**）；PR #82 CI 三 job 全绿 api 4m58s；审核方实跑的 `cd35d10` 与合并树 `848cb3d` tree 同为 `8184b84`，即合并后 main 复跑同数
-> `ruff check --no-cache .` 全仓绿；`wengu-api/tests/unit/test_repo_eol.py` **6 passed**；迁移/EOL/文档当前态守卫合计 **35 passed**；P6-6 新文件为 LF / UTF-8 / 无 BOM；前端 tsc 与 build 绿（build 仅既有大包提示）；内置浏览器人工验收未完成
+> 快照日期：2026-11-29（**P4-2 Windows 原生单进程部署代码已交付待审**，分支 `feat/p4-2-portable-deploy`；PowerShell 人工验收因既有 Docker/WSL relay 占用 8000 而阻塞；P6-6 背诵页灌库入口与只读预览已合并 PR #82 → main `848cb3d`，界面人工验收转 12-01 试用首日执行；P6-5 家长灌库触发端点已合并 PR #81 → main `c23480c`；P6-4 课标词表灌库服务已合并 PR #80 → main `cdf90fe`，Phase 6 背单词数据层收官；P6-3 已合并 PR #79 → `a46b4a8`，P6-1 已合并 PR #78 → `118c7e8`，P5-20 已合并 PR #77 → `da2a718`，P6-2 已合并 PR #76 → `10f731b`）
+> 基线：`origin/main` = `bd7b276`（P4-2 出卡提交；卡面旧值 `ad9d655` 已上报）；P4-2 分支从该最新 main 创建；P6-6 / PR #82 → `848cb3d`、P6-5 / PR #81 → `c23480c`、P6-4 / PR #80 → `cdf90fe`、P6-3 / PR #79 → `a46b4a8`、P6-1 / PR #78 → `118c7e8`、P5-20 / PR #77 → `da2a718`、P6-2 / PR #76 → `10f731b`、P5-19 / PR #75 → `e951e80`、P3-5 / PR #74 → `1478476` 已合并
+> 全量测试：**1049 passed in 675.48s**（2026-11-29，P4-2 开工基线 1043 + 新增 6；前端 **69 tests / 0 fail**，生产 build **8.01s**）；P4-2 十个自动变异靶全部 RED→GREEN，PowerShell 脚本人工验收未完成
+> `ruff check --no-cache .` 全仓绿；`wengu-api/tests/unit/test_repo_eol.py` **6 passed**；迁移/EOL/文档当前态守卫合计 **35 passed**；新 `deploy-local.ps1` 为 UTF-8 BOM + LF、Windows PowerShell 5.1 parser OK；P6-6 渲染层与 P4-2 原生单进程 UI 人工验收均未完成
 > Alembic head：`0026_recitation_source`（P6-2 新增，本票不变）；业务表 **23 张**（当前态由 `wengu-api/tests/unit/test_docs_current_state.py` 字面守卫钉住）
 
 本文件是**状态快照**，不替代以下事实源；冲突时以它们为准：
@@ -203,6 +203,15 @@
   `0011/mistakes=2` 与 `0012/mistakes=3` 两份平行库之间正确切换、缺库退出码 1；两组证伪（忽略
   `--data-dir`、让 dry-run 落盘）都能让新用例变红。审核方另修掉一处文档缺陷：§2.1 第一条命令照抄
   跑不通（缺 `cd wengu-api`、`--data-dir` 基准错）。零迁移、零新依赖。
+- **P4-2 Windows 原生单进程部署代码已交付待审**（2026-11-29，分支 `feat/p4-2-portable-deploy`）：
+  根级 `deploy-local.ps1` 一条命令准备 venv/依赖、按需构建 dist、迁移后启动单个
+  `127.0.0.1:8000` uvicorn；已有 dist 时只需 Git + Python，Node/npm 不参与。FastAPI 在全部
+  路由后条件托管 `/assets/*` 与 SPA GET 深链，未知 API/data GET/POST 保持 404 JSON；
+  不挂仓库根、不加 CORS、零迁移/零新依赖，compose 因镜像无 dist 而零行为变化。
+  部署文档统一 A=5173 / B=8000，保留形态 A `data/` 与形态 B `wengu-api/data/` 双库警告。
+  自动验证：后端 **1049 passed**、Ruff/35 守卫绿、前端 **69/0** 与 build 绿、10 靶 RED→GREEN；
+  **PowerShell 全流程、Stop/重跑/免 Node、耗时与原生 P6-6 UI 回验仍阻塞**（8000 被既有
+  Docker/WSL relay 占用，未停止任何既有进程）。
 - **P4-4 后端健壮性与可观测性小修已合并（PR#51 → `cb6ab4c`）**（2026-11-13，分支 `feat/p4-4-robustness`，设计文档 §19-E）：
   ① **seed 装载失败显式降级**——新增进程内状态 `app/seed/state.py` + `loader.classify_seed_error()`
   把异常映射成安全类别（`format/json/io/unknown`，绝不回传 `str(exc)`/绝对路径/题目/堆栈）；
@@ -667,7 +676,8 @@
   **PWA 已砍**（设计文档 §17-A / §12 反清单）。
   扩科同步已随 P5-16 完成（PR#69 → `7ca7014`，10 学科 / 3557 点 / 5132 边 / 14375 题）；
   P5-17 行尾根治已合并（PR#70 → `2daa331`）；P5-18 对照审计脚本已合并（PR#71 → `2b8b033`）；
-  **当前待审 = 无**；下一张 = P6-7 富词卡（待出卡，露哪些词表字段、要不要 source 徽标、
+  **当前待审 = P4-2 代码交付**（自动验证通过；PowerShell 人工验收与原生单进程 P6-6 UI
+  回验因端口占用阻塞）；下一张候选 = P6-7 富词卡（待出卡，露哪些词表字段、要不要 source 徽标、
   首次导入向导是否纳入，等 12-01 试用反馈再定）。
   P6-6 已合并 PR#82 → `848cb3d`，页面灌库按钮与只读预览就位（界面人工验收转试用首日）；
   P6-5 已合并 PR#81 → `c23480c`，
@@ -691,7 +701,7 @@
 **P3-4b 听写音频线已合并（2026-11-21，PR#73 → main `c24fb8d`）**，P3-4c 听力理解题已登记为后续票（三票递进口径见上表 P3-4 行）；
 **P3-5 语文客观并入已合并（2026-11-21，PR#74 → main `1478476`）**；工程欠账 P5-19 结构等价守卫已合并（PR#75 → `e951e80`）；信奥（P3-6）、长期计划（P3-7）按 §19-M 定案押后，
 各自触发条件已写死 |
-| Phase 4 | 基础设施演进 | 进行中 | **P4-1 Tailscale 可达性 + 默认只绑回环已合并**（PR#39；两项待试用机实测：`tailscale serve` CLI 形式、sidecar 路径 A 运行时验证）；**P4-1b 部署面命令体检已合并**（PR#40 → `6f6c4cf`；死 `make backup`/`.PHONY restore` 删除、`make dev-api` 默认回环、`make lint --no-cache`、`seeds/README.md --src` 层级、`docs/manuals` 空骨架清理）；P4-1c 命令行备份入口已合并（PR#41 → `8bbef94`；CLI 只调 `create_backup`，与 UI 同目录同命名同 10 份轮转、无 PIN、Windows 计划任务示例已实测）；**P4-4 后端健壮性与可观测性小修已合并**（2026-11-13，PR#51 → `cb6ab4c`；seed 显式降级 + 迁移 0023 `occurred_at` 索引 + `save_config` 改 `to_thread` + 0013/0019 回退说明）；**P4-6 公式题判分已合并**（2026-11-13，PR#53 → `6a4346a`；受限 LaTeX 子集 + `sympy` 等值、不可判降级自评标 `formula_fallback`、不引入 antlr、`requirements.txt` 零变化）；P4-2 可移植部署、P4-3 可选本地模型未开始 |
+| Phase 4 | 基础设施演进 | 进行中 | **P4-1 Tailscale 可达性 + 默认只绑回环已合并**（PR#39；两项待试用机实测：`tailscale serve` CLI 形式、sidecar 路径 A 运行时验证）；**P4-1b 部署面命令体检已合并**（PR#40 → `6f6c4cf`；死 `make backup`/`.PHONY restore` 删除、`make dev-api` 默认回环、`make lint --no-cache`、`seeds/README.md --src` 层级、`docs/manuals` 空骨架清理）；P4-1c 命令行备份入口已合并（PR#41 → `8bbef94`；CLI 只调 `create_backup`，与 UI 同目录同命名同 10 份轮转、无 PIN、Windows 计划任务示例已实测）；**P4-4 后端健壮性与可观测性小修已合并**（2026-11-13，PR#51 → `cb6ab4c`；seed 显式降级 + 迁移 0023 `occurred_at` 索引 + `save_config` 改 `to_thread` + 0013/0019 回退说明）；**P4-6 公式题判分已合并**（2026-11-13，PR#53 → `6a4346a`；受限 LaTeX 子集 + `sympy` 等值、不可判降级自评标 `formula_fallback`、不引入 antlr、`requirements.txt` 零变化）；**P4-2 可移植部署代码已交付待审**（Windows 原生单进程 + `deploy-local.ps1`；自动验证全绿，PowerShell 人工验收阻塞）、P4-3 可选本地模型未开始 |
 | Phase 5 | 开源分发与打包 | 部分完成 | LICENSE / README / CHANGELOG / `.env.example` / 第三方署名已就位；**P5-5 开源基线收口已合并**（2026-11-16，PR#61 → `0928104`；LICENSE 恢复纯 MIT + 数据许可另置 `LICENSE-data.md` + 独立隐私声明 `PRIVACY.md` + seed 快照 provenance 钉死 `d58785ce`（P5-16 起已换 `8b57f2e`，见 §1 P5-16 条） + `--upstream-commit` 显式探测；英文 README 已合并（PR#67 → `847bc03`），仓库元数据/首个 Release 属审核方侧 GitHub 动作：v0.7.0 已发布（2026-11-17，tag→`9bbcb6b`）、description/topics 已设；homepage 留空、Discussions 未做）；P5-2 备份 v1（导出一致性快照 + 停机恢复脚本）已交付；**P5-1b 首次运行向导已合并（PR#33 → `285fba7`）**；**P5-16 全量同步扩科已交付待评审（2026-11-19，10 学科 / 快照 `8b57f2e`）**；工程欠账 **P5-20 文档当前态自述对齐 + 字面守卫已合并（2026-11-26，PR#77 → `da2a718`）**——治的是 `wengu-api/README.md` / §4.8 / §5.2 三处过实的 head 与业务表数自述（第 34 次卡面缺陷的欠账面），当前态由 `test_docs_current_state.py` 从盘上派生钉住；在线恢复、云备份 / 清空级联、鉴权开关、教材包安装器未做 |
 | Phase 6 | 背单词数据层（不含前端页） | **数据层已合并收官；P6-6 页面入口与只读预览已合并（2026-11-28，界面人工验收转试用首日）** | 2026-11-25 决策轮登记；依赖 `P6-3(需 P6-1) → P6-4(需 P6-2+P6-3)`；**P6-2 已合并**（PR#76 → `10f731b`，迁移 0026，head 推至 `0026_recitation_source`，审核方合并后 main 复跑 985 passed）；**P6-1 已合并**（PR#78 → `118c7e8`，union 3318 / matched 3301 / no_detail 17 / roots 2233 家族 23,982 词节点 / wordroot 611，四份衍生 JSON 在审核方克隆上逐字节复现，合并后 main 复跑 1002 passed）；**P6-3 已合并**（PR#79 → `a46b4a8`，查询时 band 过滤 501/1775/3318，交集可见语义、缺文件容忍、零 SQLite 写入/零新依赖/无服务接线，审核方合并后 main 复跑 1016 passed；`rootless` 1041/3318 为 engra 自然覆盖）；**P6-4 已合并**（PR#80 → `cdf90fe`，2026-11-27；三级查重、热 band、seed 来源与共用 due 队列，真仓一次灌入 3318 行 / no_detail 17 / 8.629s，二次 created=0，全量 1028 passed，审核方合并后 main 复跑同数）；**P6-5 已合并**（PR#81 → `c23480c`，2026-11-28；家长专属 `POST /api/recitations/seed-vocab` + head/空词表/坏结构三道 409 闸门 + 六计数响应，9 条新测试，全量 1037 passed；审核方自主 7 靶另证、实跑同数且合并树与交付树 tree hash 一致）；**P6-6 已合并**（PR#82 → `848cb3d`，2026-11-28；家长只读预览 + 页面灌库入口，零迁移/零新依赖，后端新增 6 条、前端新增 8 条，12 靶 RED→GREEN + 审核方 4 探针另证，全量 1043 passed / 前端 69 tests；合并树与交付树 tree hash 一致；**界面人工验收欠账转 12-01 试用首日**）；富词卡、source 徽标与首次导入向导另票 |
 
@@ -1279,6 +1289,22 @@
 - **残留边界**：不做词形还原（`practice` / `practiced` 视为两个词）；停用词为硬编码起步集，
   按试用反馈增删；题面全中文时无英文候选（本票不抽中文词）。
 
+### 4.23 Windows 原生单进程部署（P4-2）
+
+- 家庭部署形态 B 在仓库根运行 `.\deploy-local.ps1`（参数只有 `-Rebuild` / `-Stop`），
+  预检 Git/Python、创建或复用 `wengu-api\venv`、安装后端依赖，再迁移并启动单个
+  `127.0.0.1:8000` uvicorn。迁移失败发生在端口清理和起服务之前；重复运行复用 venv 与 dist。
+- `wengu-web\dist\index.html` 存在时跳过前端构建，不检查也不调用 Node/npm；缺失或
+  `-Rebuild` 时才要求 Node.js 18+。另一台机器构建后必须把 **dist 内容**复制到目标仓库
+  `wengu-web\dist\`，前端构建与服务代码同版本；dist 仍 gitignore，不随源码提交。
+- FastAPI 在全部业务 `include_router` 后条件挂载 `/assets` 与非 API GET 的 SPA fallback；
+  未匹配 `/api`、`/data` 的 GET/POST 保持 404 JSON，非 API 页面 POST 405。不挂仓库根，
+  不加 CORS；无 dist 或缺 index 时完全保持原 JSON 404。`WENGU_WEB_DIST_DIR` 可覆盖路径。
+- 形态 B 数据仍在 `<仓库>\wengu-api\data\`；形态 A 数据在 `<仓库>\data\`，备份前必须
+  按部署形态确认目录，不能混用两份库。`run-trial.ps1` 保持原样，仍是开发者双进程试用入口。
+- **状态（2026-11-29）**：代码已交付待审，自动测试全绿；PowerShell 全流程、重复运行、
+  `-Stop`、真实无 Node PATH、阶段耗时与原生单进程 P6-6 UI 回验尚未完成。
+
 ## 5. API 与数据现状
 
 ### 5.1 API 面
@@ -1286,6 +1312,7 @@
 | 域 | 端点 |
 |---|---|
 | 健康 / seed | `GET /health`、`GET /api/seed/summary`、`GET /api/seed/topics` |
+| 原生静态托管（P4-2） | 条件 `GET /assets/*`、非 API GET 深链回 `index.html`；`/api`、`/data` 未匹配 GET/POST 保持 404 JSON，非 API 页面 POST 405；无 dist/缺 index 不挂载 |
 | 本地 seed（P3-8） | `GET /api/local-seed/topics?subject=`、`POST /api/local-seed/topics`、`PATCH /api/local-seed/topics/{id}`、`DELETE /api/local-seed/topics/{id}`（全部 `require_parent`；仅语文/化学，文件真源 + `knowledge_seed` 副本同步） |
 | 导入 | `POST /api/imports`（P1-3e：前端 `importRawText` 以原文为 body 直发；P1-3f：`submitRaw` 先剥 `^\uFEFF+` 再 trim，带/不带 BOM 同 sha256）、`GET /api/imports/{batch_id}`、`GET /api/imports/inbox` |
 | 核对入本 | `GET /api/imports/drafts`、`GET /api/imports/{batch_id}/drafts`、`POST /api/imports/drafts/{draft_id}/confirm` |
@@ -1392,7 +1419,7 @@ P3-1b 后题库相关端点（练习记录、组卷、到期考核、看板 gap�
 | 鉴权 / 本地 PIN | 部分完成 | P2-4 本地家长 PIN 已做（只防误入，非安全边界）；公网鉴权/隔离仍未做 | 公网暴露前走 P5-3 真鉴权或 Tailscale |
 | 化学 / 语文 seed | 已关闭（P3-8；本地点为家长自建） | 家长按教材目录在 `/local-seed` 建章级点；仓库 seed 保持只读、不覆盖上游行；id 由 `_id_counters.json` 单调发放，删除不复用 | 预置教材包（P5-4）可后续补充；章级 40–80 点、单科上限 200 |
 | Phase 2 剩余 | 部分完成 | 打印导出已随 P2-7 补齐（前端打印视图，非服务端 PDF 文件）；课表/日历只做约束层（不排课、不生成任务）；日队列仅完成“到期复习/考核”组织，背诵铺底已随 P3-3a 以独立到期端点交付，作业 deadline / 硬事件抬权重未做（依赖 P3）；番茄钟已完成（纯前端计时 + 事件打点） | 按 TICKETS 顺序 |
-| Phase 3–5 | 部分完成 | P3-1 录题流水线、P3-2 主动加练、**P3-3a 手填背诵**、**P3-3b 词表批量导入**、**P3-3c 从错题抽词**、P5-2 备份 v1、**P5-1a 配置持久化修复 + 家长配置端点**、**P5-1b 首次运行向导**、**P4-1 默认只绑回环 + Tailscale 可达性** 已交付；听力默写、语文、信奥、长期计划及 P4-2/P4-3 未开始 | 按 TICKETS 顺序 |
+| Phase 3–5 | 部分完成 | P3-1 录题流水线、P3-2 主动加练、**P3-3a 手填背诵**、**P3-3b 词表批量导入**、**P3-3c 从错题抽词**、P5-2 备份 v1、**P5-1a 配置持久化修复 + 家长配置端点**、**P5-1b 首次运行向导**、**P4-1 默认只绑回环 + Tailscale 可达性** 已交付；**P4-2 原生单进程部署代码已交付待审**（人工验收阻塞），听力理解、语文、信奥、长期计划及 P4-3 未开始 | 按 TICKETS 顺序 |
 
 ## 7. 残留风险与技术债
 
@@ -1513,6 +1540,11 @@ P3-1b 后题库相关端点（练习记录、组卷、到期考核、看板 gap�
     **界面人工验收欠账（P6-6）**：渲染层自动测试不存在，施工方环境无法附着浏览器、未伪造；
     决策人 2026-11-28 拍板转 **12-01 试用首日**真机核（解锁后档位与两计数 → 确认框 → 六计数
     回执 → 灌库中不可重入 → 未装词表置灰 → 三种 409 文案各异），有缺陷另开小票修。
+24. **P4-2 原生部署人工验收欠账**：静态托管 6 条集成测试与全量 **1049 passed**、Ruff、
+    35 守卫、前端 **69/0** 与 build、10 靶 RED→GREEN 均已实跑，但 PowerShell 脚本行为按卡面
+    必须人工验收。当前 8000 由既有 `wengu-api` Docker 容器 `a5b7a0a3f232` / WSL relay
+    PID 11340 占用，未获授权停止它们；脚本全流程原文、`-Stop` 幂等、重跑幂等、真实无 Node
+    PATH、各阶段耗时及原生单进程 P6-6 按钮/预览回验均未完成，不得宣称 DoD 全绿。
 
 ## 8. 工程不变量（已落地，后续不得回退）
 
@@ -1634,7 +1666,7 @@ P3-1b 后题库相关端点（练习记录、组卷、到期考核、看板 gap�
 | 工单 | 状态 | 目标 |
 |---|---|---|
 | P4-1 | 已完成 | Tailscale 可达性 + 端口默认只绑回环；分平台接入与只读自检（2026-11-04，PR#39 → `170b5da` 已合并） |
-| P4-2 | 未开始 | 可移植部署：镜像原样上云，SQLite 文件 + 挂载卷；Postgres 仅可选 |
+| P4-2 | **代码已交付待审** | Windows 原生单进程 + 单命令 `deploy-local.ps1`（免 Docker）；FastAPI 条件托管 dist 与 SPA 深链，A=5173 / B=8000，已有 dist 免 Node；自动验证 1049 passed / 69 tests 与 10 靶 RED→GREEN；PowerShell 人工验收因 8000 端口占用阻塞 |
 | P4-3 | 未开始 | 可选本地模型层：若回退模型决策，另行评审，不默认引入 |
 | P4-4 | 已完成 | **后端健壮性与可观测性小修（2026-11-13，PR#51 → `cb6ab4c` 已合并，设计文档 §19-E）**：seed 装载失败显式降级（进程内状态 + 安全错误类别 `format/json/io/unknown`，`GET /api/setup/status` 增 `seed_loaded`/`seed_error`，前端 `seed_loaded===false` 红色横幅；服务不崩溃、错误明细不含题目/路径/堆栈）；迁移 0023 给 `learning_events.occurred_at` 建索引（可逆、纯加索引不碰 0008 触发器）；`save_config` 写盘改 `asyncio.to_thread`（原子写 + 文件锁语义不变）；backup-restore 补 0013/0019「逻辑可逆·数据不可回退」节。实跑 610 passed、ruff/build 绿、两次可证伪 RED→GREEN |
 | P4-5 | 已完成 | **掌握度改近期窗口（2026-11-13，PR#52 → `c7511cb` 已合并，设计文档 §5.4 / §19-E）**：`recompute.mastery()` 从全历史正确率收敛为最近 `MASTERY_WINDOW_SIZE`=20 次计入作答正确率（concept 过滤 + 双来源 + 申诉去重 + `occurred_at` 稳定排序取末尾 20；样本 <`MASTERY_MIN_SAMPLE`=5 回退全历史；常量模块级不可运行时配）；修「久会近错」孩子 mastery 仍高、复习间隔反被拉长。影响 review 取最小 + dashboard 概念/曲线三处（仅 concept ≥20 条时值变，间隔可能整体缩短属预期）；`GRADUATION_STREAK`/`is_graduated`/`review_interval` 公式一字未改。实跑 618 passed、ruff 绿；零迁移零新依赖 |
