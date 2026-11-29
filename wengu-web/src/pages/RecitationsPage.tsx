@@ -53,6 +53,7 @@ import type {
   RecitationListResponse,
   RecitationVerdict,
 } from "../api/types";
+import SeedVocabPanel from "../components/SeedVocabPanel";
 import { toISODate } from "../lib/dates";
 import { useParentSession } from "../parent/ParentSession";
 
@@ -904,6 +905,7 @@ export default function RecitationsPage() {
               </Stack>
             </Card>
           )}
+          {unlocked && <SeedVocabPanel />}
 
           {unlocked && (
             <Card withBorder>

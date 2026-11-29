@@ -1,4 +1,5 @@
 import { apiRequest, requestJson } from "./client";
+import { SEED_REQUEST_TIMEOUT_MS } from "../lib/seedVocab";
 import type {
   ActivePomodoroResponse,
   AppConfig,
@@ -66,6 +67,8 @@ import type {
   RecitationReviewResponse,
   ReviewCalendarResponse,
   ReviewQuizResponse,
+  SeedVocabPreview,
+  SeedVocabReport,
   SeedSummary,
   SessionStatus,
   SetupStatus,
@@ -919,6 +922,23 @@ export function addRecitationCandidates(payload: {
     "/api/recitations/candidates/batch",
     "POST",
     payload,
+  );
+}
+
+export function getSeedVocabPreview(): Promise<SeedVocabPreview> {
+  return apiRequest<SeedVocabPreview>(
+    "/api/recitations/seed-vocab/preview",
+  );
+}
+
+export function seedVocab(
+  timeoutMs = SEED_REQUEST_TIMEOUT_MS,
+): Promise<SeedVocabReport> {
+  return requestJson<SeedVocabReport>(
+    "/api/recitations/seed-vocab",
+    "POST",
+    undefined,
+    timeoutMs,
   );
 }
 

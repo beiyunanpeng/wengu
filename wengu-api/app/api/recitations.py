@@ -24,12 +24,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.session import require_parent
 from app.core.config import Settings, get_settings
 from app.core.database import get_session
+from app.core.runtime_config import seed_grade_ceiling
 from app.models import RecitationItem
 from app.models.recitation import DictationSheet
 from app.seed.vocab import VocabFormatError, load_vocab
@@ -281,6 +282,13 @@ class SeedVocabResponse(BaseModel):
     duplicate_exact: int
     duplicate_casefold: int
     null_answer: int
+
+
+class SeedVocabPreviewResponse(BaseModel):
+    band: int
+    visible_total: int
+    seeded_total: int
+    not_installed: bool
 
 
 def _item_view(item: RecitationItem) -> ItemView:
@@ -708,6 +716,44 @@ async def import_recitations(
             )
             for issue in report.issues
         ],
+    )
+
+
+@router.get(
+    "/api/recitations/seed-vocab/preview",
+    response_model=SeedVocabPreviewResponse,
+    dependencies=[Depends(require_parent)],
+)
+async def preview_recitation_vocab(
+    session: AsyncSession = Depends(get_session),
+) -> SeedVocabPreviewResponse:
+    band = seed_grade_ceiling()
+    try:
+        index = await asyncio.to_thread(load_vocab)
+    except VocabFormatError:
+        visible_total = 0
+        not_installed = True
+    else:
+        visible_total = len(index.visible(band))
+        not_installed = index.stats.total == 0
+
+    async with session.begin():
+        seeded_total = int(
+            await session.scalar(
+                select(func.count())
+                .select_from(RecitationItem)
+                .where(
+                    RecitationItem.subject == "英语",
+                    RecitationItem.source == "seed",
+                )
+            )
+            or 0
+        )
+    return SeedVocabPreviewResponse(
+        band=band,
+        visible_total=visible_total,
+        seeded_total=seeded_total,
+        not_installed=not_installed,
     )
 
 
