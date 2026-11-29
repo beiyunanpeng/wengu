@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     seeds_dir: Path = Field(
         default=PROJECT_ROOT / "seeds", validation_alias="WENGU_SEEDS_DIR"
     )
+    web_dist_dir: Path = Field(
+        default=PROJECT_ROOT / "wengu-web" / "dist",
+        validation_alias="WENGU_WEB_DIST_DIR",
+    )
     log_level: str = Field(default="info", validation_alias="WENGU_LOG_LEVEL")
     session_secret: str | None = Field(
         default=None, validation_alias="WENGU_SESSION_SECRET"
@@ -47,6 +51,7 @@ class Settings(BaseSettings):
             self.inbox_dir = _resolve(self.inbox_dir)
         self.db_path = self.data_dir / "wengu.db" if self.db_path is None else _resolve(self.db_path)
         self.seeds_dir = _resolve(self.seeds_dir)
+        self.web_dist_dir = _resolve(self.web_dist_dir)
         return self
 
     @property

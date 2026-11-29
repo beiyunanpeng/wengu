@@ -9,6 +9,25 @@
 
 ### Added
 
+- **P4-2 可移植部署：Windows 原生单进程 + 单命令脚本（免 Docker；零迁移、零新依赖）**（2026-11-29，
+  实际开工基线 `origin/main` `bd7b276`，代码已交付待审；PowerShell 人工验收阻塞）：
+  新增 `Settings.web_dist_dir`（默认仓库 `wengu-web/dist`，env `WENGU_WEB_DIST_DIR`，
+  相对路径照 `seeds_dir` 解析）与全部路由注册后的条件静态托管：dist 存在且含 `index.html`
+  才提供 `/assets/*`、非 API/data 的 GET SPA 深链；未知 GET/POST `/api/*` 与 `/data/*`
+  保持 404 JSON，绝不挂仓库根。新增根级 `deploy-local.ps1`（仅 `-Rebuild` / `-Stop`）：
+  预检 Git/Python，按需创建 venv、pip install、Node 构建，迁移成功后才清理 8000 并启动一个
+  `127.0.0.1:8000` uvicorn；已有 dist 时不检查 Node/npm。`run-trial.ps1` 未改
+  （sha256 `570a284a4a121cbda2675a92f9df3461d743a354214581c04a029f575010e654`）。
+  新增 6 条集成测试，覆盖默认/相对 env 路径、根/深链/资产标记、API GET+POST 与 data 404、
+  缺 dist、dist 缺 index；10 个蕴含靶全部 RED→GREEN 且源文件字节还原、SHA-256 一致。
+  后端全量 **1049 passed in 675.48s**（基线 1043 + 6）、`ruff check --no-cache .` 全绿、
+  迁移/EOL/文档当前态守卫 **35 passed in 41.28s**；前端 **69 tests / 0 fail**、lint 绿，
+  生产 build **8.01s**（808 modules，仅既有 >500 kB 提示）。新脚本 UTF-8 BOM + LF（4391 B，
+  sha256 `3538142a6997d68fec43c1003cf542c4b501356c844a1a00c4a255137fd82273`），
+  Windows PowerShell 5.1 parser 通过；compose/Dockerfile/依赖/迁移/前端代码 diff 全空。
+  **未完成的人工验收**：当前 8000 被既有 `wengu-api` Docker 容器（`a5b7a0a3f232`）及
+  WSL relay（PID 11340）占用，未获授权停止这些进程，故未实跑脚本全流程、`-Stop`/重跑幂等、
+  从 PATH 排除 Node、各阶段耗时，也未在原生单进程下回验 P6-6 灌库按钮与只读预览。
 - **P6-6 背诵页课标词表灌库入口 + 家长只读预览（零迁移、零新依赖）**（2026-11-28，实际基线
   `origin/main` `6d9efd9`，已实现待审，界面人工验收待补）：
   新增 `GET /api/recitations/seed-vocab/preview`（家长门、调用时热 band、可见词数、英语 seed

@@ -10,8 +10,8 @@
 
 | 形态 | 什么时候选 | 数据目录 | 前端怎么起 |
 |---|---|---|---|
-| **A. Docker Compose**（推荐，跨机部署就靠它） | 目标机装了 Docker Desktop；想让"git pull + up"就升级 | **`<仓库>\data\`** | nginx 容器，浏览器开 `http://localhost:5173` |
-| **B. 原生 `run-trial.ps1`**（不想装 Docker） | 只在这台机器试用 | **`<仓库>\wengu-api\data\`** | Vite dev server，`http://localhost:5173` |
+| **A. Docker Compose**（跨机部署） | 目标机装了 Docker Desktop；想让"git pull + up"就升级 | **`<仓库>\data\`** | nginx 容器，浏览器开 `http://localhost:5173` |
+| **B. 原生 `deploy-local.ps1`**（不想装 Docker） | Windows 家庭机；一条命令准备依赖、迁移并启动 | **`<仓库>\wengu-api\data\`** | 同一个 uvicorn 进程托管构建产物，浏览器开 `http://127.0.0.1:8000` |
 
 > ⚠️ **A 和 B 的数据目录不是同一个**，两边各有一份独立的 `wengu.db`。混用会出现"我明明录过错题，
 > 换种方式启动就没了"的假象——不是丢数据，是开到了另一份库。选定后别再切；真要切就按
@@ -24,9 +24,9 @@
 ```powershell
 git --version
 docker --version          # 形态 A 需要；Docker Desktop 装了但 daemon 没起会报 npipe 连接失败
-python --version          # 需要 ≥ 3.11（形态 B 需要）
-node --version            # 需要 ≥ 18（形态 B 需要）
-npm --version
+python --version          # 形态 B 需要 ≥ 3.11；形态 A 由容器提供 Python
+node --version            # 形态 B 仅在缺少 dist 或强制重建时需要 ≥ 18
+npm --version             # 同上
 ```
 
 Windows 特有：`8000` 端口有时被系统保留（Hyper-V 动态端口段）。先查：
@@ -36,7 +36,7 @@ netsh interface ipv4 show excludedportrange protocol=tcp
 ```
 
 若 8000 落在保留段，后面所有命令把 `8000` 换成 `8100`（形态 A 用环境变量
-`WENGU_API_PORT=8100`，形态 B 需改 `run-trial.ps1` 里的 `$apiPort`）。
+`WENGU_API_PORT=8100`，形态 B 改 `deploy-local.ps1` 里的 `$apiPort`）。
 
 ---
 
@@ -45,7 +45,7 @@ netsh interface ipv4 show excludedportrange protocol=tcp
 ```powershell
 git clone https://github.com/beiyunanpeng/wengu.git
 cd wengu
-git checkout v0.5.0       # 或跟 main（含 P4-1/1b/1c/P0-5，默认只绑回环 + 命令行备份）
+git checkout main         # P4-2 合入后支持原生单进程；v0.5.0 仅 Docker 形态
 ```
 
 > 部署**只用已合并的 main 或版本标签**，绝不用开发分支或 PR 的提交——那会造出"功能莫名丢失"的假象。
@@ -66,23 +66,44 @@ curl.exe http://127.0.0.1:5173/health # 期望 {"status":"ok"...}（nginx 把 /h
 容器入口命令是 `alembic upgrade head && uvicorn …`，**启动即自动迁移**、无需手工建库。
 详细参数与常见坑见 [`docker.md`](./docker.md)。
 
-### 形态 B：原生
+### 形态 B：原生单进程（免 Docker）
+
+在仓库根目录执行：
 
 ```powershell
-cd wengu-api
-python -m venv venv
-.\venv\Scripts\pip install -r requirements.txt
-cd ..
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass   # 仅当前窗口，关掉即失效
-.\run-trial.ps1
+.\deploy-local.ps1
 ```
 
-`run-trial.ps1` 会自己 `alembic upgrade head`，然后开两个新窗口：后端 `127.0.0.1:8000`、
-前端 `localhost:5173`（Vite 把 `/api` 代理到后端）。停止：`.\run-trial.ps1 -Stop`。
+脚本依次预检 Git/Python、创建或复用 `wengu-api\venv\`、安装后端依赖；若
+`wengu-web\dist\index.html` 不存在，还要求 Node.js 18+ 并执行 `npm install` +
+`npm run build`；随后运行 `alembic upgrade head`（失败即停）、清理 8000 端口、只启动一个
+uvicorn 进程并打开 `http://127.0.0.1:8000`。重复执行会复用 venv 与已有 dist；强制重建用
+`.\deploy-local.ps1 -Rebuild`，停止用 `.\deploy-local.ps1 -Stop`（可重复执行）。
+
+**免 Node 路径**：已有 dist 时脚本不检查、也不调用 Node/npm，孩子电脑只需 Git + Python。
+家长可在另一台机器上按**同一个服务代码版本**构建前端，把 **dist 目录里的内容**复制到目标检出的
+`wengu-web\dist\`（最终必须有 `wengu-web\dist\index.html`，不能变成 `dist\dist\index.html`）：
+
+```powershell
+$sourceDist = Join-Path (Get-Location) "wengu-web\dist"  # 在已构建的源码仓库根执行
+$targetDist = "<目标仓库>\wengu-web\dist"               # 改成目标电脑的实际绝对路径
+New-Item -ItemType Directory -Force -Path $targetDist | Out-Null
+Copy-Item -Path (Join-Path $sourceDist "*") -Destination $targetDist -Recurse -Force
+```
+
+不要拷 `node_modules\`；服务代码升级后必须重新构建并替换 dist，保持前端构建版本与服务代码
+同版本。`dist\` 已被 gitignore，**不要提交构建产物**。
+
+> 人工验收“免 Node”时，应从 PATH 中排除 Node/npm 后启动 PowerShell，确认
+> `Get-Command node` 与 `Get-Command npm.cmd` 都没有输出；仅改名 `node_modules` 不算免 Node。
+
+> `run-trial.ps1` 仍是开发者的双进程试用脚本（uvicorn 8000 + Vite dev 5173），不是本形态的入口。
 
 ### 两种形态共用的首启检查
 
-浏览器打开 `http://localhost:5173`：
+浏览器打开对应入口：形态 A 是 `http://localhost:5173`，形态 B 是
+`http://127.0.0.1:8000`：
 
 1. 顶部应出现**首次运行横幅**并引导进 `/setup`（P5-1b）——向导只做三件事：展示 seed 覆盖、
    设运行上限、标记完成。**不采集年级、不勾学科**（这是有意设计，见 AGENTS §7）。
@@ -133,15 +154,21 @@ docker compose start api
 完整说明在 [`mobile-access.md`](./mobile-access.md)，这里是执行顺序与判据：
 
 ```powershell
-# 1) 部署机：确认默认只绑回环（P4-1 之后是默认值）
+# 1) 部署机：确认默认只绑回环；按所选形态指定端口
+# 形态 A（Docker）：
 .\scripts\remote-check.ps1
+# 形态 B（deploy-local.ps1）改用：
+# .\scripts\remote-check.ps1 -WebPort 8000 -ApiPort 8000
 #    期望判定：「仅本机可达」
 #    如果这里显示「局域网可达」，说明有人设过 WENGU_BIND_ADDR=0.0.0.0，先确认是不是你要的
 
 # 2) 部署机：装 Tailscale 客户端（Microsoft Store 搜 Tailscale，或 https://tailscale.com/download 下载 MSI），登录你的 tailnet
 
-# 3) 配转发（裸端口形式，已按 tailscale serve --help 核实）
+# 3) 配转发（裸端口形式，已按 tailscale serve --help 核实；按形态二选一）
+# 形态 A（Docker）：
 tailscale serve --bg --yes 5173
+# 形态 B（原生单进程）把上面一行改为：
+# tailscale serve --bg --yes 8000
 tailscale serve status
 ```
 
@@ -160,7 +187,7 @@ tailscale serve status
 > 仍未验证的只剩一件事：**手机/平板真机打开那个 https 地址**。这一步只能你自己在设备上做。
 
 ```powershell
-# 4) 再跑一次自检，确认 tailnet 那一路被识别
+# 4) 再跑一次自检（形态 B 同样改用 -WebPort 8000 -ApiPort 8000）
 .\scripts\remote-check.ps1
 #    期望判定：「tailnet 已转发」（且本机仍只绑回环）
 ```
@@ -175,7 +202,7 @@ tailscale serve status
 |---|---|
 | `tailscale serve status` 里没有 https 条目 | 第 3 步语法不对，回到 `--help`；或 serve 没在部署机上跑（装在手机上了） |
 | 手机 Tailscale 里看不到部署机 | 两边不在同一 tailnet；或部署机客户端没登录/被退出 |
-| 有 https 条目但手机打开是空白/报错 | 手机浏览器直接访问 `https://<主机名>.<tailnet>.ts.net/health`，看后端是否通；不通说明 serve 转发的端口不对（形态 A 转 5173，形态 B 也是 5173） |
+| 有 https 条目但手机打开是空白/报错 | 手机浏览器直接访问 `https://<主机名>.<tailnet>.ts.net/health`，看后端是否通；不通说明 serve 转发的端口不对（形态 A 转 5173，形态 B 转 8000） |
 | 手机打开报证书/混合内容错误 | 确认走的是 `https://` 而不是 `http://`；tailnet 域名带真 TLS，不该出现此错 |
 | 想先证明"应用本身能被外部访问"，排除 Tailscale 因素 | 临时 `$env:WENGU_BIND_ADDR="0.0.0.0"; docker compose up -d`，手机在同一 Wi-Fi 下访问 `http://<部署机局域网 IP>:5173`。**这一步会把免登录的孩子区开放给同网段所有设备，验完立刻清掉环境变量恢复默认**。它只是诊断手段，不是远程方案。 |
 

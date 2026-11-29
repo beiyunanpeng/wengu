@@ -481,7 +481,7 @@ docs/deploy/backup-restore.md：包结构、导出下载、Docker 恢复、原�
 
 > 来源：`docs/audit/pr1-24-retrospective.md` 的交付回顾审计 + 用户拍板（砍 PWA、归并补 UI、按建议顺序推进）。
 > 投单顺序 = ~~P5-6~~（PR#27）→ ~~P0-3~~（PR#28）→ ~~P3-3a~~（PR#29）→ ~~P3-3b~~（PR#30）→ ~~P3-3c~~（PR#31）→ ~~P5-1a~~（PR#32）→ ~~P5-1b~~（PR#33）→ ~~P0-4~~（PR#34）→ ~~P1-3e~~（PR#35）→ ~~P1-3f~~（PR#36）→ ~~P1-13~~（PR#37）→ ~~P1-13b~~（PR#38，随 `v0.5.0` 发布）→ ~~P4-1~~（PR#39，端口默认回环 + Tailscale 可达性）→ ~~P4-1b~~（PR#40，部署面命令体检）→ ~~P4-1c~~（PR#41，命令行备份入口，四问按定案执行）→ ~~P0-5~~（PR#42，两处 Windows 本地噪音）。
-**当前无待投卡**；下一张候选：P4-2 可移植部署 / P5-5 英文 README + 独立隐私声明 / P3-4 听力默写，
+**当前 P4-2 已出卡并代码交付待审**；下一张候选为 P6-7 富词卡（待 12-01 试用反馈）；P5-5 英文 README 与 P3-4 听力默写已交付，
 以及**试用机上仍未验证的 P4-1 两条尾巴**（`tailscale serve` 的真实 CLI 形式、sidecar 路径 A 运行时）。
 每张卡可整段复制给 Qoder。
 > **2026-11-03 更新**：P5-6 孤儿表切片已交付（迁移 0019 一次退役 `problem_extractions` /
@@ -5335,3 +5335,30 @@ nginx / `wengu-web/**`；做开机自启 / 计划任务注册；做 macOS/Linux 
 核对并贴清单（越界即停，白名单 12 文件）；交付贴十条 DoD 运行态输出、蕴含表 1–10 各 RED→GREEN、
 第 11/12 条"不列靶"的理由复述、【人工验收步骤】实跑原文、全量 pytest/ruff/EOL 尾部统计；
 单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
+### P4-2 交付后补记（2026-11-29）
+
+- **实际基线**：卡面写 `ad9d655`，开工前 `git fetch origin` 实取最新 main = `bd7b276`
+  （P6-6 merge `848cb3d` 后的 P4-2 出卡提交）；分支 `feat/p4-2-portable-deploy` 从该最新 main
+  创建。保留投单块原文，按盘上最新 main 实施并上报此偏差。
+- **实现**：`Settings.web_dist_dir` + 全部 `include_router` 后的条件 `StaticFiles(/assets)` /
+  GET SPA fallback；`/api`、`/data` 未匹配 GET/POST 显式 404 JSON，非 API 页面 POST 405，
+  不挂仓库根、不加 CORS。根级 `deploy-local.ps1` 仅 `-Rebuild` / `-Stop`，迁移失败在清端口/
+  起服务前退出；已有 dist 不检查 Node/npm。两份部署文档 + README + 目录结构已同步 A=5173 /
+  B=8000、免 Node 拷贝路径、版本对应与双库警告。
+- **自动验证实跑**：新增 6 条集成测试，定向 `6 passed in 2.98s`；后端全量
+  `1049 passed in 675.48s (0:11:15)`（开工基线 1043 + 6）；`ruff check --no-cache .` 绿；
+  迁移/EOL/文档守卫 `35 passed in 41.28s`；前端 `69 tests / 0 fail`、lint 绿，生产 build
+  `8.01s`（808 modules，仅既有 >500 kB 提示）。新脚本 4391 B、UTF-8 BOM + LF、无 CRLF、
+  Windows PowerShell 5.1 parser OK，sha256 `3538142a6997d68fec43c1003cf542c4b501356c844a1a00c4a255137fd82273`；
+  `run-trial.ps1` 未改，sha256 `570a284a4a121cbda2675a92f9df3461d743a354214581c04a029f575010e654`。
+- **蕴含靶 1–10**：仓库外 harness 逐个破坏挂载门、API 排除、深链 fallback、挂载根、默认路径、
+  env、全方法 catch-all、路由顺序、依赖/compose 边界，均先 RED、恢复后 6 条定向 GREEN；
+  每次恢复原字节并核 SHA-256，最终输出 `ALL_10_MUTATIONS_RED_THEN_GREEN_AND_RESTORED`。
+  靶 11（PowerShell 迁移/免 Node）按卡面只列人工验收；靶 12 由 `run-trial.ps1` 空 diff 证明。
+- **人工验收未完成**：8000 当前由既有 `wengu-api` Docker 容器 `a5b7a0a3f232` 与 WSL relay
+  PID 11340 占用。未获授权停止既有进程，故没有脚本全流程原文、`-Stop`/重跑/免 Node 实测、
+  各阶段耗时，也没有原生单进程形态下 P6-6 灌库按钮/只读预览回验；不得把自动绿说成人工验收完成。
+- **卡面偏差**：靶 11 所称“DoD 9 人工验收”实际应为 DoD 10（DoD 9 是文档核对）；免 Node 验收
+  应从 PATH 排除 Node，不能仅临时改名 `node_modules`。审核方需重点复核未匹配 POST 的
+  404/405 分流，以及真机接管端口前是否会停止 Docker/WSL relay。

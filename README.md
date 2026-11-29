@@ -35,10 +35,12 @@
 | 前端 | React 19 · Vite · TypeScript · Mantine · KaTeX |
 | 内核 | **零模型**：后端不调用任何云端 VLM/OCR/文本模型，无 provider 抽象、无模型审计表 |
 | 判分 | 系统只判自造同类题：运行时 `judgeAnswer` 归一化比对；**AST 白名单沙箱跑 `verify`**（题库入库时） |
-| 部署 | Docker Compose 一键起；端口默认只绑回环；远程访问 **Tailscale（tailnet 私有网）** |
+| 部署 | Docker Compose 一键起（形态 A）；Windows 免 Docker 单命令、单进程托管（形态 B）；端口默认只绑回环；远程访问 **Tailscale（tailnet 私有网）** |
 | 分发 | 代码开源（MIT）+ 数据 CC BY-NC 4.0，**每个家长自托管自己的一份**（单用户实例） |
 
-## 🚀 快速开始（面向"会装 Docker 不写代码"的家长）
+## 🚀 快速开始（两种家庭部署形态）
+
+### 形态 A：Docker Compose（跨机部署）
 
 **前置**：Docker Desktop（[官网](https://www.docker.com/products/docker-desktop/)）+ 至少 2 GB 空闲内存。
 
@@ -51,6 +53,28 @@ docker compose up -d --build --wait
 # 后端健康检查：http://localhost:8000/health
 # 外部 agent 转录 JSON 投递目录：./data/inbox（宿主侧）
 ```
+
+### 形态 B：Windows 原生单进程（免 Docker）
+
+**前置**：Git + Python 3.11+；已有前端构建产物时不需 Node.js/npm。在仓库根目录的 PowerShell 执行：
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\deploy-local.ps1
+```
+
+脚本自动准备 venv 与后端依赖、构建或复用前端、迁移数据库，并启动一个监听
+`http://127.0.0.1:8000` 的 uvicorn 进程；该进程同时托管 `/assets/*` 与 SPA 深链，不需要 Vite。
+`-Rebuild` 强制重建，`-Stop` 停止服务（均可重复执行）。
+
+缺少 `wengu-web\dist\index.html` 时需 Node.js 18+。家长可在另一台机器按**同一服务代码版本**
+构建后，把 **dist 目录里的内容**拷到目标检出的 `wengu-web\dist\`（不要形成 `dist\dist`）；
+不要拷 `node_modules\`，服务代码升级后必须重新构建并替换 dist。dist 已 gitignore，
+**不要提交构建产物**。
+
+> **双库陷阱不变**：形态 B 数据在 `wengu-api\data\`，形态 A 数据在仓库根 `data\`，不是同一份库。
+> 切形态前先备份，并按 [`docs/deploy/from-zero.md`](./docs/deploy/from-zero.md) 核对数据目录；
+> 不要靠复制运行中的 SQLite 文件迁移数据。
 
 首次打开会看到**设置向导横幅**：家长解锁后可查看学科 seed 覆盖、设置每日复习/背诵上限，
 完成后横幅消失；孩子区不需要填任何个人信息。
@@ -81,6 +105,8 @@ make dev-web         # http://localhost:5173
 ```
 
 `make test` / `make lint` / `make migration-test` 分别跑测试、ruff、迁移回退测试。
+`run-trial.ps1` 保留为开发者双进程试用入口（uvicorn 8000 + Vite dev 5173）；家庭部署请用上面的
+`deploy-local.ps1` 单进程形态。
 Windows 上若 `make` 不在 PATH，重开终端或安装 [GNU Make](https://winget.run/pkg/ezwinports/make)（`winget install ezwinports.make`）。
 
 > **`make dev-api` 默认只监听 `127.0.0.1`**（与 Docker 口径一致）：同网段手机/平板默认连不上。
@@ -121,6 +147,7 @@ Windows 上若 `make` 不在 PATH，重开终端或安装 [GNU Make](https://win
 - ✅ **P5-10 全量收录小学与高中 seed**（2026-11-17）：同一上游快照 `d58785ce` 全量内置——知识点 **1821 点**（小学 450 / 初中 664 / 高中 707）、先修边 **2917 条**（跨学段边不再丢弃，初中→小学 74 条回溯复活）、题库 **7431 题**；`import_seed.py` / `import_questions.py` 学段过滤改参数驱动（`--grades primary,junior,senior`，默认仍 junior 可复现可回退）。**初中家庭建议把「学段作用域」调到 9**（`/setup` ②或家长配置页）：默认 16 全学段可见，选择器会多出够不到的点；作用域只收窄主动选择面，诊断回溯仍可向下看见小学根因点。初中面数据逐字不变（664 点 / 1018 边 / 2803 题子集 byte-identical）；转录目录 `topics_junior.tsv` 维持初中-scoped（665 行）不变。新增 4628 题质量如实标注：verified 4258 / unverifiable 370 / mismatch 丢弃 0；`blind_verified` 仍只给初中数学。零迁移、零新依赖。（2026-11-19 P5-16 括注：本条为当时的事实记录；快照已换 `8b57f2e` 并扩至 10 学科，初中面随上游演进**不再逐字不变**，现行数字以 P5-16 条为准。）
 - ✅ **P5-14 英文 README**（2026-11-18）：仓库根 [`README-en.md`](./README-en.md) 全译 10 个 section，首段定位句与本页逐字一致（守卫钉死）；数字/命令同源同值（1821 / 2917 / 7431、5173 / 8000、`./data/inbox`）；许可分层写明 MIT + CC BY-NC 4.0 + non-commercial + not OSI-approved；中文文档链接保留中文标题 + 英文括注；**中文为准**。零代码、零前端、零数据改动。（2026-11-19 P5-16 括注：同源数字已更新为 3557 / 5132 / 14375。）
 - ✅ **P5-16 全量同步扩科（10 学科，新快照 `8b57f2e`）**（2026-11-19）：上游快照从 `d58785ce` 换到 **`8b57f2e`**（2026-11-15）——知识点 **3557 点**（小学 1481 / 初中 1267 / 高中 809）、先修边 **5132 条**（初中→小学 93 条回溯可达）、题库 **14375 题**（5924 / 5215 / 3236）；`SUBJECT_BY_PREFIX` 扩至 10 学科（新增语文/化学/生物/科学/道德与法治/历史/地理）。**本仓库钉死的是 `8b57f2e`，不是上游最新**（2026-11-19 上游触及 `data/` 的最新提交已前进到 `df0879d0…`）；下一轮同步是有意批量动作（人工决定），`check_upstream` 报「上游有更新」是常态而非故障。取证改为 git clone（带 `.git`）+ detached checkout + `git rev-parse HEAD` 真实探测，四 blob 与 GitHub API（contents/trees）交叉验证，不沿用旧证据串。初中面随上游演进**不再逐字不变**（1267 点 / 1638 边 / 5215 题；7427 道共同题中 1064 道内容有变、422 道答案有变，cnm_p109 点及其 4 题被上游删除）。质量如实标注：verified 12828 / unverifiable 1547 / **mismatch 丢弃 0**；`blind_verified` 仍只给初中数学 315 点。SVG 净化前移构建期 + 逐段 sha256 清单（`figures_sha256.json`，640 段），装载期验哈希、不一致或缺哈希即丢弃计数（家长题装载期净化四处不变）；转录目录 `topics_junior.tsv` 1268 行（CRLF、无 BOM、grade∈7–9）。**体积涨幅（家长 clone 成本）**：`questions.json` 6.12→13.43 MB（盘上缩进+CRLF 口径；同内容紧凑口径 4.94→10.91 MB，净化本身仅 +57 KB），`seeds/data/` 总量 8.29→17.96 MB。零迁移、零新依赖。
+- ⏳ **P4-2 Windows 原生单进程部署代码已交付待审**（2026-11-29）：根级 `deploy-local.ps1` 一条命令完成依赖准备、迁移并启动 `127.0.0.1:8000`；已有 dist 时免 Node/npm，FastAPI 条件托管 assets 与 SPA 深链且保护 API/data 404 边界。后端 1049 passed、前端 69/0、10 靶 RED→GREEN；PowerShell 人工验收因 8000 被既有 Docker/WSL relay 占用而阻塞，未停止任何既有进程。
 - ⏳ 下一步：P0-1 样本扩容 + P1-7b 前置回溯诊断仍待做；发布打包剩 homepage / Discussions（审核方侧 GitHub 动作）；英文 README 已交付（见上条 P5-14）。
 
 > 完整的工单状态、实测数字、阻塞项与下一步建议见 [`docs/STATUS.md`](./docs/STATUS.md)。
@@ -135,6 +162,7 @@ Windows 上若 `make` 不在 PATH，重开终端或安装 [GNU Make](https://win
 | [`docs/audit/pr1-24-retrospective.md`](./docs/audit/pr1-24-retrospective.md) | 交付回顾审计报告（PR#1–#24：票↔卡↔提交↔盘上证据映射、七条红线逐条核对、与设计不符的缺口与文档过实清单） |
 | [`docs/specs/architecture/StudyDesk-设计说明文档-v2.md`](./docs/specs/architecture/StudyDesk-设计说明文档-v2.md) | **唯一事实来源**（版本以该文件首行为准，不在此写死）——多轮拷问敲定的完整设计树 |
 | [`docs/deploy/backup-restore.md`](./docs/deploy/backup-restore.md) | 备份导出与停机整库恢复（含 Windows 脚本、手动步骤、回滚与核对清单） |
+| [`docs/deploy/from-zero.md`](./docs/deploy/from-zero.md) | 从零选择 Docker / Windows 原生形态、单命令启动、免 Node 拷贝与数据目录核对 |
 | [`docs/deploy/mobile-access.md`](./docs/deploy/mobile-access.md) | 手机/平板怎么连回家里那台机器（Tailscale tailnet，三步 + 只读自检） |
 | [`docs/methodology/phase0.md`](./docs/methodology/phase0.md) | Phase 0 实测方法论（手写识别 & 分题型判分，历史记录） |
 | [`docs/templates/`](./docs/templates/) | 外部 agent 转录模板（frontmatter `id`+`version`，改语义必递增） |

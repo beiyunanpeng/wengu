@@ -7,7 +7,9 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from starlette.responses import FileResponse
+from starlette.staticfiles import StaticFiles
 
 from app import __version__
 from app.api.attempts import router as attempts_router
@@ -105,6 +107,33 @@ def create_app() -> FastAPI:
     application.include_router(schedule_router)
     application.include_router(pomodoro_router)
     application.include_router(backup_router)
+
+    settings = get_settings()
+    index_path = settings.web_dist_dir / "index.html"
+    if settings.web_dist_dir.is_dir() and index_path.is_file():
+        application.mount(
+            "/assets",
+            StaticFiles(directory=settings.web_dist_dir / "assets", check_dir=False),
+            name="assets",
+        )
+
+        @application.get("/{path:path}", include_in_schema=False)
+        async def spa_fallback(path: str) -> FileResponse:
+            # API 错误与本地数据目录绝不能被 SPA 回退吞掉。
+            if path.partition("/")[0] in {"api", "data"}:
+                raise HTTPException(status_code=404, detail="Not Found")
+            return FileResponse(index_path)
+
+        @application.post("/{path:path}", include_in_schema=False)
+        async def unmatched_post(path: str) -> None:
+            if path.partition("/")[0] in {"api", "data"}:
+                raise HTTPException(status_code=404, detail="Not Found")
+            raise HTTPException(
+                status_code=405,
+                detail="Method Not Allowed",
+                headers={"Allow": "GET"},
+            )
+
     return application
 
 
