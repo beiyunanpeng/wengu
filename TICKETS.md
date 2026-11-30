@@ -3769,9 +3769,179 @@ seeds/vocab/
   后端 pytest / ruff / EOL 与前端 `node --test` / tsc / build 的尾部统计；单列「审核方需复核的点」；
   卡面与盘上不符时以盘上为准并上报，不要硬凑。
 
+### P6-7 词卡富化（只读词表详情端点 + 背诵页展开卡；零迁移零新依赖）
+
+- **状态**：**可投**（2026-11-29 出卡。四条口径由决策人 2026-11-29 拍板：**P1** 详情端点**孩子可访问**
+  （不挂 `require_parent`）；**P2** 词表缺失走 **200 降级**（非 409）；**P3** 批量上限 **20**；
+  **P4** 英文释义**默认折叠**。范围由 2026-11-29 实测字段覆盖率当场定死，不以"等试用反馈"搪塞——
+  试用只决定优先级，不决定范围。蕴含自检 10 条有牙靶 + 2 条 ③ 兜底注记，见下表与投单块）。
+- **需求出处**：本段下方「延后」清单既登记项「背单词前端页」；P6-6 交付时把富词卡押给本票。
+- **依赖**：P6-3（`VocabIndex` / `load_vocab` / `by_word`）+ P6-4（seed 条目已在池子里）+
+  P6-6（背诵页已有灌库区块与挂载点）。**本票性质**：后端加**一个只读详情端点**，前端加一个展开词卡
+  区块 + 一个纯函数模块；零迁移、零新依赖、零 service / seed 改动、详情数据**不落 SQLite**
+  （AGENTS §5 外部数据分发纪律：seed 随仓库 JSON 分发、运行时读内存索引）。
+- **盘上实读（2026-11-29 审核方实测，写断言时逐字以此为准）**：
+  ① 字段覆盖率（`load_vocab('../seeds')` 实跑，总数 3318）：`phonetic` **3256（98%）**、
+  `definition` **3260（98%）**、`translation` 3301（99%，即现有 answer）、`exchange` **2594（78%）**、
+  `exam_badges.tags` 非空 **3124（91%）**、`collins` 3022、`oxford` 2425、`bnc`/`frq` 3301、
+  `senior_tier` 3066、`unaudited=True` **150**、`forms` 长度>1 仅 **199**、
+  **`pos` 非空 = 0**、**`root_meaning` 非空 = 133（4%）**。
+  ② 分档覆盖：`visible(6)=501` 有 `root_family` 356（71%）；`visible(9)=1775` 有 **1212（68%）**、
+  有 `root_meaning` 仅 **56（3%）**；`visible(16)=3318` 有 root_family 2277（68%）、root_meaning 133（4%）。
+  ③ `root_family` 元素结构（`_build_roots` 返回）：`(root, path_tuple, mnemonic)` 三元组，
+  `mnemonic` 即 `root_meaning` 同族数据（4%）；`VocabExamBadges` = `collins: str|None` /
+  `oxford: str|None` / `tags: tuple[str, ...]`。
+  ④ 多词短语：全量含空格 **124** 条，其中 `visible(9)` 内 114 条、**高中新增 10 条**——与 P6-4
+  卡面"高中词表含 10 个多词短语"自洽（口径 = 含空格，不含 `a/an` 这类斜杠形）。
+  ⑤ 长度常量：`CreateItemRequest.prompt` / `UpdateItemRequest.prompt` 均为 `max_length=500`
+  （:101 / :107）；CSV 导入侧是另一套 `prompt ≤200`（P3-3b）。**本票不新设第三个长度常量**——
+  详情是查索引，查不到即 `found=false`，加长度闸等于造无消费者的第二套上限。
+  ⑥ `MAX_DAILY_RECITATION_LIMIT = 20`、`DEFAULT_DAILY_RECITATION_LIMIT = 5`
+  （`runtime_config.py:36-37`）→ 到期页最多 20 条，故批量上限取 **20** 与之对齐。
+  ⑦ 前端：到期卡片 prompt 渲染在 `RecitationsPage.tsx:520`、answer 在 :522/:538；`Badge` 已有
+  先例（:503/:505/:509/:880/:1046），`Tooltip` 先例在 `components/ColorSchemeToggle.tsx:57`；
+  页面无 `Collapse`/`Accordion` 先例。P6-6 挂载点在 :905-906。
+  ⑧ `load_vocab()` 装载实测 **0.25s**（P6-3 复验记录）；P6-6 预览端点每次请求重新装载、不缓存。
+  ⑨ 基线：后端 **1049 passed** / 前端 **69 tests**（main `e9056fe` = 标签 `v0.8.0`，交付时以
+  `--collect-only` 与 `node --test` 实取为准）；业务表 **23 张**、head `0026_recitation_source`。
+
+- **范围（由 ① ② 覆盖率当场定死，不得重开）**：
+  - **露**：`phonetic`（98%）· `definition`（98%，默认折叠）· `exchange`（78%）·
+    `exam_badges.tags` + `collins` + `oxford`（91%/91%/73%）· `word_roots`（root + path 链，68%）·
+    `unaudited` 标注（150 条，AGENTS §2.6 硬要求 UI 提示，**与试用无关**）· `senior_tier`。
+  - **不露**：`pos`（**0 条有值**）· 中文助记 `root_meaning`（**4%**，visible(9) 仅 56 条——
+    露了就是"看起来有其实空转"）· 卡片级语源（署名义务已由 `LICENSE-data.md` /
+    `THIRD-PARTY-NOTICES.md` 承担）。
+
+- **口径裁定（决策人已拍板，不要重开、不要"顺手改好"）**：
+  1. **R1 详情端点**：`GET /api/recitations/vocab-detail?prompts=<逗号分隔>`；
+     **只做 `by_word` 精确匹配**，**禁止 casefold 兜底**（P6-4 裁定 5 让 `miss`/`Miss` 并存，
+     兜底必然错配）；批量上限 **20**（对齐实读 ⑥，两侧手写字面断言）；`prompts` 为空 →
+     **200 + 空 items**（不是 422）；单项空串 → 该项 `found=false` + `reason="empty"`，
+     **不整批拒**（与 CSV 导入"坏行只报告不阻断好行"的现网哲学一致）；重复项**不去重**
+     （`requested` = 提交条数）；不新增长度常量（见实读 ⑤）。
+  2. **R2 鉴权与降级**：**不挂 `require_parent`**（词卡是给孩子看的，与 `/api/recitations/due`
+     同侧只读；响应只含词表静态字段，**不含任何用户数据**）；词表缺失或坏结构 →
+     **200 + `vocab_available=false` + 全部 `found=false`**，孩子区不得弹错误页（P2 定案）。
+  3. **R3 响应契约（键集合恒定，便于精确相等断言）**：顶层 4 键
+     `{requested, found_count, vocab_available, items}`；单项固定 **12 键**
+     `{prompt, found, reason, phonetic, definition, exchange, collins, oxford, exam_tags,
+     word_roots, unaudited, senior_tier}`——未命中时后 9 个取 `null` / `[]`、`reason` 非空；
+     `word_roots` 元素为 `{root, path}`（**不含 mnemonic**）。
+  4. **R4 装载方式**：`await asyncio.to_thread(load_vocab)`，与 P6-5/P6-6 同纪律；
+     **不落 SQLite、不加缓存、不常驻**（超阈值另票）。
+  5. **R5 前端消费形态**：进入今日卡片列表**不预取**；**首次展开任一词卡时一次批量取回本页全部
+     prompts**（≤20），后续展开本地渲染——这是批量上限的真实消费者，不是预留能力。
+  6. **R6 展示规则**：`buildCardSections(detail)` 决定区块，**字段为空则该区块整块不出现**
+     （不堆"—"占位）；`unaudited=true` 必含"数据未审核"提示（Badge + Tooltip）；
+     英文释义**默认折叠一行、点击看全**（P4 定案）。落点：纯函数 `src/lib/vocabCard.ts`、
+     区块组件 `src/components/VocabCard.tsx`、页面只加挂载与展开态（承 P6-6 C 定案，
+     不在 `RecitationsPage.tsx` 堆新逻辑）。
+
+- **任务**：
+  A) `wengu-api/app/api/recitations.py`：`VocabDetailItem` / `VocabDetailResponse` +
+     `GET /api/recitations/vocab-detail`（按 R1/R2/R3/R4；顶部 docstring 增一段 P6-7 说明）。
+     **不改** P6-5 POST、P6-6 预览端点与三道闸门。
+  B) `wengu-web/src/lib/vocabCard.ts`（新）：`MAX_DETAIL_PROMPTS = 20` +
+     `buildCardSections(detail)` + `collectPagePrompts(dueItems)`。
+  C) `wengu-web/src/components/VocabCard.tsx`（新）：按 R6 渲染区块（折叠释义、unaudited 提示）。
+  D) `wengu-web/src/api/{endpoints,types}.ts`：`getVocabDetail(prompts)` + 两个接口；
+     `RecitationsPage.tsx` 到期卡片加"看词卡"展开态（首次展开触发一次批量请求）。
+  E) 测试：`wengu-api/tests/integration/test_vocab_detail_api.py`（新，自带最小词表 fixture，
+     含 `miss`/`Miss` 并存、`unaudited` 词、空字段词、root 链）+ `wengu-web/tests/vocabCard.test.ts`（新）。
+  F) 文档：`CHANGELOG.md`；`docs/STATUS.md` 六处翻新（见必改清单）；`TICKETS.md` 本票状态行 +
+     「延后」清单再加一条时间性括注（旧括注不改写）；本文件投单块与交付后补记。
+
+- **DoD（要运行态证据；每条都要有"因不 X 而红"的测试；合成 fixture 词表；不写会漂的计数）**：
+  1. 白名单 11 文件 + `app/services/**`、`app/seed/**`、`app/models/**`、`migrations/**`、
+     `requirements.txt`、`wengu-web/src/api/client.ts`、`package.json`、`run-trial.ps1`、
+     `deploy-local.ps1` diff 全空；零迁移（head 仍 0026、业务表仍 **23 张**、
+     `test_migrations.py` 未改仍绿）。
+  2. 精确匹配：fixture 同时有 `miss`（漏掉）与 `Miss`（小姐），请求 `prompts=miss` →
+     只命中 `miss`、`Miss` 不得出现（禁 casefold 兜底）。
+  3. 批量上限两侧字面：**20** 条 → 200；**21** 条 → **422**；`prompts` 为空 → **200** 且
+     `requested == 0`、`items == []`。
+  4. 混批非法项：`prompts=,apple,cat`（首项空串）→ **200**，空串项 `found=false` +
+     `reason=="empty"`，`apple`/`cat` 正常命中；`requested==3`、`found_count==2`。
+  5. 响应契约：顶层键集合 == `{requested, found_count, vocab_available, items}`；单项键集合
+     == R3 的 12 键，**不含 `pos` 与 `root_meaning`**；同测试先断言命中项 `phonetic` ==
+     fixture 手写字面值（防空 items 恒真）。
+  6. 字段值逐项 == fixture 手写字面：`definition` / `exchange` / `collins` / `oxford` /
+     `exam_tags` 顺序 / `word_roots[0].root` 与 `.path` 链 / `unaudited` / `senior_tier`。
+  7. 词表缺失（`WENGU_SEEDS_DIR` 指向无 `vocab/` 的目录）→ **200** + `vocab_available=false` +
+     全部 `found=false`；**未解锁家长区请求该端点 → 200**（孩子可访问，P1 定案）。
+  8. 前端纯函数：`unaudited=true` → 区块列表必含提示项；字段全空 → 区块列表为空；
+     `word_roots` 存在 → 含 root+path 区块；`collectPagePrompts` 去重后 ≤20。
+  9. 后端全量 `pytest -q` = 开工基线（`--collect-only` 实取，现值 1049）+ 本票新增条数；
+     `ruff check --no-cache .` 全仓绿；EOL 守卫绿。
+  10. 前端 `node --test` = 基线（实取，现值 69）+ 本票新增、0 fail；`npm run lint` 绿、
+      `npm run build` 绿；新文件 LF / UTF-8 / 无 BOM；文档四处（CHANGELOG / STATUS 六处 /
+      TICKETS 状态行 + 延后括注 / 本文件补记）与实跑一致。
+  - **【人工验收步骤】（交付要求，非断言——渲染层无测试框架，本票不假装）**：真机展开一张 seed
+    词卡，逐项确认：音标 / 英文释义默认折叠且可展开 / 变形 / 考试标签与 collins / oxford /
+    词根链（root + path）显示正常；**空字段区块整块不出现**；`unaudited` 词有"数据未审核"提示；
+    反复展开不重复发请求（一次批量后本地渲染）；词表未装时页面文案可读；另报单次详情请求实测耗时
+    （对照装载 0.25s）。
+
+- **蕴含自检（审核方已按 §8 三条自检逐条纸面推演；推不出的立刻停下上报，别硬凑）**：
+
+  | # | 变异靶 | 期望 | 由哪条规则推出 | 纸面推演 |
+  |---|---|---|---|---|
+  | 1 | 批量上限从 20 改大或删校验 | 红 | R1 + DoD 3 两侧字面 | 21 条应 422；改大则 200 → 红 |
+  | 2 | 空 `prompts` 返回 422 | 红 | R1 空批语义 | DoD 3 断 200 + `requested==0` |
+  | 3 | 加 casefold 兜底（`miss` 命中 `Miss`） | 红 | R1 精确匹配（承 P6-4 裁定 5） | DoD 2 断言结果集不含 `Miss`；兜底必错配 → 红 |
+  | 4 | 响应多出 `pos` 或 `root_meaning` | 红 | 范围裁定 + R3 键集合精确相等 | DoD 5 键集合断言 → 红 |
+  | 5 | 词表缺失返回 409 | 红 | R2（P2 定案 200 降级） | DoD 7 断 200 + `vocab_available=false` |
+  | 6 | 端点挂上 `require_parent` | 红 | R2（P1 定案孩子可访问） | DoD 7 断未解锁 200；挂依赖 → 403 → 红 |
+  | 7 | 单项空串让整批 422 | 红 | R1 单项非法只标记 | DoD 4 断好项仍命中、坏项 `reason=="empty"` |
+  | 8 | `buildCardSections` 对 `unaudited` 不产提示区块 | 红 | R6（AGENTS §2.6 硬要求） | DoD 8 逐条存在性断言 |
+  | 9 | 字段全空仍输出占位区块 | 红 | R6 空字段整块不出现 | DoD 8 断言区块列表为空 |
+  | 10 | `word_roots` 里塞回 `mnemonic` | 红 | R3（`{root, path}`，助记 4% 不露） | DoD 6/5 键与值断言 → 红 |
+  | 11 | 〔**不列靶**〕展开交互与请求去重（"不重复发请求"） | — | **§8 ③ 兜底**：渲染层无测试框架，写自动靶即假绿守卫 | 进【人工验收步骤】；可测部分由靶 8/9 承担 |
+  | 12 | 〔**不列靶**〕详情 GET 不写 `learning_events` / `recitation_reviews` | — | **§8 ③ 兜底**：只读端点无写入语句（P6-6 预览同性质已按此处理），重列即交出假绿守卫 | 代码审查 + 无 `session.begin()` 写路径兜底 |
+
+  空集自检：靶 4/6 的键集合与状态断言前，必须先断"fixture 命中项确实返回了手写字面 `phonetic`"
+  （防"items 为空也恒真"）；靶 8 靠 fixture 里 `unaudited` 词存在性；靶 1 两侧都断。
+
+- **必改清单**（共 **11 个文件**）：`wengu-api/app/api/recitations.py` /
+  `wengu-api/tests/integration/test_vocab_detail_api.py`（新增）/ `wengu-web/src/lib/vocabCard.ts`（新增）/
+  `wengu-web/src/components/VocabCard.tsx`（新增）/ `wengu-web/src/pages/RecitationsPage.tsx`（展开态 + 挂载）/
+  `wengu-web/src/api/endpoints.ts` / `wengu-web/src/api/types.ts` / `wengu-web/tests/vocabCard.test.ts`（新增）/
+  `CHANGELOG.md` / `TICKETS.md`（本票状态行 + 「延后」清单时间性括注）/ `docs/STATUS.md`（头部三行 +
+  交付区新增本票 + **§1 内所有「当前待审」指针句一并翻转** + §2 路线表 Phase 6 行 + §4.20 状态词 +
+  §7 视残留增补）/ `docs/tooling/qoder-build-plan.md`（本投单块 + 交付后补记）。
+  **明确不改**：`app/services/**`、`app/seed/**`、`app/models/**`、`migrations/**`、
+  `requirements.txt`、`wengu-web/src/api/client.ts`、`package.json`、`run-trial.ps1`、
+  `deploy-local.ps1`、`README.md`（用户可见特性段等试用稳定后统一补，避免两次改口径）、
+  `目录结构.md`（落点均为既有目录，粒度不逐个列前端文件，P6-6 已实读确认）。
+
+- **禁止**：加 `pos` / 中文助记 / 卡片级语源展示；给详情端点挂 `require_parent`；词表缺失返回
+  409 或抛错；加 casefold 兜底匹配；新设第三个 prompt 长度常量；把详情落进 SQLite 或加缓存/常驻；
+  改 P6-5 POST、P6-6 预览与三道闸门；改现有 `due` / 列表响应契约；在 `RecitationsPage.tsx` 堆
+  新逻辑而不拆文件（R6）；做发音 TTS、词表搜索翻页、默写卷复用；把渲染层表现写成自动靶；
+  `--skip` / `xfail`；测试里 subprocess 跑 git / alembic / npm。
+
+- **残留风险（交付时如实报告）**：
+  - 单次请求含 `load_vocab()` 装载（实测 0.25s）——本票不缓存；若试用中展开有可感知延迟，
+    另票议缓存/常驻（不预设）。
+  - `exchange` 22%、`word_roots` 32% 的词无值，靠"空区块不出现"消化；若孩子反馈"想看却没内容"
+    属数据面事实，不做占位也不编造。
+  - 词卡信息密度与"自评间隔重复"的轻量定位存在张力：人工验收步骤需如实记录孩子侧观感，
+    作为 P6-7 之后是否继续富化的依据。
+  - P6-6 界面验收与 P4-2 脚本验收两项欠账仍在（STATUS §7 第 24 条），本票不吞并。
+
+- **投单纪律**：`git fetch origin; git switch -c feat/p6-7-vocab-card origin/main`；一票一 PR
+  分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only`
+  核对并贴清单（越界即停，**白名单是 11 个文件**）；交付贴十条 DoD 运行态输出、蕴含表 1–10 各
+  RED→GREEN、第 11/12 条"不列靶"的理由复述、【人工验收步骤】真机原文与单次耗时、后端
+  pytest / ruff / EOL 与前端 `node --test` / tsc / build 尾部统计；单列「审核方需复核的点」；
+  卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
 ### 延后（各另票，不在数据层内）
 背单词前端页（词卡展示音标/释义/变形/词根家族/中文助记/语源）（**2026-11-28 拆分：灌库入口 +
-只读预览已出 P6-6 完整卡；富词卡与词表详情端点押 P6-7，等 12-01 试用反馈再定范围**）；
+只读预览已出 P6-6 完整卡；富词卡与词表详情端点押 P6-7，等 12-01 试用反馈再定范围**）
+（**2026-11-29 更正：范围已按字段覆盖率当场定死并出 P6-7 完整卡——`pos` 覆盖 0 条、中文助记仅 4%，
+故不露；试用只决定优先级，不决定范围**）；
 `dictation_sheets` 对 seed 词的复用；
 ~~seed 导入的 parent API 端点~~（**已细化为上方 P6-5 完整卡，2026-11-28**）+ 首次批量导入向导
 （归词卡 UI 票）；OCR 逐字比对把初中正文升级到 verbatim。
