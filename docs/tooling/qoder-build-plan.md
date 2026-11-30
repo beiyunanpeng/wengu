@@ -5433,7 +5433,8 @@ seed 改动、**详情数据不落 SQLite**（AGENTS §5：seed 以 JSON 随仓�
   **本票不新设第三个长度常量**（查不到即 `found=false`，加长度闸等于造无消费者的第二套上限）。
 - 批量上限对齐 `MAX_DAILY_RECITATION_LIMIT = 20`（到期页最多 20 条）。
 - `load_vocab()` 装载实测 0.25s；P6-6 预览每次重装、不缓存——本票同口径。
-- 基线：后端 **1049 passed** / 前端 **69 tests**（main `e9056fe` = 标签 `v0.8.0`；交付时以
+- 基线：后端 **1049 passed** / 前端 **69 tests**（main 以 `git log -1` 实取为准；`v0.8.0` 标签
+  已于 2026-11-29 撤下，待本票合并后重打，使该版本含词卡富化；交付时以
   `--collect-only` 与 `node --test` 实取为准）；业务表 23 张、head `0026_recitation_source`。
 
 【必须遵守的口径裁定（TICKETS.md P6-7 已定案，不要重开、不要"顺手改好"）】

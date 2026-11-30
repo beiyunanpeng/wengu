@@ -3802,7 +3802,8 @@ seeds/vocab/
   先例（:503/:505/:509/:880/:1046），`Tooltip` 先例在 `components/ColorSchemeToggle.tsx:57`；
   页面无 `Collapse`/`Accordion` 先例。P6-6 挂载点在 :905-906。
   ⑧ `load_vocab()` 装载实测 **0.25s**（P6-3 复验记录）；P6-6 预览端点每次请求重新装载、不缓存。
-  ⑨ 基线：后端 **1049 passed** / 前端 **69 tests**（main `e9056fe` = 标签 `v0.8.0`，交付时以
+  ⑨ 基线：后端 **1049 passed** / 前端 **69 tests**（main 以 `git log -1` 实取为准；
+  `v0.8.0` 标签已于 2026-11-29 撤下，待本票合并后重打，使该版本含词卡富化。交付时以
   `--collect-only` 与 `node --test` 实取为准）；业务表 **23 张**、head `0026_recitation_source`。
 
 - **范围（由 ① ② 覆盖率当场定死，不得重开）**：
