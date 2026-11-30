@@ -9,6 +9,24 @@
 
 ### Added
 
+- **P6-7 词卡富化：孩子可读的只读词表详情端点 + 背诵页展开卡（零迁移、零新依赖）**（2026-11-30，
+  基线 `origin/main` `034307d`，已交付待审）：
+  新增 `GET /api/recitations/vocab-detail?prompts=<逗号分隔>`，按 `by_word` 大小写敏感精确匹配，
+  批量最多 20 条；空批、批内空串、重复项分别保留其契约，未解锁孩子区可直接访问。
+  词表缺失或坏结构返回 200 + `vocab_available=false`，不沿用家长灌库端点的 409；每次经
+  `asyncio.to_thread(load_vocab)` 装载，不写 SQLite、不缓存、不常驻详情索引。响应顶层固定四键、
+  单项固定十二键，`word_roots` 只含 `root/path`；不展示 `pos`、中文助记或卡片级语源。
+  背诵页首次展开一次批量取回本页 prompts，之后本地渲染；词卡按纯函数构造区块，空字段整块省略，
+  释义默认一行可展开，未审核词显示 Badge + Tooltip。
+  新增后端 8 条、前端 6 条测试；十个蕴含靶均 RED→GREEN，恢复后 SHA-256 一致。后端全量
+  **1057 passed in 491.32s**、Ruff 全绿、行尾与文档当前态守卫绿；前端 **75 tests / 0 fail**、
+  lint 绿、生产 build **5.24s**（810 modules，仅既有 >500 kB 提示）。零迁移，head 仍
+  `0026_recitation_source`、业务表仍 23 张。
+  隔离真实 seed + 临时库人工验收：Friday 卡片音标、释义折叠/展开、词形、考试标签、Collins/Oxford、
+  词根链与未审核 Badge/Tooltip 均可见；apple 无词根区块，未命中词与缺词表文案可读；反复展开仍仅
+  1 次详情请求，浏览器 performance 实测 **402.5ms**，控制台 error/warn 为 0。
+  **残留**：详情请求每次重装词表；`exchange` 约 22%、词根约 32% 无值；信息密度是否影响轻量背诵
+  待孩子反馈。P6-6 界面与 P4-2 脚本人工验收欠账不因本票勾销。
 - **P4-2 可移植部署：Windows 原生单进程 + 单命令脚本（免 Docker；零迁移、零新依赖）**（2026-11-29，
   实际开工基线 `origin/main` `bd7b276`，代码已交付待审；PowerShell 人工验收阻塞）：
   新增 `Settings.web_dist_dir`（默认仓库 `wengu-web/dist`，env `WENGU_WEB_DIST_DIR`，

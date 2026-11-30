@@ -18,7 +18,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
@@ -30,6 +30,7 @@ import {
   getDashboard,
   getDictationSheet,
   getDueRecitations,
+  getVocabDetail,
   importRecitations,
   listDictationAudio,
   listDictationSheets,
@@ -52,9 +53,12 @@ import type {
   RecitationItem,
   RecitationListResponse,
   RecitationVerdict,
+  VocabDetailResponse,
 } from "../api/types";
 import SeedVocabPanel from "../components/SeedVocabPanel";
+import VocabCard from "../components/VocabCard";
 import { toISODate } from "../lib/dates";
+import { collectPagePrompts } from "../lib/vocabCard";
 import { useParentSession } from "../parent/ParentSession";
 
 const IMPORT_SUBJECTS = [
@@ -81,6 +85,11 @@ export default function RecitationsPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [lastResult, setLastResult] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
+  const [cardExpanded, setCardExpanded] = useState<Record<number, boolean>>({});
+  const [vocabDetails, setVocabDetails] = useState<VocabDetailResponse | null>(null);
+  const [vocabLoading, setVocabLoading] = useState(false);
+  const [vocabError, setVocabError] = useState<string | null>(null);
+  const vocabRequested = useRef(false);
 
   const [subject, setSubject] = useState("英语");
   const [prompt, setPrompt] = useState("");
@@ -166,6 +175,20 @@ export default function RecitationsPage() {
       setRecordReport(null);
     }
   }, [unlocked]);
+
+  function toggleCard(itemId: number) {
+    const shown = cardExpanded[itemId] ?? false;
+    if (!shown && !vocabRequested.current) {
+      vocabRequested.current = true;
+      setVocabLoading(true);
+      setVocabError(null);
+      void getVocabDetail(collectPagePrompts(due?.items ?? []))
+        .then(setVocabDetails)
+        .catch((cause: unknown) => setVocabError(errorMessage(cause)))
+        .finally(() => setVocabLoading(false));
+    }
+    setCardExpanded((current) => ({ ...current, [itemId]: !shown }));
+  }
 
   async function mark(itemId: number, verdict: RecitationVerdict) {
     if (busyId !== null) {
@@ -495,6 +518,7 @@ export default function RecitationsPage() {
 
           {due?.items.map((entry: RecitationDueItem) => {
             const shown = revealed[entry.item.id] ?? false;
+            const cardShown = cardExpanded[entry.item.id] ?? false;
             return (
               <Card key={entry.item.id} withBorder>
                 <Stack gap="sm">
@@ -540,6 +564,30 @@ export default function RecitationsPage() {
                       )}
                     </Group>
                   )}
+                  <Stack gap="xs">
+                    <Button
+                      size="compact-xs"
+                      variant="light"
+                      w="fit-content"
+                      onClick={() => toggleCard(entry.item.id)}
+                    >
+                      {cardShown ? "收起词卡" : "看词卡"}
+                    </Button>
+                    {cardShown && (
+                      <VocabCard
+                        detail={
+                          vocabDetails?.items.find(
+                            (item) => item.prompt === entry.item.prompt,
+                          ) ?? null
+                        }
+                        loading={vocabLoading}
+                        error={vocabError}
+                        unavailable={
+                          vocabDetails !== null && !vocabDetails.vocab_available
+                        }
+                      />
+                    )}
+                  </Stack>
                   <Group gap="xs">
                     <Button
                       color="teal"

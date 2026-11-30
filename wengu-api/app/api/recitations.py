@@ -14,6 +14,9 @@ P3-4b 听写音频：音频列表与播放对孩子开放（听写必须让孩�
 
 P6-5 家长灌库：先校验迁移 head 与词表可读非空，再在线程中装载同一份 VocabIndex
 并注入 service；写事务只包灌库本身，响应仅回六计数。
+
+P6-7 词卡详情：孩子可批量只读查询静态词表字段，精确匹配且不写库；
+词表缺失或坏结构返回空详情降级，不沿用家长灌库的 409。
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.session import require_parent
 from app.core.config import Settings, get_settings
 from app.core.database import get_session
-from app.core.runtime_config import seed_grade_ceiling
+from app.core.runtime_config import MAX_DAILY_RECITATION_LIMIT, seed_grade_ceiling
 from app.models import RecitationItem
 from app.models.recitation import DictationSheet
 from app.seed.vocab import VocabFormatError, load_vocab
@@ -289,6 +292,33 @@ class SeedVocabPreviewResponse(BaseModel):
     visible_total: int
     seeded_total: int
     not_installed: bool
+
+
+class VocabRootView(BaseModel):
+    root: str
+    path: list[str]
+
+
+class VocabDetailItem(BaseModel):
+    prompt: str
+    found: bool
+    reason: str | None
+    phonetic: str | None
+    definition: str | None
+    exchange: str | None
+    collins: str | None
+    oxford: str | None
+    exam_tags: list[str]
+    word_roots: list[VocabRootView]
+    unaudited: bool | None
+    senior_tier: str | None
+
+
+class VocabDetailResponse(BaseModel):
+    requested: int
+    found_count: int
+    vocab_available: bool
+    items: list[VocabDetailItem]
 
 
 def _item_view(item: RecitationItem) -> ItemView:
@@ -754,6 +784,53 @@ async def preview_recitation_vocab(
         visible_total=visible_total,
         seeded_total=seeded_total,
         not_installed=not_installed,
+    )
+
+
+@router.get("/api/recitations/vocab-detail", response_model=VocabDetailResponse)
+async def recitation_vocab_detail(prompts: str = "") -> VocabDetailResponse:
+    requested = prompts.split(",") if prompts else []
+    if len(requested) > MAX_DAILY_RECITATION_LIMIT:
+        raise HTTPException(status_code=422, detail="一次最多查询 20 个词条")
+    try:
+        index = await asyncio.to_thread(load_vocab)
+    except VocabFormatError:
+        index = None
+    vocab_available = index is not None and index.stats.total > 0
+
+    items = []
+    for prompt in requested:
+        word = index.by_word.get(prompt) if vocab_available and index is not None else None
+        if not prompt:
+            reason = "empty"
+        elif word is None:
+            reason = "not_found" if vocab_available else "vocab_unavailable"
+        else:
+            reason = None
+        items.append(
+            VocabDetailItem(
+                prompt=prompt,
+                found=word is not None,
+                reason=reason,
+                phonetic=word.phonetic if word else None,
+                definition=word.definition if word else None,
+                exchange=word.exchange if word else None,
+                collins=word.exam_badges.collins if word else None,
+                oxford=word.exam_badges.oxford if word else None,
+                exam_tags=list(word.exam_badges.tags) if word else [],
+                word_roots=[
+                    VocabRootView(root=root, path=list(path))
+                    for root, path, _mnemonic in (word.root_family if word else ())
+                ],
+                unaudited=word.unaudited if word else None,
+                senior_tier=word.senior_tier if word else None,
+            )
+        )
+    return VocabDetailResponse(
+        requested=len(requested),
+        found_count=sum(item.found for item in items),
+        vocab_available=vocab_available,
+        items=items,
     )
 
 

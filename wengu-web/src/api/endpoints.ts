@@ -75,6 +75,7 @@ import type {
   TimetableResponse,
   TimetableSlot,
   TopicListResponse,
+  VocabDetailResponse,
 } from "./types";
 
 export type MistakeMasteryState = "pending" | "consolidating" | "graduated";
@@ -939,6 +940,14 @@ export function seedVocab(
     "POST",
     undefined,
     timeoutMs,
+  );
+}
+
+export function getVocabDetail(prompts: string[]): Promise<VocabDetailResponse> {
+  const params = new URLSearchParams();
+  params.set("prompts", prompts.join(","));
+  return apiRequest<VocabDetailResponse>(
+    `/api/recitations/vocab-detail?${params.toString()}`,
   );
 }
 
