@@ -3853,7 +3853,7 @@ seeds/vocab/
      「延后」清单再加一条时间性括注（旧括注不改写）；本文件投单块与交付后补记。
 
 - **DoD（要运行态证据；每条都要有"因不 X 而红"的测试；合成 fixture 词表；不写会漂的计数）**：
-  1. 白名单 11 文件 + `app/services/**`、`app/seed/**`、`app/models/**`、`migrations/**`、
+  1. 白名单 12 文件 + `app/services/**`、`app/seed/**`、`app/models/**`、`migrations/**`、
      `requirements.txt`、`wengu-web/src/api/client.ts`、`package.json`、`run-trial.ps1`、
      `deploy-local.ps1` diff 全空；零迁移（head 仍 0026、业务表仍 **23 张**、
      `test_migrations.py` 未改仍绿）。
@@ -3903,7 +3903,7 @@ seeds/vocab/
   空集自检：靶 4/6 的键集合与状态断言前，必须先断"fixture 命中项确实返回了手写字面 `phonetic`"
   （防"items 为空也恒真"）；靶 8 靠 fixture 里 `unaudited` 词存在性；靶 1 两侧都断。
 
-- **必改清单**（共 **11 个文件**）：`wengu-api/app/api/recitations.py` /
+- **必改清单**（共 **12 个文件**）：`wengu-api/app/api/recitations.py` /
   `wengu-api/tests/integration/test_vocab_detail_api.py`（新增）/ `wengu-web/src/lib/vocabCard.ts`（新增）/
   `wengu-web/src/components/VocabCard.tsx`（新增）/ `wengu-web/src/pages/RecitationsPage.tsx`（展开态 + 挂载）/
   `wengu-web/src/api/endpoints.ts` / `wengu-web/src/api/types.ts` / `wengu-web/tests/vocabCard.test.ts`（新增）/
@@ -3932,7 +3932,7 @@ seeds/vocab/
 
 - **投单纪律**：`git fetch origin; git switch -c feat/p6-7-vocab-card origin/main`；一票一 PR
   分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only`
-  核对并贴清单（越界即停，**白名单是 11 个文件**）；交付贴十条 DoD 运行态输出、蕴含表 1–10 各
+  核对并贴清单（越界即停，**白名单是 12 个文件**）；交付贴十条 DoD 运行态输出、蕴含表 1–10 各
   RED→GREEN、第 11/12 条"不列靶"的理由复述、【人工验收步骤】真机原文与单次耗时、后端
   pytest / ruff / EOL 与前端 `node --test` / tsc / build 尾部统计；单列「审核方需复核的点」；
   卡面与盘上不符时以盘上为准并上报，不要硬凑。

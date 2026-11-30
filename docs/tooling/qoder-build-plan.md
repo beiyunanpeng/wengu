@@ -5415,7 +5415,7 @@ P6-6 / P6-7 完整卡**（含范围裁定与 10 有牙靶 + 2 不列靶说明）
   `node:test` 写法样板）；`wengu-api/tests/integration/test_recitation_seed_api.py` 的
   `seed_env` fixture（`WENGU_SEEDS_DIR` + `get_settings.cache_clear()` 惯例）。
 
-【全局纪律】一条 ticket = 一个可跑增量 = 一个 PR。**白名单是 11 个文件**（见必改清单）。本票
+【全局纪律】一条 ticket = 一个可跑增量 = 一个 PR。**白名单是 12 个文件**（见必改清单）。本票
 后端加**一个只读详情端点**，前端加一个词卡区块 + 一个纯函数模块；零迁移、零新依赖、零 service /
 seed 改动、**详情数据不落 SQLite**（AGENTS §5：seed 以 JSON 随仓库分发、运行时读内存索引）。
 **范围已由字段覆盖率定死，不是待定项**——不要因为"看起来更完整"去加 `pos`、中文助记或卡片级语源。
@@ -5470,7 +5470,7 @@ F) 文档：`CHANGELOG.md`；`docs/STATUS.md` 六处翻新；`TICKETS.md` 状态
    本文件交付后补记。
 
 【DoD（运行态证据；每条都要有"因不 X 而红"的测试；合成 fixture；不写会漂的计数）】
-1. 白名单 11 文件 + `app/services/**`、`app/seed/**`、`app/models/**`、`migrations/**`、
+1. 白名单 12 文件 + `app/services/**`、`app/seed/**`、`app/models/**`、`migrations/**`、
    `requirements.txt`、`client.ts`、`package.json`、`run-trial.ps1`、`deploy-local.ps1` diff 全空；
    零迁移（head 0026、业务表 23 张、`test_migrations.py` 未改仍绿）。
 2. 精确匹配：fixture 有 `miss`（漏掉）与 `Miss`（小姐），请求 `prompts=miss` → 只命中 `miss`。
@@ -5509,7 +5509,7 @@ F) 文档：`CHANGELOG.md`；`docs/STATUS.md` 六处翻新；`TICKETS.md` 状态
 | 11 | 〔**不列靶**〕展开交互与请求去重 | — | **§8 ③ 兜底**：渲染层无测试框架，写自动靶即假绿守卫 → 人工验收步骤 |
 | 12 | 〔**不列靶**〕详情 GET 不写 `learning_events` / `recitation_reviews` | — | **§8 ③ 兜底**：只读端点无写入语句（P6-6 预览同性质），重列即交出假绿守卫 |
 
-【必改清单】共 **11 个文件**：`wengu-api/app/api/recitations.py` /
+【必改清单】共 **12 个文件**：`wengu-api/app/api/recitations.py` /
 `wengu-api/tests/integration/test_vocab_detail_api.py`（新增）/
 `wengu-web/src/lib/vocabCard.ts`（新增）/ `wengu-web/src/components/VocabCard.tsx`（新增）/
 `wengu-web/src/pages/RecitationsPage.tsx`（展开态 + 挂载）/ `wengu-web/src/api/endpoints.ts` /
@@ -5533,7 +5533,7 @@ F) 文档：`CHANGELOG.md`；`docs/STATUS.md` 六处翻新；`TICKETS.md` 状态
 
 【投单纪律】`git fetch origin; git switch -c feat/p6-7-vocab-card origin/main`；一票一 PR 分支冻结；
 中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对并贴清单
-（越界即停，白名单 11 文件）；交付贴十条 DoD 运行态输出、蕴含表 1–10 各 RED→GREEN、第 11/12 条
+（越界即停，白名单 12 文件）；交付贴十条 DoD 运行态输出、蕴含表 1–10 各 RED→GREEN、第 11/12 条
 "不列靶"的理由复述、【人工验收步骤】真机原文与单次耗时、后端 pytest/ruff/EOL 与前端
 `node --test`/tsc/build 尾部统计；单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，
 不要硬凑。
