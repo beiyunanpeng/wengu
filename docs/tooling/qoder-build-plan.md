@@ -5555,3 +5555,35 @@ F) 文档：`CHANGELOG.md`；`docs/STATUS.md` 六处翻新；`TICKETS.md` 状态
   P6-6 渲染层与 P4-2 PowerShell/原生 UI 的既有验收欠账继续保留，不随本票勾销。
 - 审核方需复核：精确匹配与固定键集合、词表坏结构降级、首次请求去重、未审核提示、空区块省略、
   四份文档与运行态一致。
+
+### P6-7 审核方复验补记（2026-11-30，PR #84 → main `69af37f`，squash）
+
+- **白名单**：12 文件恰为本票必改清单（+754/−14），基线 = 卡面落盘后的 `034307d`；
+  `app/services/**`、`app/seed/**`、`app/models/**`、`migrations/**`、`requirements.txt`、
+  `client.ts`、`package.json`、`run-trial.ps1`、`deploy-local.ps1` diff 全空；工作区干净。
+- **读码**：端点无家长门（P1 定案）、`by_word` 精确匹配无 casefold、上限校验复用
+  `MAX_DAILY_RECITATION_LIMIT`、坏结构 `index=None` → 200 降级（P2 定案）、恒定 4 键 + 单项
+  12 键、`word_roots` 解包即丢弃 mnemonic、全程不碰数据库；前端 `buildCardSections` 空字段
+  整块不出现、`unaudited` 提示优先、`collectPagePrompts` 去重截 20、页面 `vocabRequested` ref
+  一次批量。
+- **独立运行态**：后端五批 **1057 passed / 0 failed**（729+68+99+152+9），collect 恰 1057 =
+  1049 + 8；`ruff` 全仓绿；迁移/EOL/文档守卫 **35 passed**；前端 **75/75/0**、tsc 绿、
+  build 6.33s。`f044041` 与合并树 `69af37f` tree 同为 `8a18444` → 该 1057 即合并后 main 的数。
+- **自主 5 探针（机制避开施工方 1–10）全红**：`found_count` 改 `len(items)` → 3 failed；
+  顶层漏 `vocab_available` 键 → 8 failed；超限改静默截断（不报 422）→ 1 failed；命中项
+  `reason` 污染成 `"ok"` → 2 failed；`word_roots.path` 错位成 root 自身 → 1 failed。
+  逐条还原，源码 SHA-256 == `2644b94982fd2488…`。
+- **真仓独立实测（非 fixture）**：`Friday,apple,miss,Miss,zzz-not-a-word` → 200、
+  `requested=5 found=4`、单次 **0.4333s**（施工方自述 402.5ms）；**`miss` 与 `Miss` 各自命中且
+  `senior_tier` 分别为「义务教育」/ null**——精确匹配生效、无串档；`apple` 的 `word_roots=[]`
+  印证无词根区块；未命中项九字段全 null + `reason="not_found"`；空批 200 `requested=0`；
+  21 条 422；`prompts=,apple` → `reasons=['empty', None]`；缺词表目录 → 200
+  `vocab_available=false` `reason="vocab_unavailable"`。
+- **核实边界（如实）**：施工方本次人工验收真实完成，其数据面全部独立复现；**渲染层本身**
+  （折叠交互、Tooltip 视觉、去重后的实际请求次数）无测试框架，只采信其人工回执、不声称复现。
+  审核方探针瑕疵披露：首次真仓探针因控制台 GBK 无法编码音标中的 `æ` 而崩溃，加
+  `sys.stdout.reconfigure` 重跑后才出结论，非产品问题。
+- **定版链条**：本票合并后，`v0.8.0` 应在当时的 main（`69af37f` 或其后的留痕提交）上重打
+  ——**待决策人授权**；随后发 GitHub Release（草稿已备，需补一节词卡富化），同样待授权。
+- **合并方式**：守卫脚本 squash → main `69af37f`；`--delete-branch` 再次假删远端分支，
+  已 `git push origin --delete` 补删并 `ls-remote` 复核确认。
