@@ -818,6 +818,33 @@ export interface SeedVocabReport {
   null_answer: number;
 }
 
+export interface VocabRoot {
+  root: string;
+  path: string[];
+}
+
+export interface VocabDetailItem {
+  prompt: string;
+  found: boolean;
+  reason: string | null;
+  phonetic: string | null;
+  definition: string | null;
+  exchange: string | null;
+  collins: string | null;
+  oxford: string | null;
+  exam_tags: string[];
+  word_roots: VocabRoot[];
+  unaudited: boolean | null;
+  senior_tier: string | null;
+}
+
+export interface VocabDetailResponse {
+  requested: number;
+  found_count: number;
+  vocab_available: boolean;
+  items: VocabDetailItem[];
+}
+
 export type DictationSheetStatus = "open" | "recorded";
 
 export interface DictationSheet {
