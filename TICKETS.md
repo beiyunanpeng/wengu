@@ -1282,7 +1282,9 @@
 
 ### P4-7 deploy-local.ps1 / run-trial.ps1 假失败根治（PS 5.1 stderr 合并 + 旧 pip 读 UTF-8 无 BOM requirements；零生产代码、零迁移、零新依赖）
 
-- **状态**：**可投**（2026-12-01 出卡。五条口径由决策人拍板：**P1** 只修根目录两个启动脚本，
+- **状态**：**已交付待评审**（2026-12-01 出卡、2026-12-01 交付，分支
+  `feat/p4-7-deploy-script-robustness`，基线 `c405805`，交付 commit 由合并留痕回填。
+  五条口径由决策人拍板：**P1** 只修根目录两个启动脚本，
   `scripts/**` 一字不动；**P2** 照仓内既有 `Invoke-NativeText` 写法在两个脚本内各自内联同款
   helper，不抽公共模块；**P3** `$env:PYTHONUTF8 = "1"` 由脚本自设、禁止删 `requirements.txt`
   中文注释；**P4** pip 调用加 `--disable-pip-version-check`、不加 `pip install -U pip`；

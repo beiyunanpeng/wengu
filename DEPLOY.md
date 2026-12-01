@@ -47,6 +47,14 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass   # 被执行策略�
 ```
 
 - 前端与 `/api/*` 由**同一个进程**在 8000 端口托管，浏览器只开 `http://127.0.0.1:8000`。
+- **新机器首次必须构建前端**：`wengu-web\dist\` 不进仓库，首次运行脚本会执行 `npm install` +
+  `npm run build`（需 Node.js 18+）；也可在另一台机器按**同一个服务代码版本**构建后，把
+  `dist\` 里的内容拷到目标仓库的 `wengu-web\dist\`，此后运行无需 Node（细节见 from-zero 形态 B）。
+- **跑脚本前无需手设任何环境变量**：`PYTHONUTF8` 由脚本自己设（新建 venv 自带的旧 pip 会按
+  本机 locale 解码含中文注释的 `requirements.txt`，中文 Windows 上报 UnicodeDecodeError）。
+  **不要用 `2>&1` 或管道捕获脚本来判成败**——PowerShell 5.1 下这会把原生命令的 stderr 变成
+  终止性错误，表现为"脚本假失败、手工逐步跑却成功"；只看进程退出码与脚本自己 `throw` 的
+  中文原因（如"后端依赖安装失败"）。
 - **转录 JSON** 投 `<仓库>\wengu-api\data\inbox\`；运行时配置在 `<仓库>\wengu-api\data\app-config.json`。
 - ⚠ **同机 Docker 正在跑时不要执行它**：`deploy-local.ps1` 会清理 8000 端口监听进程，被杀的是
   Docker 的端口转发，整套 compose 会不可达（`docs/STATUS.md` §7 第 25 条）。要换形态先 `docker compose stop`。

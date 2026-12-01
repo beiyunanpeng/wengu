@@ -9,6 +9,33 @@
 
 ### Added
 
+- **P4-7 部署脚本假失败根治：PS 5.1 stderr 合并 + 旧 pip 读 UTF-8 无 BOM requirements（只改两份根目录启动脚本 + 一个纯文本静态守卫 + 五处文档；零生产代码、零迁移、零新依赖、零前端改动）**（2026-12-01 交付待评审，分支 `feat/p4-7-deploy-script-robustness`，基线 `c405805`，交付 commit 由合并留痕回填）：
+  `deploy-local.ps1` / `run-trial.ps1` 各自内联 `Invoke-NativeText`（照仓内
+  `scripts/remote-check.ps1` 样板四步：存旧值 → 临时 `$ErrorActionPreference = "Continue"` →
+  `try` 内执行并只取 `$LASTEXITCODE` → `finally` 还原），把 pip / `npm install` /
+  `npm run build` / `alembic upgrade head` 六处前台调用全部接入（`Start-Process` 后台起服不套）；
+  `deploy-local.ps1` 在首次 pip 前自设 `$env:PYTHONUTF8 = "1"` 并给 pip 加
+  `--disable-pip-version-check`（均为字面值；未加 `pip install -U pip`，未动
+  `requirements.txt` 一字）；`run-trial.ps1` 按定案不设 `PYTHONUTF8`（反向断言钉住）。
+  参数面（`-Rebuild` / `-Stop` / `-Install`）、端口（8000 / 5173）、URL、数据目录提示、
+  "已有 dist 免 Node"分支与四条中文失败文案全部原样。新增纯文本静态守卫
+  `wengu-api/tests/unit/test_deploy_scripts_static.py`（8 条，只读文本与字节，绝不执行
+  PowerShell），14 个变异靶全部 RED→GREEN、字节还原 SHA-256 一致。
+  验证：后端全量 **1069 passed in 512.04s**（1061 基线 + 8）；`ruff check --no-cache .` 全仓绿；
+  迁移/EOL/文档当前态/部署脚本静态守卫合计 **23 passed**；前端零改动 `node --test` **92/0**。
+  真机验收（施工方，独立副本 + 新建 venv，日志存仓库外）：Run1 全流程（venv → pip 50 包 →
+  跳过构建 → 空库 alembic 升至 `0026_recitation_source` → 清理旧 8000 → 起服）`SCRIPT_RC=0`、
+  `/health` HTTP 200；`-Stop` 停服并释放端口；Run2 幂等重跑 RC=0、health 200；Run3 把 Node
+  移出 PATH（`node_found=False`、`npm_found=False`）仍 RC=0、health 200；单独复验
+  `pip_LASTEXITCODE=0`、`alembic_LASTEXITCODE=0`。**假失败因果复现（旧脚本副本 + `2>&1`
+  捕获对照）按卡面留给审核方**，施工方不把"现在能跑"写成因果结论。实测残留：`PYTHONUTF8=1`
+  下 pip/alembic 的中文输出经 PowerShell 5.1 管道按 GBK 解码**呈乱码**（退出码与功能不受影响；
+  父会话可先 `[Console]::OutputEncoding=[Text.Encoding]::UTF8`，helper 内对齐编码留另票）；
+  `--disable-pip-version-check` 同时掩盖 pip 升级提醒属有意取舍；对方机器"agent 临时 PATH 的
+  node/npm"仍未复现、本票不做适配。`git grep -n "2>&1" -- "*.ps1"` 命中 5 行（remote-check
+  样板 1 + 两脚本 helper 各 2），无新增"吞错不查码"用法。**卡面与盘上不符三处已上报**：
+  基线实为 `c405805`（P7-1 留痕后）、§7 现最大编号 27（新条实取 28）、前端基线已 92 而非 75。
+
 - **P7-1 界面呈现适配：配色三档（含护眼暖白）+ 字号两档 + 大屏断点（纯前端；零迁移、零新依赖、零后端改动、零 API 契约改动）**（2026-12-01，**PR #86 → main `c69e6be`**，squash；交付 `9bc23fa` + 审核方漏口折入 `ee95859`；基线 `0f7657e`）：
   顶栏配色改**三态分段按钮**（浅色 / 护眼暖白 / 深色）。暖档**不新增第三种 Mantine scheme**——
   `colorScheme` 仍取 `light`，以 `<html data-wengu-warm="true">` 叠加新文件 `src/warm.css`

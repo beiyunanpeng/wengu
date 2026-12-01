@@ -6091,3 +6091,11 @@ G) 文档四处：`CHANGELOG.md`；`docs/STATUS.md`（§7 追加一条 + 交付�
 蕴含表 1–14 各 RED→GREEN（附还原后 SHA-256 一致）、第 15/16 条"不列靶"理由复述、
 【人工验收步骤】全部原文与退出码、`git grep -n "2>&1" -- "*.ps1"` 实际输出与逐条解释、
 §7 新条编号实取；单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
+- **交付补记（2026-12-01）**：分支 `feat/p4-7-deploy-script-robustness`（基线 `c405805`；卡面
+  所称"P5-21 与 agent 文档之后的 main"、§7 最大编号 26、前端基线 75 三处与盘上不符，已上报，
+  按盘上为准：新条 28、前端 92/0 复跑）；10 文件恰为白名单；14 靶全部 RED→GREEN（字节还原
+  SHA-256 一致）；后端全量 **1069 passed / 512.04s**、Ruff 绿、迁移/EOL/文档/静态守卫 23 passed；
+  真机验收（独立副本 + 新建 venv）Run1 全流程 RC=0 且 health 200、`-Stop` 释放端口、Run2 幂等
+  RC=0、Run3 免 Node（node/npm 不可见）RC=0，`pip_LASTEXITCODE=0` / `alembic_LASTEXITCODE=0`；
+  假失败因果复现留审核方；交付 commit SHA 由合并留痕回填。
