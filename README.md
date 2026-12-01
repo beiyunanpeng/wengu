@@ -163,6 +163,7 @@ Windows 上若 `make` 不在 PATH，重开终端或安装 [GNU Make](https://win
 | [`docs/specs/architecture/StudyDesk-设计说明文档-v2.md`](./docs/specs/architecture/StudyDesk-设计说明文档-v2.md) | **唯一事实来源**（版本以该文件首行为准，不在此写死）——多轮拷问敲定的完整设计树 |
 | [`docs/deploy/backup-restore.md`](./docs/deploy/backup-restore.md) | 备份导出与停机整库恢复（含 Windows 脚本、手动步骤、回滚与核对清单） |
 | [`docs/deploy/from-zero.md`](./docs/deploy/from-zero.md) | 从零选择 Docker / Windows 原生形态、单命令启动、免 Node 拷贝与数据目录核对 |
+| [`docs/deploy/agent-ops.md`](./docs/deploy/agent-ops.md) | 用 AI agent（豆包 / 千问办公 / WorkBuddy / Codex / Claude Code 等）代跑部署与运维：动作分级、三条红线、任务描述模板、Windows 实证坑、抽查清单 |
 | [`docs/deploy/mobile-access.md`](./docs/deploy/mobile-access.md) | 手机/平板怎么连回家里那台机器（Tailscale tailnet，三步 + 只读自检） |
 | [`docs/methodology/phase0.md`](./docs/methodology/phase0.md) | Phase 0 实测方法论（手写识别 & 分题型判分，历史记录） |
 | [`docs/templates/`](./docs/templates/) | 外部 agent 转录模板（frontmatter `id`+`version`，改语义必递增） |
