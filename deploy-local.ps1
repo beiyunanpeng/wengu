@@ -20,6 +20,22 @@ $index   = Join-Path $dist "index.html"
 $apiPort = 8000
 $url     = "http://127.0.0.1:$apiPort"
 
+function Invoke-NativeText([scriptblock]$Command) {
+  # PS 5.1 下 EAP=Stop 时，原生命令写 stderr（尤其被外层 2>&1 合并捕获时）会抛
+  # NativeCommandError，表现为"脚本假失败、手工逐步跑却成功"（样板同 scripts/remote-check.ps1）。
+  # 这里临时放宽，只按退出码判成败，输出逐行照常上屏；finally 必须还原，避免掩盖后续真异常。
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    & $Command 2>&1 | ForEach-Object { Write-Host $_ }
+    $code = $LASTEXITCODE
+  }
+  finally {
+    $ErrorActionPreference = $previous
+  }
+  return $code
+}
+
 function Stop-OnPort([int]$port) {
   try {
     $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
@@ -54,9 +70,13 @@ if (-not (Test-Path -LiteralPath $py -PathType Leaf)) {
 }
 if (-not (Test-Path -LiteralPath $py -PathType Leaf)) { throw "venv 不完整，缺少 $py" }
 
+# 编码前置：新机器 venv 自带的旧 pip 会按本机 locale 解码 requirements.txt 里的中文注释，
+# 中文 Windows（cp936）上会 UnicodeDecodeError；脚本自设 UTF-8，无需父终端手工设置。
+$env:PYTHONUTF8 = "1"
+
 Write-Host "安装后端依赖（pip install -r requirements.txt）…"
-& $py -m pip install -r (Join-Path $api "requirements.txt")
-if ($LASTEXITCODE -ne 0) { throw "后端依赖安装失败" }
+$code = Invoke-NativeText { & $py -m pip install --disable-pip-version-check -r (Join-Path $api "requirements.txt") }
+if ($code -ne 0) { throw "后端依赖安装失败" }
 
 $needBuild = $Rebuild -or -not (Test-Path -LiteralPath $index -PathType Leaf)
 if ($needBuild) {
@@ -71,11 +91,11 @@ if ($needBuild) {
   Write-Host "安装前端依赖（npm install）…"
   Push-Location $web
   try {
-    & $npm.Source install
-    if ($LASTEXITCODE -ne 0) { throw "npm install 失败" }
+    $code = Invoke-NativeText { & $npm.Source install }
+    if ($code -ne 0) { throw "npm install 失败" }
     Write-Host "构建前端静态文件（npm run build）…"
-    & $npm.Source run build
-    if ($LASTEXITCODE -ne 0) { throw "npm run build 失败" }
+    $code = Invoke-NativeText { & $npm.Source run build }
+    if ($code -ne 0) { throw "npm run build 失败" }
   } finally { Pop-Location }
   if (-not (Test-Path -LiteralPath $index -PathType Leaf)) { throw "构建完成但缺少 $index" }
 } else {
@@ -85,8 +105,8 @@ if ($needBuild) {
 Write-Host "应用数据库迁移（alembic upgrade head）…"
 Push-Location $api
 try {
-  & $py -m alembic upgrade head
-  if ($LASTEXITCODE -ne 0) { throw "alembic 迁移失败" }
+  $code = Invoke-NativeText { & $py -m alembic upgrade head }
+  if ($code -ne 0) { throw "alembic 迁移失败" }
 } finally { Pop-Location }
 
 Write-Host "清理端口 $apiPort 的旧服务…"

@@ -66,6 +66,17 @@
 - **端口保留段**：`8000` 有时落在 Hyper-V 动态保留段，用
   `netsh interface ipv4 show excludedportrange protocol=tcp` 一级取证；被保留就换 `8100`，
   不要反复重试同一个绑定。
+- **`2>&1` 捕获部署脚本 = 假失败制造机**：PowerShell 5.1 下 `$ErrorActionPreference="Stop"` 时，
+  原生命令写 stderr 一旦被 `2>&1` 合并/管道捕获，就会抛 `RemoteException` / `NativeCommandError`；
+  agent 取证几乎都用 `2>&1`，于是出现"脚本报错、手工逐步跑却成功"。根目录两个启动脚本已改用
+  仓内 `scripts/remote-check.ps1` 同款 `Invoke-NativeText`（临时放宽 + `finally` 还原，只按
+  `$LASTEXITCODE` 判成败）。agent 侧仍应**只看退出码与脚本 `throw` 的中文原因**，
+  不要"stderr 有内容"就判失败。
+- **新建 venv 自带的旧 pip 会按 locale 解码 `requirements.txt`**：该文件无 BOM、含中文注释，
+  中文 Windows（cp936）上旧 pip 会 `UnicodeDecodeError`；`deploy-local.ps1` 已在首次 pip 前
+  自设 `PYTHONUTF8="1"`，父终端不必手设。**该现象随 pip 版本而变**——新版 pip 已强制 UTF-8
+  读取（本机 `pip install --dry-run --no-index -r requirements.txt` 在默认 locale 下不报错），
+  所以**不要用"我这边不报错"来判定别人机器没坏**，也别据此删 `requirements.txt` 的中文注释。
 - **`deploy-local.ps1` 会清理 8000 端口监听进程**：同机 Docker 在跑时执行它，被杀的是
   Docker 的端口转发，会连带整个 compose 栈不可达（见 `docs/STATUS.md` §7 第 25 条）。
 

@@ -19,6 +19,22 @@ $apiPort = 8000
 $webPort = 5173
 $inbox   = Join-Path $api "data\inbox"
 
+function Invoke-NativeText([scriptblock]$Command) {
+  # PS 5.1 下 EAP=Stop 时，原生命令写 stderr（尤其被外层 2>&1 合并捕获时）会抛
+  # NativeCommandError，表现为"脚本假失败、手工逐步跑却成功"（样板同 scripts/remote-check.ps1）。
+  # 这里临时放宽，只按退出码判成败，输出逐行照常上屏；finally 必须还原，避免掩盖后续真异常。
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    & $Command 2>&1 | ForEach-Object { Write-Host $_ }
+    $code = $LASTEXITCODE
+  }
+  finally {
+    $ErrorActionPreference = $previous
+  }
+  return $code
+}
+
 function Stop-OnPort([int]$port) {
   try {
     $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
@@ -53,8 +69,8 @@ Stop-OnPort $webPort
 Write-Host "应用数据库迁移（alembic upgrade head）…"
 Push-Location $api
 try {
-  & $py -m alembic upgrade head
-  if ($LASTEXITCODE -ne 0) { throw "alembic 迁移失败" }
+  $code = Invoke-NativeText { & $py -m alembic upgrade head }
+  if ($code -ne 0) { throw "alembic 迁移失败" }
 } finally { Pop-Location }
 
 # 后端（新窗口，日志可见）
@@ -66,8 +82,8 @@ if ($Install -or -not (Test-Path (Join-Path $web "node_modules"))) {
   Write-Host "安装前端依赖（npm install，首次较慢）…"
   Push-Location $web
   try {
-    npm install
-    if ($LASTEXITCODE -ne 0) { throw "npm install 失败" }
+    $code = Invoke-NativeText { npm install }
+    if ($code -ne 0) { throw "npm install 失败" }
   } finally { Pop-Location }
 }
 

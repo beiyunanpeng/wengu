@@ -127,6 +127,13 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass   # 仅当前窗口�
 uvicorn 进程并打开 `http://127.0.0.1:8000`。重复执行会复用 venv 与已有 dist；强制重建用
 `.\deploy-local.ps1 -Rebuild`，停止用 `.\deploy-local.ps1 -Stop`（可重复执行）。
 
+- **新机器首次必须构建前端**：`wengu-web\dist\` 不进仓库，首次运行脚本会执行 `npm install` +
+  `npm run build`（需 Node.js 18+）；不想装 Node 时见下方「免 Node 路径」。
+- **无需手设任何环境变量，也不要拿 `2>&1`/管道捕获判成败**：脚本自设 `PYTHONUTF8`（新建 venv
+  自带的旧 pip 会按本机 locale 解码含中文注释的 `requirements.txt`）；PowerShell 5.1 下把脚本
+  的 stderr 合并捕获会让原生命令抛 `NativeCommandError`（假失败），只看进程退出码与脚本
+  `throw` 的中文原因。
+
 **免 Node 路径**：已有 dist 时脚本不检查、也不调用 Node/npm，孩子电脑只需 Git + Python。
 家长可在另一台机器上按**同一个服务代码版本**构建前端，把 **dist 目录里的内容**复制到目标检出的
 `wengu-web\dist\`（最终必须有 `wengu-web\dist\index.html`，不能变成 `dist\dist\index.html`）：
