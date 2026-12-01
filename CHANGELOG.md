@@ -9,6 +9,28 @@
 
 ### Added
 
+- **新增根目录《部署速查》`DEPLOY.md`（纯文档；零代码、零迁移、零脚本移动）**（2026-12-01）：
+  面向"只想照着命令走"的自托管家长，一页收口四件事——**① 形态 A（Docker）**：盘上事实是
+  Docker 路径**没有 .ps1 包装**，入口即仓库根 `docker-compose.yml` + `docker compose up -d --build --wait`，
+  含离线换机（`git archive`）、端口覆盖、日常运维与升级顺序；**② 形态 B（免 Docker）**：
+  `.\deploy-local.ps1`（`-Rebuild` / `-Stop`）、单入口 `127.0.0.1:8000`、数据目录
+  `<仓库>\wengu-api\data\`，并显著警告同机 Docker 在跑时勿执行（会清 8000 端口转发，
+  见 STATUS §7 第 25 条）；**③ AI agent 完整提示词**：可整段粘贴的成品，含环境事实自查命令、
+  形态 A/B 与两套数据目录、L0–L3 动作分级、三条红线（密钥/孩子数据/不许自证通过）、
+  Windows 实证坑、交付要求与停止条件；**④ Tailscale 内外网接入**：手机同 tailnet、
+  Windows/macOS 宿主机 `tailscale serve --bg --yes 5173`（形态 A）/ `8000`（形态 B）、
+  首次 `Serve is not enabled` 的一次性启用说明、Linux/群晖 compose 注释块 A +
+  `deploy/tailscale/serve.json`、`.\scripts\remote-check.ps1` 只读自检与三态判定、
+  公网暴露红线。另附**全仓脚本与入口索引表**（根目录 2 个 `.ps1`、`scripts/` 2 个、
+  `wengu-api/scripts/` 运维 CLI、`docker-compose.yml`、`Makefile`），逐个标注用途、参数与是否写盘。
+  口径：**脚本本次不移动**——根目录两个 `.ps1` 用 `$PSScriptRoot` 反推仓库根，
+  `wengu-api/scripts/` 的 CLI 依赖包内导入（`-m scripts.backup_cli`），合并需同时改脚本取径、
+  前端可见文案与既有文档命令，属代码改动，另议另开票。本文**不写版本号**（自查命令自取）。
+  连带更新：`README.md` 与 `README-en.md` 文档地图各加一行 + 快速开始加指针句、
+  `目录结构.md` 根清单加 `DEPLOY.md` 行并把"`docs/deploy/` 是部署类命令唯一落点"改写为
+  "展开真源在 `docs/deploy/`、根目录 `DEPLOY.md` 是一页索引"、`docs/deploy/agent-ops.md` §3
+  顶部加一句指向本节成品（规则真源仍在 agent-ops，避免两处口径漂移）。
+
 - **新增《用 AI agent 做部署与运维》文档（纯文档；零代码、零迁移）**（2026-12-01）：
   `docs/deploy/agent-ops.md` 面向想用通用 AI agent（豆包 / 千问办公 / WorkBuddy / Codex /
   Claude Code 等）代跑部署、升级、备份、排障的自托管家庭。内容含：**动作四级分级**

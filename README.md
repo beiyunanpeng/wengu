@@ -40,6 +40,9 @@
 
 ## 🚀 快速开始（两种家庭部署形态）
 
+> 只想照着命令走、不想读长文：看 [`DEPLOY.md`](./DEPLOY.md)（含让 AI agent 代跑的完整提示词，
+> 以及手机/平板远程接入的 Tailscale 步骤）。下面是每种形态的最小命令。
+
 ### 形态 A：Docker Compose（跨机部署）
 
 **前置**：Docker Desktop（[官网](https://www.docker.com/products/docker-desktop/)）+ 至少 2 GB 空闲内存。
@@ -161,6 +164,7 @@ Windows 上若 `make` 不在 PATH，重开终端或安装 [GNU Make](https://win
 | [`docs/STATUS.md`](./docs/STATUS.md) | 开发计划与完成情况快照（工单状态、实测数字、阻塞与下一步） |
 | [`docs/audit/pr1-24-retrospective.md`](./docs/audit/pr1-24-retrospective.md) | 交付回顾审计报告（PR#1–#24：票↔卡↔提交↔盘上证据映射、七条红线逐条核对、与设计不符的缺口与文档过实清单） |
 | [`docs/specs/architecture/StudyDesk-设计说明文档-v2.md`](./docs/specs/architecture/StudyDesk-设计说明文档-v2.md) | **唯一事实来源**（版本以该文件首行为准，不在此写死）——多轮拷问敲定的完整设计树 |
+| [`DEPLOY.md`](./DEPLOY.md) | **部署速查**：两种形态各一条命令、AI agent 完整提示词（可整段粘贴）、Tailscale 内外网接入、全仓脚本与入口索引 |
 | [`docs/deploy/backup-restore.md`](./docs/deploy/backup-restore.md) | 备份导出与停机整库恢复（含 Windows 脚本、手动步骤、回滚与核对清单） |
 | [`docs/deploy/from-zero.md`](./docs/deploy/from-zero.md) | 从零选择 Docker / Windows 原生形态、单命令启动、免 Node 拷贝与数据目录核对 |
 | [`docs/deploy/agent-ops.md`](./docs/deploy/agent-ops.md) | 用 AI agent（豆包 / 千问办公 / WorkBuddy / Codex / Claude Code 等）代跑部署与运维：动作分级、三条红线、任务描述模板、Windows 实证坑、抽查清单 |
