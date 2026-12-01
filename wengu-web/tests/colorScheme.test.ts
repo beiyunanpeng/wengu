@@ -104,6 +104,11 @@ test("P7-1 与 Mantine 正交：warm→light、暖旗标只对 warm 为 true、�
   }
 });
 
+test("P7-1 toPresentationMode 优先级钉死：dark 压过暖旗标，不许翻转成 warm", () => {
+  assert.equal(toPresentationMode("dark", true), "dark");
+  assert.equal(presentationModeName(toPresentationMode("dark", true)), "深色");
+});
+
 test("P7-1 两存储键字面钉死且互不相同；暖值绝不写入 Mantine 内置键", () => {
   assert.equal(WARM_STORAGE_KEY, "wengu-warm-value");
   assert.equal(FONT_SCALE_STORAGE_KEY, "wengu-font-scale-value");
