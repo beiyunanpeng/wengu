@@ -5914,3 +5914,162 @@ hex 与红绿语义；引入新前端依赖；动后端与 API 契约；把渲�
 蕴含表 1–12 各 RED→GREEN、第 13/14 条"不列靶"的理由复述、【人工验收步骤】全部截图、
 前端 `node --test`/tsc/build 与后端条数不变的证据；单列「审核方需复核的点」；
 卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
+---
+
+## P4-7 —— deploy-local.ps1 / run-trial.ps1 假失败根治（PS 5.1 stderr 合并 + 旧 pip 读 UTF-8 无 BOM requirements；零生产代码、零迁移、零新依赖）
+
+你在 wengu 仓库工作。开工前先完整读四处并以其为准：仓库根 `AGENTS.md`（顶部 v2.5 零模型横幅 +
+§8 提交纪律与卡面纪律，尤其「卡面引用盘上现状必须实读」「边界常量必须字面钉死」「DoD 与断言口径
+必须先做蕴含自检」的 **① 蕴含 / ② 空集 / ③ 兜底** 三条）、`TICKETS.md` 的 **P4-7 完整卡**
+（含 R1–R6 口径、14 有牙靶 + 2 不列靶、10 文件白名单）、`DEPLOY.md` §2 与 §5、
+`docs/STATUS.md` §7 里「P4-2 原生部署人工验收欠账」与「`deploy-local.ps1` 清端口的 Docker 隐患」
+两条（按标题字样找，别按编号认）。再读现网代码校准，别按文档旧描述：
+- `deploy-local.ps1`（UTF-8 带 BOM、CR=0；`$ErrorActionPreference = "Stop"`；pip 调用
+  `& $py -m pip install -r (Join-Path $api "requirements.txt")`，无 `--disable-pip-version-check`、
+  无 `PYTHONUTF8`；Node 取径 `Get-Command node` + `npm.cmd`；起服 `Start-Process`；
+  参数面只有 `-Rebuild` / `-Stop`；`$apiPort = 8000`）；
+- `run-trial.ps1`（同样带 BOM 与 `EAP="Stop"`；前台 native 只有 `npm install` 与
+  `& $py -m alembic upgrade head`，**没有实际 pip 调用**；Node 取径 `Get-Command npm`；
+  参数面只有 `-Stop` / `-Install`；`$apiPort = 8000`、`$webPort = 5173`）；
+- `scripts/remote-check.ps1` 的 `Invoke-NativeText`——**仓内已有的正确写法样板**，注释原文就是
+  "PS 5.1 下 EAP=Stop 时，原生命令写 stderr 会抛 NativeCommandError；这里临时放宽，只按退出码与
+  输出判断成功与否"，实现四步：存旧值 → 设 `Continue` → `try` 内 `2>&1 | Out-String` 并取
+  `$LASTEXITCODE` → `finally` 还原。**照它写，不要新造第三种写法。**
+- `wengu-api/tests/unit/test_repo_eol.py`（只钉 `.gitattributes` 的 `"*.ps1 text eol=lf"` 字面，
+  **不读脚本正文**——即 `.ps1` 写法目前零自动化面，本票新增的静态守卫是第一个）。
+
+【成因事实（决策人 2026-12-01 在另一台机器实跑回报，审核方本机复验，照此写断言）】
+- 编码：`wengu-api/requirements.txt` 无 BOM、23/44 行含非 ASCII、按本机 locale `cp936` 解码在
+  `0x93 / 位置 116` 失败。但新版 pip（本机 venv 实测 `26.2.2`）在
+  `pip/_internal/req/constructors.py` 里写死 `open(filename, encoding="utf-8", errors="ignore")`，
+  实跑 `pip install --dry-run --no-index -r requirements.txt` 在默认 locale 下**不报错**；
+  新机器 `python -m venv` 自带旧 pip 走 locale 回退才炸。**结论：随 pip 版本而变，
+  所以修法是设 `PYTHONUTF8`，不是改 requirements.txt。**
+- 假失败：本机 PowerShell `5.1.26100.9818` 实测两态——native 写 stderr + `EAP="Stop"` +
+  **不重定向** → 不抛；同命令 **+ `2>&1` 合并** → 立刻抛 `RemoteException`。
+  agent 与 CI 取证普遍用 `2>&1` 捕获，这就是"脚本假失败、手工逐步跑成功"的真因。
+- 未核实项：对方机器"node/npm 来自 agent 自带临时 PATH"我方无法复现（本机是真装 Node `v24.14.1`），
+  本票**不**为它做适配，也别声称解决了它。
+
+【全局纪律】一条 ticket = 一个可跑增量 = 一个 PR。**白名单是 10 个文件**（见必改清单）。
+本票**只改两份启动脚本的调用写法 + 新增一个纯文本守卫 + 四处文档**：零生产代码、零迁移、
+零新依赖、零 API 契约改动、零前端改动；Docker 形态与 `docker-compose.yml` 不受影响。
+
+【必须遵守的口径裁定（TICKETS.md P4-7 已定案，不要重开、不要"顺手改好"）】
+1. **R1** 两脚本**各自**内联 `Invoke-NativeText`（照仓内样板四步，`finally` 还原必留）；
+   每一处前台 native 调用（pip / npm install / npm run build / alembic upgrade head）都经它；
+   成败**只**按 `$LASTEXITCODE` 判，四条中文失败文案逐字保留。
+   `Start-Process` 起的后台服务**不套** helper。禁止全局改 `SilentlyContinue`、禁止吞 stderr 不查码。
+2. **R2** `deploy-local.ps1` 在首次 pip 调用**之前**设 `$env:PYTHONUTF8 = "1"`（字面 `"1"`，
+   不许反算、不许挪到之后）；`run-trial.ps1` **不设**（不设即正确）。
+   **禁止**改 `wengu-api/requirements.txt`（删中文注释 / 加 BOM / 改行尾都算越界）。
+3. **R3** pip 调用加字面 `--disable-pip-version-check`；**禁止**加 `pip install -U pip`。
+4. **R4** 参数面（`-Rebuild` / `-Stop` / `-Install`）、端口字面（`8000` / `5173`）、
+   `http://127.0.0.1:`、数据目录提示、`Stop-OnPort` 行为、"已有 dist 免 Node"分支全部不变。
+   **禁止**在本票做 §7 那条"端口被 docker/WSL relay 占用时给可读报错"（属 P4-2b）。
+5. **R5** 守卫 = 纯文本与字节静态断言（BOM / CR / 字面串 / 位置先后 / 逐文件存在性）；
+   **绝不**执行 PowerShell，**绝不** subprocess 跑 git / alembic / npm / powershell。
+   凡"凡出现 X 必须 Y"必须配"X 至少出现一次"的存在性断言。
+6. **R6** 改 `docs/deploy/from-zero.md` 时不得破坏 P5-21 守卫：四个 `winget --id` 字面 ID 不变、
+   不得让 `docker.md` 与 `from-zero.md` 安装命令子串分叉（本票不改 docker.md）、
+   不得写"等 `vX.Y.Z` 打出来"式未来句与"现在请跟 `v0.x`"式旧标签指引、
+   段落出现版本号必须同段含 `git describe --tags`。`test_docs_current_state.py` 一字不动。
+
+【任务】
+A) `deploy-local.ps1`：R1 helper + 四处调用接入；R2 在首次 pip 前设 `PYTHONUTF8="1"`；
+   R3 pip 加 `--disable-pip-version-check`。保持 BOM + LF。
+B) `run-trial.ps1`：R1 helper + `npm install` / `alembic upgrade head` 接入；**不**设 PYTHONUTF8。
+   保持 BOM + LF。
+C) `wengu-api/tests/unit/test_deploy_scripts_static.py`（新增）：按 R5 写守卫，逐文件断言，
+   覆盖 DoD 2–7 全部字面与顺序（含"PYTHONUTF8 早于 pip"的位置断言、run-trial 的反向断言）。
+D) `DEPLOY.md` §2：加"无需手设环境变量（脚本自设 PYTHONUTF8）"与"**别用 `2>&1`/管道捕获判成败**，
+   只看退出码与脚本 throw 的中文原因"；把"新机器首次必须构建前端（`dist` 不进仓库）"提到正文。
+E) `docs/deploy/agent-ops.md` §4：加两条实证坑（stderr 合并假失败 / 旧 pip 按 locale 解码
+   requirements，且该现象随 pip 版本而变、别据此判"没坏"）。
+F) `docs/deploy/from-zero.md` 形态 B 段同步 D 的两条（守 R6）。
+G) 文档四处：`CHANGELOG.md`；`docs/STATUS.md`（§7 追加一条 + 交付区新增本票条目含 PR→SHA 锚点 +
+   头部快照行 + 指针句 + 路线表行）；`TICKETS.md` 状态行；本文件交付后补记。
+
+【DoD（运行态证据；每条都要有"因不 X 而红"的测试；不写会漂的行号与计数）】
+1. 零生产改动清单 diff 全空（`app/**`、`migrations/**`、`requirements.txt`、`wengu-web/**`、
+   `scripts/**`、compose、Dockerfile、两份 README、`目录结构.md`、docker.md / backup-restore.md /
+   mobile-access.md、`transcribe/**`、`docs/templates/**`）；零迁移（head `0026_recitation_source`、
+   23 张表、`test_migrations.py` 未改仍绿）；前端 `node --test` 条数不变。
+2. 两脚本**各自**含 `Invoke-NativeText` 定义，定义体内"设 `Continue`"与"`finally` 还原"两段字面
+   齐备；两文件**分别**断"helper 被调用 ≥1 次"。
+3. 每一处 `pip install` / `npm install` / `npm run build` / `alembic upgrade head` 调用行都在
+   helper 或等价放宽块内（`Start-Process` 行除外）。
+4. `deploy-local.ps1` 含字面 `$env:PYTHONUTF8 = "1"` 且**位置早于**首次 pip 调用；
+   `run-trial.ps1` **不含** `PYTHONUTF8`（反向断言）。
+5. pip 调用行含 `--disable-pip-version-check`；两脚本都**不含** `install -U pip` /
+   `install --upgrade pip`（反向断言）。
+6. `-Rebuild` / `-Stop` / `-Install` / `$apiPort = 8000` / `$webPort = 5173` / `http://127.0.0.1:`
+   逐字仍在；`后端依赖安装失败` / `npm install 失败` / `npm run build 失败` / `alembic 迁移失败`
+   四条中文文案逐字仍在。
+7. 两份 `.ps1` 仍 UTF-8 **带 BOM** 且 CR=0；新测试文件 LF / UTF-8 / 无 BOM；`test_repo_eol.py`
+   未改仍绿。
+8. 守卫有牙，逐条附红→绿：删 `Continue` / 删 `finally` 还原 / `"1"`→`"0"` / PYTHONUTF8 挪到 pip 后 /
+   删 `--disable-pip-version-check` / 给 run-trial 加 PYTHONUTF8 / 去 BOM / 加 CRLF /
+   `$apiPort` 改 8100，各一次；还原后 SHA-256 与还原前一致。
+9. `test_docs_current_state.py` 一字未动仍绿；`git grep -n "2>&1" -- "*.ps1"` 命中只允许在
+   `scripts/remote-check.ps1` 样板与各脚本新 helper 内部，且不得新增"吞错误不查码"的用法。
+10. 全量 `pytest -q` = 开工基线（实取，现值 1061）+ 本票新增；`ruff check --no-cache .` 全仓绿；
+    EOL 守卫绿；迁移/EOL/文档当前态守卫合计只增不减并附实取。
+11. STATUS 四处齐，且 §7 新条必须写明「§7 第 24 条 P4-2 人工验收欠账**仍未结**，
+    结案条件 = 审核方真机跑通全流程取证，不由施工方自证」；新条编号按盘上实取 +1，别写死。
+12. 交付贴【人工验收步骤】全部原文与 `$LASTEXITCODE`，单列「审核方需复核的点」。
+- 【人工验收步骤】（交付要求，非断言——`.ps1` 无自动化执行面，本票不假装）：真机中文 Windows +
+  **新建 venv** 跑 `.\deploy-local.ps1` 全流程（每阶段原文 + `$LASTEXITCODE`）→ `-Stop` →
+  重跑证幂等 → 把 Node 移出 PATH 且保留 `dist\index.html` 再跑一次证免 Node 分支仍有效。
+  **假失败的因果复现由审核方做**（旧副本 + `2>&1` 捕获，修复后同命令贴绿），施工方不必自证因果，
+  但不得把"现在能跑"写成结论。
+
+【蕴含自检（审核方已纸面推演；推不出就停下上报，别硬凑）】
+| # | 变异靶 | 期望 | 由哪条规则推出 |
+|---|---|---|---|
+| 1 | 删 helper 内 `$ErrorActionPreference = "Continue"` | 红 | R1 + DoD 2 |
+| 2 | helper 留着、调用点改回裸 `&` | 红 | R1 + DoD 2/3（存在性 + 覆盖） |
+| 3 | 去掉 `finally` 还原 | 红 | R1 + DoD 2 |
+| 4 | `PYTHONUTF8` 值写 `"0"` 或反算 | 红 | R2 字面 + DoD 4 |
+| 5 | `PYTHONUTF8` 设在首次 pip 之后 | 红 | R2 + DoD 4 位置断言 |
+| 6 | 给 `run-trial.ps1` 也加 `PYTHONUTF8` | 红 | R2 明文不设 + DoD 4 反向断言 |
+| 7 | 删 `--disable-pip-version-check` | 红 | R3 + DoD 5 |
+| 8 | 加 `pip install -U pip` | 红 | R3 禁止 + DoD 5 反向断言 |
+| 9 | 删 `requirements.txt` 中文注释 | 红 | R2 禁止项 + DoD 1 |
+| 10 | 去 `.ps1` BOM 或写 CRLF | 红 | DoD 7 + 既有 `*.ps1 text eol=lf` |
+| 11 | 改 `$apiPort` 或加第三个参数 | 红 | R4 + DoD 6 |
+| 12 | 守卫只查一个脚本 | 红 | R5 逐文件 + DoD 2 |
+| 13 | 动 `scripts/remote-check.ps1` 的 helper 以"统一" | 红 | DoD 1 + DoD 9 普查 |
+| 14 | 在 `from-zero.md` 改 winget ID / 让两份文档安装命令分叉 | 红 | R6 + DoD 9（守卫未动仍绿） |
+| 15 | 〔**不列靶**〕真机 pip 是否仍打 notice / 中文 Windows 是否真炸 | — | **③ 兜底 + 实测**：本机 pip `26.2.2` 已强制 UTF-8 读取、`--dry-run --no-index` 实跑不报错，现象随版本而变 → 写自动断言必假红或恒绿，交人工验收与审核方旧副本因果复现 |
+| 16 | 〔**不列靶**〕"脚本行为正确（假失败消失、服务起来）" | — | **③ 兜底**：测试面不得跑 PowerShell/npm/alembic，文本守卫只保证写法在 → 全部进【人工验收步骤】；文档不得宣称"守卫防住假失败" |
+
+【必改清单】共 **10 个文件**：`deploy-local.ps1` / `run-trial.ps1` /
+`wengu-api/tests/unit/test_deploy_scripts_static.py`（新增）/ `DEPLOY.md` /
+`docs/deploy/from-zero.md` / `docs/deploy/agent-ops.md` / `docs/STATUS.md` / `CHANGELOG.md` /
+`TICKETS.md` / `docs/tooling/qoder-build-plan.md`。
+**明确不改**：`wengu-api/app/**`、`migrations/**`、`wengu-api/requirements.txt`、`wengu-web/**`、
+`scripts/**`、`docker-compose.yml`、`Dockerfile`、`README.md`、`README-en.md`、`目录结构.md`、
+`docs/deploy/docker.md`、`docs/deploy/backup-restore.md`、`docs/deploy/mobile-access.md`、
+`transcribe/**`、`docs/templates/**`，以及 `test_docs_current_state.py` 与 `test_repo_eol.py`。
+
+【禁止】改 `requirements.txt` 注释/编码/行尾；全局 `SilentlyContinue`；`2>&1` 吞错不查
+`$LASTEXITCODE`；放宽不 `finally` 还原；给 `run-trial.ps1` 加 `PYTHONUTF8`；`pip install -U pip`；
+改参数面 / 端口字面 / URL 字面 / 中文失败文案；动 `scripts/**` 或抽公共模块；做 P4-2b 的端口占用
+可读报错；动 Docker 与 compose；测试里 subprocess 跑 powershell / .ps1 / npm / alembic / git；
+把脚本行为写成自动靶；`--skip` / `xfail`；放宽或重写既有守卫断言。
+
+【残留风险（交付时如实报告）】
+- 文本守卫只保证写法在盘，**不保证行为**；文档不得宣称"守卫防住假失败"。
+- `PYTHONUTF8=1` 影响脚本内所有 Python 子进程的文件与输出编码，中文日志是否乱码需真机确认。
+- `--disable-pip-version-check` 同时掩盖 pip 自身升级提醒，属有意取舍。
+- 对方机器 agent 自带临时 PATH 的 node/npm 未在我方复现（未核实），本票不为它做适配。
+- §7 第 25 条 Docker 端口隐患本票不修，纪律仍是"同机 Docker 运行期间勿跑 `deploy-local.ps1`"。
+
+【投单纪律】`git fetch origin; git switch -c feat/p4-7-deploy-script-robustness origin/main`；
+一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+`git diff --name-only` 核对并贴清单（越界即停，白名单 10 文件）；交付贴十二条 DoD 运行态输出、
+蕴含表 1–14 各 RED→GREEN（附还原后 SHA-256 一致）、第 15/16 条"不列靶"理由复述、
+【人工验收步骤】全部原文与退出码、`git grep -n "2>&1" -- "*.ps1"` 实际输出与逐条解释、
+§7 新条编号实取；单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
