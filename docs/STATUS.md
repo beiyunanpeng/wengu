@@ -1,9 +1,9 @@
 # STATUS.md — 开发计划与完成情况
 
-> 快照日期：2026-11-30（**P6-7 只读词表详情端点与背诵页展开卡已合并 PR #84 → main `69af37f`**；P4-2 Windows 原生单进程部署已合并 PR #83 → main `61de803`，PowerShell 脚本人工验收欠账转 12-01 试用窗口执行；P6-6 背诵页灌库入口与只读预览已合并 PR #82 → main `848cb3d`，界面人工验收转 12-01 试用首日执行；P6-5 家长灌库触发端点已合并 PR #81 → main `c23480c`；P6-4 课标词表灌库服务已合并 PR #80 → main `cdf90fe`，Phase 6 背单词数据层收官；P6-3 已合并 PR #79 → `a46b4a8`，P6-1 已合并 PR #78 → `118c7e8`，P5-20 已合并 PR #77 → `da2a718`，P6-2 已合并 PR #76 → `10f731b`）
-> 基线：`origin/main` = `69af37f`（P6-7 合并）；P6-7 / PR #84 → `69af37f`、P4-2 / PR #83 → `61de803`、P6-6 / PR #82 → `848cb3d`、P6-5 / PR #81 → `c23480c`、P6-4 / PR #80 → `cdf90fe`、P6-3 / PR #79 → `a46b4a8`、P6-1 / PR #78 → `118c7e8`、P5-20 / PR #77 → `da2a718`、P6-2 / PR #76 → `10f731b`、P5-19 / PR #75 → `e951e80`、P3-5 / PR #74 → `1478476` 已合并
-> 全量测试：**1057 passed in 491.32s**（2026-11-30，P6-7 开工基线 1049 + 新增 8；前端 **75 tests / 0 fail**，生产 build **5.24s** / 810 modules）；PR #84 CI 三 job 全绿 api 5m48s；审核方实跑的 `f044041` 与合并树 `69af37f` tree 同为 `8a18444`，即合并后 main 复跑同数；P6-7 十个自动变异靶全部 RED→GREEN，审核方另 5 探针换靶全红；人工验收真实 seed 卡片、缺词表降级与请求去重，单次详情请求 **402.5ms**（审核方独立复现 **0.4333s**）、控制台 0 错误；P6-6 渲染层与 P4-2 PowerShell/原生 UI 人工验收欠账继续保留
-> `ruff check --no-cache .` 全仓绿；`wengu-api/tests/unit/test_repo_eol.py` **6 passed**；迁移/EOL/文档当前态守卫合计 **35 passed**；P6-7 新增文件 LF / UTF-8 / 无 BOM；P6-6 渲染层与 P4-2 原生单进程 UI 人工验收均未完成
+> 快照日期：2026-12-01（**P5-21 部署文档对账与守卫加固已交付待审**；P6-7 只读词表详情端点与背诵页展开卡已合并 PR #84 → main `69af37f`**；P4-2 Windows 原生单进程部署已合并 PR #83 → main `61de803`，PowerShell 脚本人工验收欠账转 12-01 试用窗口执行；P6-6 背诵页灌库入口与只读预览已合并 PR #82 → main `848cb3d`，界面人工验收转 12-01 试用首日执行；P6-5 家长灌库触发端点已合并 PR #81 → main `c23480c`；P6-4 课标词表灌库服务已合并 PR #80 → main `cdf90fe`，Phase 6 背单词数据层收官；P6-3 已合并 PR #79 → `a46b4a8`，P6-1 已合并 PR #78 → `118c7e8`，P5-20 已合并 PR #77 → `da2a718`，P6-2 已合并 PR #76 → `10f731b`）
+> 基线：`origin/main` = `54a0b04`（P5-21 投单提交，`git describe --tags` = `v0.8.0-1-g54a0b04`；`v0.8.0` tag→`afe4907`）；P6-7 / PR #84 → `69af37f`、P4-2 / PR #83 → `61de803`、P6-6 / PR #82 → `848cb3d`、P6-5 / PR #81 → `c23480c`、P6-4 / PR #80 → `cdf90fe`、P6-3 / PR #79 → `a46b4a8`、P6-1 / PR #78 → `118c7e8`、P5-20 / PR #77 → `da2a718`、P6-2 / PR #76 → `10f731b`、P5-19 / PR #75 → `e951e80`、P3-5 / PR #74 → `1478476` 已合并
+> 全量测试：**1061 passed in 486.20s**（2026-12-01，P5-21 开工基线 1057 + 新增 4；前端沿用 P6-7 **75 tests / 0 fail**，本票零前端改动）；P5-21 十个文档变异靶 + 两处旧洞探针全部 RED→GREEN / 旧洞放行→新守卫红，字节还原 SHA-256 一致；P6-7 人工验收证据见其交付条；P6-6 渲染层与 P4-2 PowerShell/原生 UI 人工验收欠账继续保留
+> `ruff check --no-cache .` 全仓绿；`wengu-api/tests/unit/test_repo_eol.py` **6 passed**；迁移/EOL/文档当前态守卫合计 **39 passed**；P5-21 改动文件 LF / UTF-8 / 无 BOM；P6-6 渲染层与 P4-2 原生单进程 UI 人工验收均未完成
 > Alembic head：`0026_recitation_source`（P6-2 新增，本票不变）；业务表 **23 张**（当前态由 `wengu-api/tests/unit/test_docs_current_state.py` 字面守卫钉住）
 
 本文件是**状态快照**，不替代以下事实源；冲突时以它们为准：
@@ -203,6 +203,19 @@
   `0011/mistakes=2` 与 `0012/mistakes=3` 两份平行库之间正确切换、缺库退出码 1；两组证伪（忽略
   `--data-dir`、让 dry-run 落盘）都能让新用例变红。审核方另修掉一处文档缺陷：§2.1 第一条命令照抄
   跑不通（缺 `cd wengu-api`、`--data-dir` 基准错）。零迁移、零新依赖。
+- **P5-21 部署文档标签/发布现状对账 + 装软件步骤补全 + 守卫加固已交付待审（2026-12-01，基线 `54a0b04`）**：
+  纯文档 + 一个测试文件，零生产改动、零迁移、零新依赖。`from-zero.md` 第 1 步改检查→安装→验证，
+  四项 winget ID（`Git.Git` / `Docker.DockerDesktop` / `Python.Python.3.12` / `OpenJS.NodeJS.LTS`）
+  各配官网兜底、验证命令与重开终端提示；Docker 补 WSL2、虚拟化只查不改、`docker ps` daemon 就绪；
+  Node 仅构建期并保留免 Node dist 拷贝路径；`netsh` 保留段不动。第 2 步与文末标签段改跟最新已发布
+  标签 + `git describe --tags` 自查，现行 `v0.8.0` → `afe4907`、Release 已发布（2026-11-30，
+  `id=463275640`）；`docker.md` 补字面一致安装命令。守卫新增 4 条形态断言并补 P5-20 两处豁免面
+  （A/E token 口径对齐、§5.2 扫续行、E 组静默 return 改 assert），原有 5 测试断言未放宽。
+  10 文档变异靶 + 2 旧洞探针均红→绿/旧洞放行→新守卫红，SHA-256 还原一致；后端 **1061 passed in
+  486.20s**、Ruff 全仓绿、迁移/EOL/文档守卫 **39 passed**。四个 winget ID 只读 show 核实可解析；
+  未安装软件、未打 tag/发 Release。**残留**：形态守卫不保证写死值正确；极老 Win10 winget 兜底官网；
+  BIOS 改法不写；人工通读评审待审核方。发布/打标签这类审核方侧动作也必须走留痕，本票三处 v0.7.0
+  历史句只加时间性括注、不改写。
 - **P6-7 词卡富化已合并**（2026-11-30，PR #84 → main `69af37f`，squash，交付单 commit `f044041`）：
   新增孩子区只读 `GET /api/recitations/vocab-detail?prompts=<逗号分隔>`，大小写敏感精确匹配，
   上限 20；空批/批内空串/重复项均按固定契约返回，词表缺失或坏结构 200 降级。响应顶层四键、
@@ -347,7 +360,7 @@
   逐处最小翻转并补**实查锚点**（P4-1=#39→`170b5da`、P4-4=#51→`cb6ab4c`、P4-5=#52→`c7511cb`、
   P4-6=#53→`6a4346a`、P5-1b=#33→`285fba7`、P5-5=#61→`0928104`、P5-8=#50→`30785d0`、
   P5-12=#65→`caf3b45`），bullet 正文与历史数字一字未动；两处事实过实纠正——首个 Release
-  **v0.7.0 已发布**（2026-11-17，tag→`9bbcb6b`）、description/topics 已设（**homepage 留空、
+  **v0.7.0 已发布**（2026-11-17，tag→`9bbcb6b`）（截至 2026-11-30：`v0.8.0` 已发布，tag→`afe4907`）、description/topics 已设（**homepage 留空、
   Discussions 未做照实保留**），Phase5 行「首次运行向导…未做」→ P5-1b 已合并（#33→`285fba7`）。
   **AGENTS.md §8 新增「合并留痕双写」规则**：每票合并留痕必须同步翻转本文件对应状态行并附
   PR→SHA 锚点，只写 TICKETS 不翻 STATUS 视为留痕不完整——**本条即首次实践**。
@@ -727,7 +740,7 @@
   **PWA 已砍**（设计文档 §17-A / §12 反清单）。
   扩科同步已随 P5-16 完成（PR#69 → `7ca7014`，10 学科 / 3557 点 / 5132 边 / 14375 题）；
   P5-17 行尾根治已合并（PR#70 → `2daa331`）；P5-18 对照审计脚本已合并（PR#71 → `2b8b033`）；
-  **当前待审 = 无**；下一张候选 = 待审核方决定
+  **当前待审 = P5-21（部署文档对账 + 守卫加固，本地交付待审）**；下一张候选 = 待审核方决定
   （`pos` 与中文助记已裁定不露，source 徽标与首次导入向导仍另票，不在 P6-7 扩面）。
   P6-7 已合并 PR#84 → `69af37f`：孩子可只读查词卡详情（音标/英文释义/词形/考试标签/词根链/
   未审核标注），背诵页首次展开一次批量加载。
@@ -755,7 +768,7 @@
 **P3-5 语文客观并入已合并（2026-11-21，PR#74 → main `1478476`）**；工程欠账 P5-19 结构等价守卫已合并（PR#75 → `e951e80`）；信奥（P3-6）、长期计划（P3-7）按 §19-M 定案押后，
 各自触发条件已写死 |
 | Phase 4 | 基础设施演进 | 进行中 | **P4-1 Tailscale 可达性 + 默认只绑回环已合并**（PR#39；两项待试用机实测：`tailscale serve` CLI 形式、sidecar 路径 A 运行时验证）；**P4-1b 部署面命令体检已合并**（PR#40 → `6f6c4cf`；死 `make backup`/`.PHONY restore` 删除、`make dev-api` 默认回环、`make lint --no-cache`、`seeds/README.md --src` 层级、`docs/manuals` 空骨架清理）；P4-1c 命令行备份入口已合并（PR#41 → `8bbef94`；CLI 只调 `create_backup`，与 UI 同目录同命名同 10 份轮转、无 PIN、Windows 计划任务示例已实测）；**P4-4 后端健壮性与可观测性小修已合并**（2026-11-13，PR#51 → `cb6ab4c`；seed 显式降级 + 迁移 0023 `occurred_at` 索引 + `save_config` 改 `to_thread` + 0013/0019 回退说明）；**P4-6 公式题判分已合并**（2026-11-13，PR#53 → `6a4346a`；受限 LaTeX 子集 + `sympy` 等值、不可判降级自评标 `formula_fallback`、不引入 antlr、`requirements.txt` 零变化）；**P4-2 可移植部署已合并**（PR#83 → `61de803`，2026-11-29；Windows 原生单进程 + `deploy-local.ps1`；自动验证全绿 + 审核方 4 探针换靶 + 8100 真机托管实测，PowerShell 人工验收欠账转 12-01 试用窗口）、P4-3 可选本地模型未开始 |
-| Phase 5 | 开源分发与打包 | 部分完成 | LICENSE / README / CHANGELOG / `.env.example` / 第三方署名已就位；**P5-5 开源基线收口已合并**（2026-11-16，PR#61 → `0928104`；LICENSE 恢复纯 MIT + 数据许可另置 `LICENSE-data.md` + 独立隐私声明 `PRIVACY.md` + seed 快照 provenance 钉死 `d58785ce`（P5-16 起已换 `8b57f2e`，见 §1 P5-16 条） + `--upstream-commit` 显式探测；英文 README 已合并（PR#67 → `847bc03`），仓库元数据/首个 Release 属审核方侧 GitHub 动作：v0.7.0 已发布（2026-11-17，tag→`9bbcb6b`）、description/topics 已设；homepage 留空、Discussions 未做）；P5-2 备份 v1（导出一致性快照 + 停机恢复脚本）已交付；**P5-1b 首次运行向导已合并（PR#33 → `285fba7`）**；**P5-16 全量同步扩科已交付待评审（2026-11-19，10 学科 / 快照 `8b57f2e`）**；工程欠账 **P5-20 文档当前态自述对齐 + 字面守卫已合并（2026-11-26，PR#77 → `da2a718`）**——治的是 `wengu-api/README.md` / §4.8 / §5.2 三处过实的 head 与业务表数自述（第 34 次卡面缺陷的欠账面），当前态由 `test_docs_current_state.py` 从盘上派生钉住；在线恢复、云备份 / 清空级联、鉴权开关、教材包安装器未做 |
+| Phase 5 | 开源分发与打包 | 部分完成 | LICENSE / README / CHANGELOG / `.env.example` / 第三方署名已就位；**P5-5 开源基线收口已合并**（2026-11-16，PR#61 → `0928104`；LICENSE 恢复纯 MIT + 数据许可另置 `LICENSE-data.md` + 独立隐私声明 `PRIVACY.md` + seed 快照 provenance 钉死 `d58785ce`（P5-16 起已换 `8b57f2e`，见 §1 P5-16 条） + `--upstream-commit` 显式探测；英文 README 已合并（PR#67 → `847bc03`），仓库元数据/首个 Release 属审核方侧 GitHub 动作：v0.7.0 已发布（2026-11-17，tag→`9bbcb6b`）（截至 2026-11-30：`v0.8.0` 已发布，tag→`afe4907`）、description/topics 已设；homepage 留空、Discussions 未做）；P5-2 备份 v1（导出一致性快照 + 停机恢复脚本）已交付；**P5-1b 首次运行向导已合并（PR#33 → `285fba7`）**；**P5-16 全量同步扩科已交付待评审（2026-11-19，10 学科 / 快照 `8b57f2e`）**；工程欠账 **P5-20 文档当前态自述对齐 + 字面守卫已合并（2026-11-26，PR#77 → `da2a718`）**——治的是 `wengu-api/README.md` / §4.8 / §5.2 三处过实的 head 与业务表数自述（第 34 次卡面缺陷的欠账面），当前态由 `test_docs_current_state.py` 从盘上派生钉住；**P5-21 部署文档对账 + 装软件步骤 + 守卫加固已交付待审（2026-12-01）**，P5-20 两处守卫豁免面已补；在线恢复、云备份 / 清空级联、鉴权开关、教材包安装器未做 |
 | Phase 6 | 背单词（数据层 + 页面） | **数据层已合并收官；P6-6 页面入口与只读预览已合并（2026-11-28，界面人工验收转试用首日）；P6-7 词卡富化已合并（2026-11-30）** | 2026-11-25 决策轮登记；依赖 `P6-3(需 P6-1) → P6-4(需 P6-2+P6-3)`；**P6-2 已合并**（PR#76 → `10f731b`，迁移 0026，head 推至 `0026_recitation_source`，审核方合并后 main 复跑 985 passed）；**P6-1 已合并**（PR#78 → `118c7e8`，union 3318 / matched 3301 / no_detail 17 / roots 2233 家族 23,982 词节点 / wordroot 611，四份衍生 JSON 在审核方克隆上逐字节复现，合并后 main 复跑 1002 passed）；**P6-3 已合并**（PR#79 → `a46b4a8`，查询时 band 过滤 501/1775/3318，交集可见语义、缺文件容忍、零 SQLite 写入/零新依赖/无服务接线，审核方合并后 main 复跑 1016 passed；`rootless` 1041/3318 为 engra 自然覆盖）；**P6-4 已合并**（PR#80 → `cdf90fe`，2026-11-27；三级查重、热 band、seed 来源与共用 due 队列，真仓一次灌入 3318 行 / no_detail 17 / 8.629s，二次 created=0，全量 1028 passed，审核方合并后 main 复跑同数）；**P6-5 已合并**（PR#81 → `c23480c`，2026-11-28；家长专属 `POST /api/recitations/seed-vocab` + head/空词表/坏结构三道 409 闸门 + 六计数响应，9 条新测试，全量 1037 passed；审核方自主 7 靶另证、实跑同数且合并树与交付树 tree hash 一致）；**P6-6 已合并**（PR#82 → `848cb3d`，2026-11-28；家长只读预览 + 页面灌库入口，零迁移/零新依赖，后端新增 6 条、前端新增 8 条，12 靶 RED→GREEN + 审核方 4 探针另证，全量 1043 passed / 前端 69 tests；合并树与交付树 tree hash 一致；**界面人工验收欠账转 12-01 试用首日**）；**P6-7 词卡富化已合并**（PR#84 → `69af37f`，2026-11-30；孩子只读详情端点 + 首次展开批量加载 + 独立词卡组件，零迁移/零新依赖，后端 1057 passed / 前端 75 tests，10 靶全红 + 审核方 5 探针换靶全红，真实 seed 人工验收通过、审核方独立复现单次 0.4333s）；source 徽标与首次导入向导另票 |
 
 ## 3. Phase 1 工单完成情况（v2.5 收口后）
@@ -1577,14 +1590,13 @@ P3-1b 后题库相关端点（练习记录、组卷、到期考核、看板 gap�
     处置（2026-11-21 更新）：**已由 P5-19 单独补齐**——`wengu-api/tests/integration/test_schema_equivalence.py`
     限定本表做六项结构化指纹对照（列名+类型+可空/默认值、主键、CHECK 名、外键、唯一约束、索引），
     两靶变异（ORM 单侧加列 / 迁移单侧加列）均红且指到具体列；**全仓 23 表约 30 处历史差异仍未处置、未立项**，不扩面。
-20. **文档当前态守卫有两处已知豁免面（P5-20 未堵，刻意不单开一票）**：
-    `wengu-api/tests/unit/test_docs_current_state.py` 只取 §5.2 **首行**，故伪造迁移名写在续行
-    （0020 / 0016…0019 来历那几行）不响——施工方自行申报；E 组用宽口径 `\d{4}_` 而 A 组当前态
-    仍用窄口径 `00\d{2}_`，且 E 组在 `len(parts) < 2` 时静默 `return`，审核方 R3b 靶实测
-    "删掉 §5.2 首行的全角「（」+ 原位写非 `00` 开头的伪造名"可绕过（守卫仍 5 passed）。
-    仓库内真 revision 全是 `00NN_` 形态，写 `0099_…` 这类假名 A 组照样抓（R2a 实测红），
-    故漏的只有"主动改排版来绕"这一种。补法各一行（E 组 `return` 改 assert、A 组口径与 E 对齐），
-    处置：**由下一张碰该文件的票顺手补，不单开一票**。
+20. **文档当前态守卫两处已知豁免面已补（P5-21，2026-12-01）**：
+    P5-20 曾登记：`wengu-api/tests/unit/test_docs_current_state.py` 只取 §5.2 **首行**，续行伪造
+    迁移名不响；A 组当前态用窄口径 `00\d{2}_` 而 E 组用宽口径 `\d{4}_`，且 E 组在
+    `len(parts) < 2` 时静默 `return`。本票处置：A 组 token 口径与 E 组对齐为 `\d{4}_`；
+    §5.2 锚点句改扫首行 + 缩进续行；E 组静默 `return` 改 assert。证据：续行插入
+    `9999_bogus_probe` 时旧首行实现放行、新守卫红；删 §5.2 括注时旧 E 组静默绿、新 E 组红；
+    还原后守卫 9 passed，原有 5 测试断言未放宽。
 21. **`forms()` 括号子形不完整（P6-1 未扩，施工方自行申报）**：`be (am, is, are)` 不展开为
     am/is/are 单条、`maths (=mathematics, AmE math)` 不单独产出 math——官方 `word` 未受损，
     当前闭环（P6-3 按 word join、P6-4 以 word 作 prompt）不消费这些子形。
@@ -1756,7 +1768,7 @@ P3-1b 后题库相关端点（练习记录、组卷、到期考核、看板 gap�
 | P5-2 | 部分完成 | 已完成：家长区导出 `VACUUM INTO` 一致性快照 + `uploads`/`seeds_local`/未处理 `inbox` + **`app-config.json`（P5-1a 起）** 打包 + manifest（sha256/表计数/迁移版本），保留最近 10 份；`scripts/restore.ps1` 停机整库替换 + 恢复文档。未做：在线热恢复、可选加密云备份、清空级联清理 |
 | P5-3 | 未开始 | 可选密码 session 鉴权（默认关）；README 醒目警告公网暴露风险 |
 | P5-4 | 未开始 | 教材 seed 包机制：多教材可安装可切换（mappings 机制已有，安装 UI 未做） |
-| P5-5 | 部分完成 | **已在盘上**：LICENSE（P5-5 恢复纯 MIT）/ 中文 README / CHANGELOG / `wengu-api/.env.example` / 第三方署名（`THIRD-PARTY-NOTICES.md`）/ 两法点名（README §安全与合规）。**P5-5 收口票已合并（2026-11-16，PR#61 → `0928104`）**：`LICENSE-data.md`（CC BY-NC 4.0 分层 + 快照 `d58785ce` 取证；P5-16 起换 `8b57f2e` 重取证）、`PRIVACY.md`（数据本土化 + 外部转录上云字段 + 监护人单独同意 + 离线 `/import`）、两 source 文件 provenance 键、`--upstream-commit` 探测参数、README 克隆地址/口径校正。**英文 README 已合并（PR#67 → `847bc03`）**（此前本行写"中英 README 已就位"属过实，2026-11-02 审计修正）、发布打包（仓库 description/topics 已设、首个 Release v0.7.0 已发布（2026-11-17，tag→`9bbcb6b`）；homepage 留空、Discussions 未做，属审核方侧 gh 动作） |
+| P5-5 | 部分完成 | **已在盘上**：LICENSE（P5-5 恢复纯 MIT）/ 中文 README / CHANGELOG / `wengu-api/.env.example` / 第三方署名（`THIRD-PARTY-NOTICES.md`）/ 两法点名（README §安全与合规）。**P5-5 收口票已合并（2026-11-16，PR#61 → `0928104`）**：`LICENSE-data.md`（CC BY-NC 4.0 分层 + 快照 `d58785ce` 取证；P5-16 起换 `8b57f2e` 重取证）、`PRIVACY.md`（数据本土化 + 外部转录上云字段 + 监护人单独同意 + 离线 `/import`）、两 source 文件 provenance 键、`--upstream-commit` 探测参数、README 克隆地址/口径校正。**英文 README 已合并（PR#67 → `847bc03`）**（此前本行写"中英 README 已就位"属过实，2026-11-02 审计修正）、发布打包（仓库 description/topics 已设、首个 Release v0.7.0 已发布（2026-11-17，tag→`9bbcb6b`）（截至 2026-11-30：`v0.8.0` 已发布，tag→`afe4907`）；homepage 留空、Discussions 未做，属审核方侧 gh 动作） |
 | P5-6 | 部分完成 | 交付口径与盘上一致性清理（v2.6 审计新增）。**已完成孤儿表切片**：迁移 0019 DROP `problem_extractions`/`photo_capture_items`/`photo_captures`（可逆、含备份说明、不留悬空 FK）、删 ORM 类与备份表计数，业务表 22 → 19，见 §4.18。**剩余**：Phase 5 行与 §7 表格的进一步口径复核；见 `docs/audit/pr1-24-retrospective.md` |
 | P5-7 | 已完成 | **转录可选包 T1（2026-11-12，PR #49 已合）**：`transcribe/` 随仓库分发（SOP README + CONTRACT + 纯标准库 `validate.py` + 契约镜像 + 通用 Skill + 13 条脱敏 fixtures）；不进 requirements/镜像/CI 主链依赖。包内修复：GBK 控制台编码、selfcheck 增 portable Skill 校验、2 处 UP038。三方字段对齐留 P5-8 |
 | P5-8 | 已完成 | **转录契约收口 T2（2026-11-13，PR#50 → `30785d0` 已合并）**：契约 `fields` 补 `correction_notes:500`→10 键与后端一致、`template.version`→2、`status`→active；模板保持 v2（只补施工方口径、未改模型指令/schema_fields，故不升 v3）；`verify` 声明题库专用（`bank_only_fields`），selfcheck 按「契约字段−bank_only==模板 schema_fields」显式判定 + 模板 id 断言 + 回归目录存在检查；模板/旧 Skill 回归目录改指 `transcribe/evals/`、旧 Skill 存档迁移并删本机绝对路径；后端新增行为锚定测试消费同一批 fixtures（可证伪）；CI 增独立 transcribe job（不装额外包）。实跑 selfcheck 18 OK/0 DRIFT/0 WARN、evals 13/13、全量 602 passed、ruff/build 绿 |

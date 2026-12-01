@@ -4,7 +4,12 @@
 > 对应 `docker-compose.yml` + `wengu-api/Dockerfile`（`python:3.12-slim`，启动即 `alembic upgrade head && uvicorn`）。
 
 ## 0. 需要装什么环境
-- **只需装 Docker Desktop**（含 `docker compose`）。目标机**不用**装 Python、Node、也不用建 venv——依赖全在镜像里。
+- **只需装 Docker Desktop**（含 `docker compose`）。安装命令与 [`from-zero.md`](./from-zero.md) 第 1 步一致：
+  ```powershell
+  winget install --id Docker.DockerDesktop -e --source winget
+  ```
+  装完重开终端并启动 Docker Desktop（WSL2 后端）；官网兜底 <https://www.docker.com/products/docker-desktop/>。
+  目标机**不用**装 Python、Node、也不用建 venv——依赖全在镜像里。
 - 这是 Docker 相比原生跑的最大好处：跨机器零环境冲突。
 
 ## 1. 获取代码 / 打包复制过去
