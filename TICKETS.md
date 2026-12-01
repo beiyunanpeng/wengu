@@ -2909,6 +2909,161 @@
 
 ---
 
+### P5-21 部署文档标签/发布现状对账到 v0.8.0 + 装软件步骤补全 + 文档当前态守卫加固（纯文档 + 一个测试文件；零生产改动、零迁移）
+
+- **状态**：**可投**（2026-11-30 出卡。四条口径由决策人 2026-11-30 拍板：**P1** 守卫用**形态断言**
+  （不去比对 git 实取标签）；**P2** 装软件步骤以 `winget` 为主 + 官网兜底、虚拟化只给检查方法；
+  **P3** STATUS 三处 v0.7.0 发布句的时间括注更新**纳入本票**；**豁免清单按本卡所列**。
+  蕴含自检 11 条有牙靶 + 2 条 ③ 兜底不列靶，见下表与投单块）。
+- **需求出处**：① P4-2 交付后我在普查部署文档时发现 `from-zero.md` 的"标签现状"段仍停在
+  `v0.5.0` 时代（写着"等 `v0.6.0` 打出来再锁标签"，而 `v0.8.0` 已发布）；② **决策人 2026-11-29
+  定案方案 B 后，v0.8.0 标签于 11-30 重打、GitHub Release 已发布，但 STATUS 里"首个 Release
+  v0.7.0 已发布"三处自述未跟进——这笔滞后是审核方（我）发布动作缺的留痕，归审核方，不记施工方**；
+  ③ STATUS §7 第 20 条既登记的守卫两处豁免面，约定"由下一张碰该文件的票顺手补，不单开一票"
+  ——本票正是那张。
+- **依赖**：P5-20（守卫文件与"当前态派生"口径）、P4-2（`deploy-local.ps1` 与形态 B 改写）。
+  **本票性质**：只改 2 份部署文档 + 1 个守卫测试文件 + 4 份治理文档；**零生产代码、零迁移、
+  零新依赖**。
+- **盘上实读（2026-11-30 审核方实测，写断言时逐字以此为准）**：
+  ① `git describe --tags` = **`v0.8.0`**，main = `afe4907`；Release 已发布
+  （`gh api repos/beiyunanpeng/wengu/releases/tags/v0.8.0` 实返 `id=463275640`、
+  `draft=false`、`published_at=2026-11-30T11:27:09Z`、正文 3007 字符）。
+  ② `docs/deploy/from-zero.md` 三处过时自述：第 2 步行尾注释 `v0.5.0 仅 Docker 形态`、
+  第 2 步引文"当前 `v0.5.0` 之后有 4 张票（……）尚未进标签"、文末「标签现状与升级」整段
+  （`v0.5.0` 指向 `6cac3ab` + **"现在请跟 `main`**……等 `v0.6.0` 打出来再锁标签"）。
+  ③ 第 1 步标题原文是「**装前置（只检查，不装就报错难看）**」，内容仅 `git/docker/python/node
+  --version` 四条 + `netsh interface ipv4 show excludedportrange protocol=tcp` 保留段检查；
+  **全仓 `winget` 出现 0 次**，`docs/deploy/docker.md` 只说"只需装 Docker Desktop"而无安装命令。
+  ④ `docs/STATUS.md` 三处含"（首个）Release **v0.7.0 已发布**（2026-11-17，tag→`9bbcb6b`）"
+  字样，分别位于 §1 P5-5 交付 bullet、§2 路线表 Phase 5 行、§10 工单清单 P5-5 行。
+  ⑤ 普查结论（守卫作用面据此划定）：`README.md`、`wengu-api/README.md`、
+  `docs/deploy/mobile-access.md`、`docs/deploy/backup-restore.md` **无版本-发布声称**
+  （`wengu-api/README.md` 命中的"标签"是错题标签 API，非版本语义）。
+  ⑥ 守卫文件 `wengu-api/tests/unit/test_docs_current_state.py` 现有 5 个测试函数
+  （`test_current_state_anchors_match_disk` / `test_section_52_history_tokens_exist` /
+  `test_derived_values_self_check` / `test_section_52_provenance_literals` /
+  `test_history_literals_not_rewritten`），取数**纯文件读、不调 git、无 subprocess**；
+  两处待补豁免面的字面锚点为 `_HEAD_TOKEN_RE = re.compile(r"00\d{2}_[a-z0-9_]+")`（窄口径）、
+  `_HISTORY_TOKEN_RE = re.compile(r"\d{4}_[a-z0-9_]+")`（宽口径）与
+  `if len(parts) < 2:` 后的静默 `return`。
+  ⑦ 基线：后端全量 **1057 passed** / 前端 **75 tests**（`afe4907`；交付时以 `--collect-only`
+  实取为准）；业务表 **23 张**、head `0026_recitation_source` 本票不变。
+
+- **口径裁定（决策人已拍板，不要重开、不要"顺手改好"）**：
+  1. **R1 守卫强度 = 形态断言三条**（P1 定案）：
+     ① 被管文档的**当前指引段**里凡出现 `v\d+\.\d+\.\d+`，**同段必须含自查命令**
+     `git describe --tags`；② **禁止未来式锁标签句**——正则 `等 \`v[0-9.]+\` 打出来`；
+     ③ **禁止把旧标签当现行指引**——正则 `现在请跟 \`v0\.[1-7]`。
+     **明确不写**"文档版本号 == git 实取最新标签"的断言：`actions/checkout` 默认不拉 tags
+     （CI 必假红），本地跑 git 又踩 dubious ownership 假红族——值正确性由自查命令 + 审核方
+     人工对账兜底。
+  2. **R1 作用面与豁免清单**（决策人认可）：守卫只管 `docs/deploy/from-zero.md` 与
+     `docs/deploy/docker.md` 的**当前指引**内容。**豁免清单（不得被守卫判红，也不得被施工方改写）**：
+     `CHANGELOG.md`、`docs/deploy/upgrade-v0.5.0.md`、`docs/STATUS.md` 交付区历史 bullet 与
+     §10 历史行、`TICKETS.md` 各票正文历史句。理由：历史条目按 §8 纪律只加括注/删除线留痕，
+     若守卫逼它们"归零"，就会反向制造改写历史的压力。
+  3. **R2 装软件步骤**（P2 定案）：第 1 步改为「检查 → 安装 → 验证」三段式，覆盖四项，
+     每项给 `winget install --id <ID> -e --source winget` + 官网兜底链接 + 装完验证命令 +
+     **"装完必须重开终端"**提示：Git（`Git.Git`）、Docker Desktop（`Docker.DockerDesktop`）、
+     Python 3.12（`Python.Python.3.12`，勾 Add to PATH）、Node LTS（`OpenJS.NodeJS.LTS`）。
+     Docker Desktop 额外写：WSL2 后端、**虚拟化检查方法**（任务管理器 → 性能 → CPU →
+     "虚拟化：已启用"；**只给查法，BIOS 改法不写**）、daemon 就绪判断（`docker ps` 不报
+     `dockerDesktopLinuxEngine`）。Node 标注**仅构建期需要**并给免 Node 路径（他机构建后拷
+     `wengu-web\dist`）。`docker.md` 补一行与 from-zero **字面一致**的 Docker Desktop 安装命令。
+     `netsh` 保留段检查保留原位不删。
+  4. **R3 STATUS 发布句更新**（P3 定案）：三处 v0.7.0 句**只加时间性括注**，原句一字不动——
+     括注内容含 `v0.8.0` + `afe4907` + 发布日期；本票同时把"发布/打标签这类审核方侧动作也要
+     走留痕"写进交付区 bullet 作为流程教训。
+  5. **R4 守卫既有断言一字不动**：只新增，不放宽、不重写原有 5 个测试的断言（防"顺手优化"）。
+
+- **任务**：
+  A) `docs/deploy/from-zero.md`：第 1 步按 R2 重写；第 2 步两处 `v0.5.0` 表述按 R1/新事实改写为
+     "跟最新标签，自查命令实取"；文末「标签现状与升级」段重写为三行结构（现行标签 `v0.8.0` →
+     `afe4907` + Release 已发布 + 自查命令；打 tag/发 Release 属审核方侧动作；升级前备份纪律与
+     `upgrade-v0.5.0.md` 先例保留）。
+  B) `docs/deploy/docker.md`：补 R2 那句安装命令（与 A 字面一致）。
+  C) `wengu-api/tests/unit/test_docs_current_state.py`：按 R1 新增断言（含作用面与豁免清单常量），
+     并按 §7 第 20 条补两处豁免面（A 组口径与 E 对齐、E 组 `return` 改 assert）。
+  D) 文档：`CHANGELOG.md`；`docs/STATUS.md`（头部三行 + 交付区新增本票 + **§1「当前待审」指针句
+     翻转** + §2 Phase 5 行 + **§7 第 20 条改为"已补"** + 三处 v0.7.0 括注）；`TICKETS.md` 状态行；
+     本文件投单块与交付后补记。
+
+- **DoD（要运行态证据；每条都要有"因不 X 而红"的测试；不写会漂的行号与计数）**：
+  1. 零代码改动：`app/**`、`migrations/**`、`requirements.txt`、`wengu-web/**`、`scripts/**`、
+     `deploy-local.ps1`、`run-trial.ps1`、`README.md` diff 全空；零迁移（head 0026、业务表 23 张、
+     `test_migrations.py` 未改仍绿）。
+  2. `from-zero.md` 第 1 步含**四个**软件项的 `winget --id` 命令（`Git.Git` /
+     `Docker.DockerDesktop` / `Python.Python.3.12` / `OpenJS.NodeJS.LTS` 逐字面）、验证命令、
+     "重开终端"提示、虚拟化检查方法、daemon 就绪判断、免 Node 路径；`netsh` 保留段仍在。
+  3. `from-zero.md` 三处 `v0.5.0` 时代表述已按新事实改写，且全文**不含**"等 `vX.Y.Z` 打出来"
+     与"现在请跟 `v0.5.0`"两类句；现行标签句为 `v0.8.0` 且同段含 `git describe --tags`。
+  4. `docker.md` 的 Docker Desktop 安装命令与 `from-zero.md` **字面完全一致**（不出现第二种写法）。
+  5. STATUS 三处 v0.7.0 句各含新括注（`v0.8.0` + `afe4907` + 日期），且原句
+     `9bbcb6b` 子串**逐处仍在**（历史未改写）。
+  6. 守卫新增断言逐条附"能红"证据：删自查命令 → 红；塞未来式句 → 红；塞"现在请跟 `v0.5.0`" → 红；
+     把 `Git.Git` 写成 `Git.git` → 红；删任一软件项 → 红。
+  7. §7 第 20 条两处豁免面已补并各附一条红→绿证据：构造"续行伪造 revision"样例补前放行、
+     补后抓得住；构造 `len(parts) < 2` 输入补前静默 `return`、补后必失败。
+  8. 守卫原有 5 个测试的断言一字未动仍绿；**豁免清单内文件未被改写**（`CHANGELOG.md`、
+     `upgrade-v0.5.0.md`、STATUS 历史 bullet、TICKETS 历史句 diff 为空或仅加括注）。
+  9. 全量 `pytest -q` = 开工基线（`--collect-only` 实取，现值 1057）+ 本票新增条数；
+     `ruff check --no-cache .` 全仓绿；EOL 守卫绿。
+  10. 交付时贴普查命令实际输出：`grep -rn "等 \`v[0-9.]\+\` 打出来\|现在请跟 \`v0\.[1-7]" docs README.md *.md`
+       在非豁免文件上命中 0。
+  11. 文档四件套（CHANGELOG / STATUS 上述各处 / TICKETS 状态行 / build-plan 补记）与实跑一致。
+  - **【人工评审步骤】（交付要求，非断言——文档可读性无自动面）**：审核方通读 `from-zero.md`
+     全文，对照本会话真跑过的命令逐步核（尤其 winget ID 是否可执行、免 Node 路径是否说清、
+     形态 A/B 数据目录是否仍分明）。
+
+- **蕴含自检（已按 §8 三条自检逐条纸面推演；推不出的立刻停下上报，别硬凑）**：
+
+  | # | 变异靶 | 期望 | 由哪条规则推出 | 纸面推演 |
+  |---|---|---|---|---|
+  | 1 | 把"等 `v0.9.0` 打出来再锁标签"塞回 from-zero | 红 | R1② | 未来式正则命中 |
+  | 2 | 把"现在请跟 `v0.5.0`"塞回 from-zero | 红 | R1③ | 旧标签正则命中 |
+  | 3 | 段落保留 `v0.8.0` 但删掉 `git describe --tags` | 红 | R1① | 存在性先断该段确有 `vX.Y.Z`，再断命令必在 |
+  | 4 | 自查命令改写成 `git tag -l` | 红 | R1① 字面钉死 | 守卫按字面串断言 |
+  | 5 | 第 1 步删掉 Python 安装项 | 红 | R2 + DoD 2 逐项存在性 | 四项各一条断言 |
+  | 6 | `Git.Git` 写成 `Git.git` | 红 | R2 ID 字面集合 | 断言四个 ID 字面值 |
+  | 7 | 免 Node 路径说明被删 | 红 | R2 + DoD 2 | 存在性断言 |
+  | 8 | `docker.md` 与 from-zero 的安装命令写成两种 | 红 | R2 末段 + DoD 4 | 断言两处子串完全相等 |
+  | 9 | 把 STATUS 的 v0.7.0 原句直接改成 v0.8.0（改写历史） | 红 | R3 + §8 历史条目纪律 | 断言 `9bbcb6b` 子串仍在 |
+  | 10 | 只给三处中的两处加括注 | 红 | DoD 5 逐处 | 三处各一条断言（防空集） |
+  | 11 | §7 第 20 条豁免面未补 | 红 | DoD 7 | 续行伪造名与 `len(parts) < 2` 两类构造样例必被抓住 |
+  | 12 | 〔**不列靶**〕"文档版本号 == git 实取最新标签" | — | **§8 ③ 兜底 + CI 事实**：checkout 默认不拉 tags、本地 git 又踩 dubious ownership，写这条必假红或恒绿 | 明确不写；由自查命令 + 人工对账兜底 |
+  | 13 | 〔**不列靶**〕"步骤是否好读/傻瓜级" | — | 无自动化面 | 进【人工评审步骤】，审核方通读 |
+
+  空集自检：靶 3/4 前先断该段至少出现一个 `v\d+\.\d+\.\d+`；靶 5/6/7 逐项存在性；靶 10 三处位置
+  逐一断言，防"只有一处存在导致另两处恒真"。
+
+- **必改清单**（共 **7 个文件**）：`docs/deploy/from-zero.md` / `docs/deploy/docker.md` /
+  `wengu-api/tests/unit/test_docs_current_state.py` / `CHANGELOG.md` / `docs/STATUS.md`（头部三行 +
+  交付区新增本票 + **§1「当前待审」指针句翻转** + §2 Phase 5 行 + **§7 第 20 条状态改"已补"** +
+  三处 v0.7.0 括注）/ `TICKETS.md`（本票状态行）/ `docs/tooling/qoder-build-plan.md`（投单块 + 补记）。
+  **明确不改**：`app/**`、`migrations/**`、`requirements.txt`、`wengu-web/**`、`scripts/**`、
+  `deploy-local.ps1`、`run-trial.ps1`、`README.md`（普查无版本声称）、`目录结构.md`（无新增文件）、
+  以及 R1 豁免清单内的历史文本。
+
+- **禁止**：放宽或重写守卫原有 5 个测试的断言（R4）；把豁免清单内文件"为了指标归零"改写
+  （CHANGELOG / `upgrade-v0.5.0.md` / STATUS 历史 bullet）；给守卫加 `subprocess` 跑 git
+  （CI 与沙箱双重假红源）；新增第三种"版本号来源"写法（一律以 `git describe --tags` 自查为口径）；
+  在本票动生产代码、加依赖、改迁移、改部署脚本；把文档可读性写成自动靶；`--skip` / `xfail`；
+  测试里 subprocess 跑 git / alembic / npm。
+
+- **残留风险（交付时如实报告）**：
+  - 形态守卫只保证"写死值配了自查钩子"，**不保证值本身正确**——值由审核方人工对账 + CI 复核，
+    这是 R1 的已知取舍，不得在文档里宣称守卫能防版本漂移。
+  - `winget` 在极老 Windows 10 上可能不可用（本票面向 Win11 试用机）；文档已给官网兜底链接，
+    不为 Win10 另开分支。
+  - BIOS 虚拟化只给检查方法不给改法（厂商差异大），若试用中卡在这步再议专门文档。
+  - 本票不改 `from-zero.md` 里"标签现状"的历史成因叙述（为何曾跟 main），只更新其现行结论。
+
+- **投单纪律**：`git fetch origin; git switch -c feat/p5-21-deploy-docs-align origin/main`；一票一
+  PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only`
+  核对并贴清单（越界即停，**白名单是 7 个文件**）；交付贴十一条 DoD 运行态输出、蕴含表 1–11 各
+  RED→GREEN、第 12/13 条"不列靶"的理由复述、普查命令实际输出、【人工评审步骤】的审核方结论；
+  单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
 ## Phase 6 —— 背单词数据层（2026-11-25 决策轮登记；草稿源自工作区 `vocab-drafts/` 四份文档 + 联网核实）
 
 > 本轮只覆盖**数据层**，不含背单词前端页。依赖图：`P6-1 ∥ P6-2 → P6-3(需 P6-1) → P6-4(需 P6-2+P6-3)`。
