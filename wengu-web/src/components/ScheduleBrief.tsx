@@ -62,7 +62,7 @@ export default function ScheduleBrief() {
 
   return (
     <Card withBorder padding="sm">
-      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: 2, xl: 2 }}>
         <Stack gap={4}>
           <Text size="xs" c="dimmed">
             今日课程

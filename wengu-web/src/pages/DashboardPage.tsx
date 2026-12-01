@@ -453,7 +453,7 @@ export default function DashboardPage() {
               点卡片直接进该科错题本
             </Text>
           </Group>
-          <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }}>
+          <SimpleGrid cols={{ base: 1, sm: 2, md: 3, lg: 4, xl: 5 }}>
             {data.subjects.map((item) => (
               <SubjectEntryCard
                 key={item.subject}
@@ -469,7 +469,7 @@ export default function DashboardPage() {
 
       <StreakCard streak={data.streak} />
 
-      <SimpleGrid cols={{ base: 2, sm: 3, md: 4 }}>
+      <SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 4, xl: 5 }}>
         <MetricCard
           label="活跃错题"
           value={data.inventory.active}
@@ -513,7 +513,7 @@ export default function DashboardPage() {
         />
       </SimpleGrid>
 
-      <SimpleGrid cols={{ base: 1, md: 2 }}>
+      <SimpleGrid cols={{ base: 1, md: 2, lg: 2, xl: 2 }}>
         <Card withBorder padding="md">
           <Stack gap="sm">
             <Group justify="space-between">
@@ -538,7 +538,7 @@ export default function DashboardPage() {
         </Card>
       </SimpleGrid>
 
-      <SimpleGrid cols={{ base: 1, md: 2 }}>
+      <SimpleGrid cols={{ base: 1, md: 2, lg: 2, xl: 2 }}>
         <Card withBorder padding="md">
           <Stack gap="sm">
             <Group justify="space-between">

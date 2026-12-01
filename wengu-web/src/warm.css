@@ -1,0 +1,10 @@
+/* P7-1 护眼暖白档：与 Mantine light/dark 正交的覆盖层，只在 light + data-wengu-warm="true" 时生效。
+   只覆盖 body / text / default-border 三个变量；语义色板一律不动，
+   chartTokens 与卷面红绿语义逐字不变。
+   本文件必须在 @mantine/core/styles.css 之后导入（见 main.tsx），否则覆盖不生效。
+   打印视图的暖档豁免见 print.css（打印永远白纸深字）。 */
+:root[data-mantine-color-scheme="light"][data-wengu-warm="true"] {
+  --mantine-color-body: #f7f2e7;
+  --mantine-color-text: #26211a;
+  --mantine-color-default-border: #d9d0bd;
+}

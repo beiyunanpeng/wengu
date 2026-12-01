@@ -18,6 +18,12 @@
             // body 底色随之变深，避免深色用户每次刷新先闪一帧白底。
             document.documentElement.setAttribute("data-mantine-color-scheme", v);
           }
+          // P7-1 护眼暖白档同批预设：只接受字面 "true"，非法/缺失不设置。
+          // 暖档只叠加在 light 上（warm.css 选择器限定 light），深色下即使残留也不生效。
+          var w = localStorage.getItem("wengu-warm-value");
+          if (w === "true") {
+            document.documentElement.setAttribute("data-wengu-warm", "true");
+          }
         } catch (e) {
           /* 读不到 storage 就用默认浅色，不阻断首屏 */
         }

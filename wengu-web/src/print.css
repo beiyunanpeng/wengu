@@ -11,6 +11,7 @@
 /* P2-14 深色主题豁免：打印视图永远是白纸深字，与屏幕主题无关。
    Mantine 深色会在 <html> 上设 color-scheme:dark，并把 body 底色/字色刷深
    （styles.css: body{background-color:var(--mantine-color-body);color:var(--mantine-color-text)}）。
+   注：本文件注释里的 styles.css 均指第三方包 @mantine/core/styles.css，仓库内不存在该文件。
    .print-shell 自身已固定 #eef0f3/#111，但 body 底色（overscroll 区域）、原生滚动条
    与 color-scheme 仍会漏成深色；这里把“含打印壳的根”强制回 light。
    仅新增豁免，不改下面任何既有 hex、@media print 白底规则与卷面红绿语义色。
@@ -22,6 +23,16 @@ html:has(.print-shell) {
 html:has(.print-shell) body {
   background-color: #eef0f3;
   color: #111;
+}
+
+/* P7-1 护眼暖白档豁免：打印永远白纸深字，与屏幕暖档无关（屏幕/打印不一致是有意设计）。
+   warm.css 在 :root[light][data-wengu-warm] 上抬高 body/text/default-border 三变量；
+   这里把含打印壳的根按回 light 值。选择器特异性 (0,3,1) 高于 warm.css 的 (0,3,0)，
+   与两份 CSS 的导入顺序无关。仅新增豁免，不改既有 hex 与红绿语义。 */
+html:root:has(.print-shell)[data-wengu-warm="true"] {
+  --mantine-color-body: #fff;
+  --mantine-color-text: #000;
+  --mantine-color-default-border: var(--mantine-color-gray-4);
 }
 
 .print-toolbar {

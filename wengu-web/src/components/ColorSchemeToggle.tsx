@@ -1,71 +1,116 @@
-import { ActionIcon, Tooltip, useMantineColorScheme } from "@mantine/core";
+import {
+  Button,
+  SegmentedControl,
+  Tooltip,
+  useMantineColorScheme,
+} from "@mantine/core";
+import { useState } from "react";
 
 import {
-  colorSchemeToggleIcon,
-  colorSchemeToggleLabel,
-  type ColorScheme,
+  FONT_SCALE_STORAGE_KEY,
+  WARM_STORAGE_KEY,
+  presentationModeLabel,
+  presentationModeName,
+  presentationStorageWrites,
+  toMantineScheme,
+  toPresentationMode,
+  toWarmFlag,
+  type FontScalePreference,
+  type PresentationMode,
 } from "../lib/colorScheme";
+import { applyFontScale, readFontScalePreference } from "../theme";
 
-// 内联 SVG：package.json 没有图标库，本票禁止为暗色引入新依赖，故手绘日/月。
-// stroke=currentColor 跟随主题文字色，light/dark 下都自动可读。
-function SunIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-    </svg>
-  );
+function readWarmFlag(): boolean {
+  try {
+    return localStorage.getItem(WARM_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
 }
 
-function MoonIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-    </svg>
-  );
-}
-
+// P7-1 R4：三态分段按钮（浅色 / 护眼 / 深色），当前档高亮。
+// 暖档与 Mantine 正交：setColorScheme 只收 light/dark（内置键语义不变），
+// 暖旗标走独立键 wengu-warm-value + <html data-wengu-warm>，写入计划以纯函数为唯一真源。
 export default function ColorSchemeToggle() {
-  const { colorScheme, toggleColorScheme } = useMantineColorScheme();
+  const { colorScheme, setColorScheme } = useMantineColorScheme();
+  const [warm, setWarm] = useState(readWarmFlag);
   // useMantineColorScheme 的类型含 "auto"；本应用 defaultColorScheme="light" 且从不写 auto，
-  // 这里把非 dark 一律归一为 light，纯函数 label/icon 只接受 light|dark。
-  const current: ColorScheme = colorScheme === "dark" ? "dark" : "light";
-  const label = colorSchemeToggleLabel(current);
-  const icon = colorSchemeToggleIcon(current);
+  // 非 dark 一律归一为 light。
+  const scheme = colorScheme === "dark" ? "dark" : "light";
+  const mode = toPresentationMode(scheme, warm);
+  const currentLabel = `当前配色：${presentationModeName(mode)}`;
+
+  function applyMode(next: PresentationMode) {
+    setColorScheme(toMantineScheme(next));
+    for (const write of presentationStorageWrites(next)) {
+      try {
+        if (write.value === null) {
+          localStorage.removeItem(write.key);
+        } else {
+          localStorage.setItem(write.key, write.value);
+        }
+      } catch {
+        // 隐私模式/禁用 storage 时静默降级：本次会话内仍生效。
+      }
+    }
+    if (toWarmFlag(next)) {
+      document.documentElement.setAttribute("data-wengu-warm", "true");
+    } else {
+      document.documentElement.removeAttribute("data-wengu-warm");
+    }
+    setWarm(toWarmFlag(next));
+  }
+
+  return (
+    <Tooltip
+      label={presentationModeLabel(mode)}
+      position="bottom-end"
+      openDelay={300}
+    >
+      <SegmentedControl
+        size="xs"
+        value={mode}
+        onChange={(value) => applyMode(value as PresentationMode)}
+        data={[
+          { label: "浅色", value: "light" },
+          { label: "护眼", value: "warm" },
+          { label: "深色", value: "dark" },
+        ]}
+        aria-label={currentLabel}
+        title={currentLabel}
+      />
+    </Tooltip>
+  );
+}
+
+// P7-1 R2：字号两档开关（正常 / 大字）。按钮文案沿用“描述目标”纪律：
+// 正常档显示“大字”（点下去放大），大字档显示“标准”（点下去还原）。
+export function FontScaleToggle() {
+  const [pref, setPref] = useState<FontScalePreference>(readFontScalePreference);
+  const label = pref === "large" ? "切换到标准字号" : "切换到大字模式";
+
+  function apply(next: FontScalePreference) {
+    try {
+      localStorage.setItem(FONT_SCALE_STORAGE_KEY, next);
+    } catch {
+      // 静默降级：本次会话内仍生效。
+    }
+    applyFontScale(next);
+    setPref(next);
+  }
 
   return (
     <Tooltip label={label} position="bottom-end" openDelay={300}>
-      <ActionIcon
+      <Button
         variant="subtle"
         color="gray"
-        size="lg"
-        radius="xl"
+        size="compact-xs"
         aria-label={label}
         title={label}
-        onClick={() => toggleColorScheme()}
+        onClick={() => apply(pref === "large" ? "normal" : "large")}
       >
-        {icon === "sun" ? <SunIcon /> : <MoonIcon />}
-      </ActionIcon>
+        {pref === "large" ? "标准" : "大字"}
+      </Button>
     </Tooltip>
   );
 }

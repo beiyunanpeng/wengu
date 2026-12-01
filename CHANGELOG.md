@@ -9,6 +9,35 @@
 
 ### Added
 
+- **P7-1 界面呈现适配：配色三档（含护眼暖白）+ 字号两档 + 大屏断点（纯前端；零迁移、零新依赖、零后端改动、零 API 契约改动）**（2026-12-01 交付待评审，分支 `feat/p7-1-presentation-adaptive`，基线 `0f7657e`）：
+  顶栏配色改**三态分段按钮**（浅色 / 护眼暖白 / 深色）。暖档**不新增第三种 Mantine scheme**——
+  `colorScheme` 仍取 `light`，以 `<html data-wengu-warm="true">` 叠加新文件 `src/warm.css`
+  （在 `main.tsx` 中排在 `@mantine/core/styles.css` 之后导入），**只覆盖**三个变量：
+  `--mantine-color-body #f7f2e7`、`--mantine-color-text #26211a`、
+  `--mantine-color-default-border #d9d0bd`；语义色板（blue/teal/red/green）与卷面红绿逐字不动
+  （浏览器实测变量值不变）。两存储键正交：Mantine 内置键仍只写 `light|dark`，暖旗标走
+  独立键 `wengu-warm-value`；呈现偏好只进 localStorage，**不进 app-config/数据库/日志**；
+  防闪白内联脚本同批预设 `data-wengu-warm`（只接受合法枚举）。字号两档：正常档**逐字等于现状**
+  （不设 scale、不改 fontSizes），大字档走全局 `--mantine-scale` 字面 **1.15**（键
+  `wengu-font-scale-value`），332 处 `size=` 声明一处未改。全站唯一 Container 按
+  `resolveContainerSize(viewportWidth)` 四档取值（`<768 sm / 768–1279 md / 1280–1599 lg /
+  ≥1600 xl`，相邻两侧 767/768、1279/1280、1599/1600 字面断言），7 处 `SimpleGrid cols`
+  （4 个文件）补 `lg/xl` 档；打印视图对暖档豁免（永远白纸深字），`print.css` 既有 hex 与
+  `@media print` 白底逐字未改，注释点明 `styles.css` 即第三方 `@mantine/core/styles.css`。
+  后端零改动：全量仍 **1061 passed in 591.08s**（条数不变）；前端 `node --test`
+  **91 tests / 0 fail**（P6-7 基线 75 + 新增 16）、`npm run lint`（tsc）绿、`npm run build`
+  绿（5.06s，产出 index-*.js 990.58kB / index-*.css 236.37kB）；13 个变异探针全部
+  RED→GREEN（12 有牙靶 + 1 条后端配置键白名单探针，字节还原 SHA-256 一致）。
+  人工验收（截图 17 张存仓库外 `p71-shots/`，不随仓库提交）：三档各一张（暖档 body 实测
+  rgb(247,242,231)、正文不蓝）；大字档下看板/背诵页/打印预览各一张（scale=1.15 生效、无页面级
+  横向溢出、打印预览仍为白纸深字）；CDP 精确视口 360/412 无溢出（表格横向滚动在自带容器内）、
+  1600/2560 Container 均封顶 1320px 居中且指标卡到 5 列；暖档刷新属性先行不闪白、分段按钮
+  选中态正确、三切往返回原点、切回正常档 `--mantine-scale` 属性被移除。残留：断点表为可调口径
+  （未测屏幕分布，调表须同步改断言）；`--mantine-scale` 等比放大同时影响间距/圆角，compact
+  控件观感待真机试用；暖档仅叠加在 light、深色下不生效（正交的必然代价，另票可议）；
+  打印与屏幕白底不一致为有意设计。**卡面与盘上不符一处已上报**：卡面写基线 = P5-21 合并后的
+  main，盘上 `origin/main` 已到 `0f7657e`（多两笔 docs 提交），按盘上为准。
+
 - **新增根目录《部署速查》`DEPLOY.md`（纯文档；零代码、零迁移、零脚本移动）**（2026-12-01）：
   面向"只想照着命令走"的自托管家长，一页收口四件事——**① 形态 A（Docker）**：盘上事实是
   Docker 路径**没有 .ps1 包装**，入口即仓库根 `docker-compose.yml` + `docker compose up -d --build --wait`，

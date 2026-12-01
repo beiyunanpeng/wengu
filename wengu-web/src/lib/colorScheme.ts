@@ -34,3 +34,77 @@ export const chartTokens = {
   streakDone: "var(--mantine-color-teal-filled)",
   streakIdle: "var(--mantine-color-default-border)",
 } as const;
+
+// ===== P7-1 呈现适配：配色三档 / 字号两档 / 大屏断点（同一纯函数纪律） =====
+
+export type PresentationMode = "light" | "warm" | "dark";
+
+export const WARM_STORAGE_KEY = "wengu-warm-value";
+export const FONT_SCALE_STORAGE_KEY = "wengu-font-scale-value";
+
+export type FontScalePreference = "normal" | "large";
+
+// 暖档与 Mantine 正交：Mantine 只认 light/dark，暖档是 light 上的覆盖层（data-wengu-warm）。
+export function toMantineScheme(mode: PresentationMode): ColorScheme {
+  return mode === "dark" ? "dark" : "light";
+}
+
+export function toWarmFlag(mode: PresentationMode): boolean {
+  return mode === "warm";
+}
+
+export function toPresentationMode(
+  scheme: ColorScheme,
+  warm: boolean,
+): PresentationMode {
+  if (scheme === "dark") return "dark";
+  return warm ? "warm" : "light";
+}
+
+// 三态循环 light→warm→dark→light；任何档切三次回原点。
+export function nextPresentationMode(current: PresentationMode): PresentationMode {
+  if (current === "light") return "warm";
+  if (current === "warm") return "dark";
+  return "light";
+}
+
+// 沿用 colorSchemeToggleLabel 纪律：描述“点下去会切到哪个模式”。
+export function presentationModeLabel(current: PresentationMode): string {
+  const target = nextPresentationMode(current);
+  if (target === "warm") return "切换到护眼暖白模式";
+  return target === "dark" ? "切换到深色模式" : "切换到浅色模式";
+}
+
+// 当前档显示名：供分段按钮 aria-label / title 描述当前档。
+export function presentationModeName(mode: PresentationMode): string {
+  if (mode === "warm") return "护眼暖白";
+  return mode === "dark" ? "深色" : "浅色";
+}
+
+export type PresentationStorageWrite = { key: string; value: string | null };
+
+// 唯一存储写入计划：Mantine 内置键只写 light/dark，暖旗标走独立键；value=null 表示移除该键。
+// 两键只进 localStorage，绝不进 app-config / 数据库。
+export function presentationStorageWrites(
+  mode: PresentationMode,
+): PresentationStorageWrite[] {
+  return [
+    { key: COLOR_SCHEME_STORAGE_KEY, value: toMantineScheme(mode) },
+    { key: WARM_STORAGE_KEY, value: toWarmFlag(mode) ? "true" : null },
+  ];
+}
+
+// 字号两档：normal = 现状（返回 null = 不产生 --mantine-scale 覆盖）；大字档字面 1.15。
+export function resolveFontScale(pref: FontScalePreference): number | null {
+  return pref === "large" ? 1.15 : null;
+}
+
+export type ContainerSize = "sm" | "md" | "lg" | "xl";
+
+// 断点表是可调口径（不是实测屏幕分布）；改数值必须同步改 tests/presentation.test.ts 断言。
+export function resolveContainerSize(viewportWidth: number): ContainerSize {
+  if (viewportWidth < 768) return "sm";
+  if (viewportWidth < 1280) return "md";
+  if (viewportWidth < 1600) return "lg";
+  return "xl";
+}
