@@ -4134,6 +4134,180 @@ seeds/vocab/
 
 ---
 
+## Phase 7 —— 界面呈现适配（2026-12-01 试用首日反馈登记；受众 = 全体自托管家庭，非维护者单机）
+
+### P7-1 界面呈现适配（配色三档含护眼暖白 + 字号两档 + 大屏断点与宽屏多列；零迁移零新依赖）
+
+- **状态**：**可投**（2026-12-01 出卡。四条口径由决策人 2026-12-01 拍板：**P1** 暖白档色值
+  `--mantine-color-body: #f7f2e7` + `--mantine-color-text: #26211a`；**P2** 大字档倍率 **1.15**；
+  **P3** 断点表按四档（`<768 sm / 768–1279 md / 1280–1599 lg / ≥1600 xl`）；**P4** 顶栏用
+  **三态分段按钮**。蕴含自检 12 条有牙靶 + 2 条 ③ 兜底不列靶，见下表与投单块）。
+- **需求出处**：2026-12-01 试用首日决策人实屏反馈两条——"大片空白、字体太小"（大屏适配从未做过），
+  以及"只有深色/浅色，能否加一个护眼底色"。**范围按盘上实测数据当场定**（`size=` 分布、
+  Container 档位、Mantine 变量名与 scale 机制），不以"等更多反馈"搪塞；反馈只用于后续调表。
+- **依赖**：P2-14（light/dark 主题与 `colorScheme.ts` 纯函数层、防闪白脚本）、P2-8（窄屏 drawer
+  与 `NAVBAR_BREAKPOINT`）、P2-13（看板 `Table.ScrollContainer minWidth` 挤压兜底先例）。
+  **本票性质**：纯呈现层，**零迁移、零新依赖、零后端改动、零 API 契约改动**；呈现偏好只存
+  localStorage，**绝不进 `app-config.json` 与数据库**（沿用 `colorScheme.ts` 既有纪律）。
+- **盘上实读（2026-12-01 审核方 python 实取，写断言逐字以此为准）**：
+  ① `size="…"` 声明共 **332 处**：`sm` 134、`xs` 125、`compact-sm` 41、`compact-xs` 17、
+  `lg` 10、`md` 3、`compact-md` 1、`xl` 1 → **sm+xs 占 78%**，即"字太小"的量化根因。
+  ② `Container` 全站**仅 1 处**：`src/components/AppLayout.tsx:156 <Container size="lg" py="md">`。
+  ③ Mantine Container 各档字面（`@mantine/core/styles.css`）：`xs 33.75rem / sm 45rem /
+  md 60rem / lg 71.25rem / xl 82.5rem`，**全部乘 `var(--mantine-scale)`**；lg 实测 = 1140px、
+  xl = 1320px。Mantine 存在全局 `--mantine-scale` 旋钮，故字号档不必改 332 处声明。
+  ④ 底色变量：`--mantine-color-body` light = `#fff`、dark = `var(--mantine-color-dark-7)`；
+  `--mantine-color-text` light = `#000`、dark = `var(--mantine-color-dark-0)`；
+  **Mantine 无 `--mantine-color-bg`、无任何 warm 命名**（不冲突）。
+  ⑤ `SimpleGrid cols={{…}}` 共 **7 处、分布在 4 个文件**（`components/ScheduleBrief.tsx` ×1、
+  `pages/DashboardPage.tsx` ×4、`pages/RecitationsPage.tsx` ×1、`pages/SetupPage.tsx` ×1），
+  写法**最高只到 `md` 档**，无 `lg/xl` → 宽屏不增列，留白进一步放大。
+  ⑥ 全站响应式构造仅 1 处：`AppLayout.tsx:94 hiddenFrom={NAVBAR_BREAKPOINT}`。
+  ⑦ `theme.ts` 只设 `primaryColor: "blue"`，无 `fontSizes` / scale / 密度设定；`src` 下 CSS 仅
+  `print.css` 一个（注释里提到的 `styles.css` 指 `@mantine/core/styles.css` 第三方包，
+  **仓库内不存在 styles.css**，两处注释易被误读，本票顺带在 `print.css` 注释里点明）。
+  ⑧ 防闪白：`wengu-web/index.html` 内联脚本读 localStorage `mantine-color-scheme-value`、
+  **只接受合法枚举**、预设 `<html data-mantine-color-scheme>`，非法/缺失交给
+  `main.tsx` 的 `defaultColorScheme="light"`。暖档必须挂进同一机制否则刷新闪白。
+  ⑨ `src/lib/colorScheme.ts` 是纯函数层（不 import @mantine、不碰 DOM），已有测试钉住
+  存储键字面、`nextColorScheme` 对合性、label 描述"要点下去的目标模式"、`chartTokens`
+  走语义变量随 light/dark 自适应。
+  ⑩ 打印豁免：`print.css` 已把"含打印壳的根"强制回 light（打印永远白纸深字），并注明
+  body 底色/`color-scheme` 会漏成深色——暖档必须同样豁免。
+  ⑪ 基线：前端 `node --test` **75 tests / 0 fail**、后端 **1061 passed**（main `d097d28`；
+  交付时以实取为准）；本票不动任何 API/契约，后端测试应零变化。
+
+- **口径裁定（决策人已拍板，不要重开、不要"顺手改好"）**：
+  1. **R1 配色三档（浅色 / 护眼暖白 / 深色）与 Mantine 正交**：Mantine 只认 light/dark，
+     故暖档**不新增第三种 scheme**——`colorScheme` 仍取 `light`，另以属性
+     `data-wengu-warm="true"` 叠加覆盖层。新文件 `src/warm.css`，在 `main.tsx` 中
+     **必须排在 `@mantine/core/styles.css` 之后导入**。覆盖**只允许三个变量**：
+     `--mantine-color-body: #f7f2e7`、`--mantine-color-text: #26211a`、
+     `--mantine-color-default-border`（暖化，值由施工方定但须与 P1 两值同色系）；
+     **禁止覆盖任何语义色板**（blue/teal 等），`chartTokens` 与卷面红绿语义逐字不变。
+  2. **R1 纯函数与存储**（在 `lib/colorScheme.ts` 内扩，不新建模块）：
+     `PresentationMode = "light" | "warm" | "dark"`、`toMantineScheme(mode)`（warm→light）、
+     `toWarmFlag(mode)`、`nextPresentationMode(mode)`（三态循环，切三次回原点）、
+     `presentationModeLabel(mode)`（沿用"描述目标模式"纪律）。存储两键正交：Mantine 内置键
+     `mantine-color-scheme-value` 仍只写 `light|dark`；新增 `wengu-warm-value` 存暖档。
+     **两键均只进 localStorage，绝不进 app-config/数据库**。
+  3. **R2 字号两档**：默认档"正常"**逐字等于现状**（不设 scale、不改 fontSizes——不替全体
+     用户决定字号）；大字档走 `--mantine-scale`，字面值 **1.15**，纯函数
+     `resolveFontScale(pref)` 返回该字面值，存储键 `wengu-font-scale-value`。
+     **禁止**为放大字号去改 332 处 `size=` 声明。
+  4. **R3 断点表**：新增纯函数 `resolveContainerSize(viewportWidth)`，
+     `<768 → "sm"`、`768–1279 → "md"`、`1280–1599 → "lg"`、`≥1600 → "xl"`；
+     `AppLayout` 的 Container 按该函数取值（全站唯一改动点）。7 处 `SimpleGrid cols`
+     （4 个文件）补 `lg/xl` 档。断点数值属**可调口径**：改动必须同步改断言，
+     且卡面不引用任何"用户屏幕分布"数据（我们没测过，不编）。
+  5. **R4 顶栏控件（P4 定案）**：`ColorSchemeToggle` 由单按钮循环改为**三态分段按钮**
+     （浅色 / 护眼 / 深色），aria-label 与 title 描述当前档；`presentationModeLabel` 仍供
+     tooltip 文案；分段控件不引入新依赖（Mantine `SegmentedControl`）。
+  6. **R5 打印豁免**：暖档在 `print.css` 同样豁免（打印永远白纸深字），且**不得**改动既有
+     hex、`@media print` 白底规则与卷面红绿语义；顺带在 `print.css` 注释里点明
+     "styles.css 指 `@mantine/core/styles.css`，仓库内无此文件"。
+
+- **任务**：
+  A) `wengu-web/src/lib/colorScheme.ts`：R1/R2/R3 的纯函数（三档、scale、断点表）与存储键常量。
+  B) `wengu-web/src/warm.css`（新增）：三变量覆盖层；`main.tsx` 按 R1 顺序导入。
+  C) `wengu-web/index.html`：防闪脚本扩一段，同批预设 `data-wengu-warm`（沿用"只接受合法枚举"
+     写法，非法不设置）。
+  D) `wengu-web/src/theme.ts` + `main.tsx`：字号两档接入（`--mantine-scale` 驱动，默认档零改动）。
+  E) `wengu-web/src/components/AppLayout.tsx`：Container 取断点函数值；`ColorSchemeToggle.tsx`
+     改三态分段（R4）。
+  F) 4 个文件的 7 处 `SimpleGrid cols` 补 `lg/xl` 档；`print.css` 加暖档豁免与注释澄清。
+  G) 测试：`tests/colorScheme.test.ts` 扩三档/两键/label 断言；新增 `tests/presentation.test.ts`
+     覆盖 `resolveFontScale` 与 `resolveContainerSize`（含相邻边界两侧）。
+  H) 文档：`CHANGELOG.md`；`docs/STATUS.md` 六处翻新（含 §2 新增 Phase 7 行）；`TICKETS.md`
+     状态行；本文件投单块与交付后补记。
+
+- **DoD（要运行态证据；每条都要有"因不 X 而红"的测试；不写会漂的计数）**：
+  1. 零后端改动：`wengu-api/**`、`migrations/**`、`requirements.txt`、`docker-compose.yml`、
+     `deploy-local.ps1`、`run-trial.ps1`、`docs/deploy/*` diff 全空；后端全量仍 **1061 passed**
+     （`--collect-only` 实取，条数不变）。
+  2. 三态循环：`nextPresentationMode` 断言 light→warm→dark→light，且对每个档"切三次回原点"。
+  3. 与 Mantine 正交：`toMantineScheme("warm") === "light"`、`toWarmFlag("warm") === true`；
+     两存储键字面不同且暖值不写入 Mantine 内置键。
+  4. `warm.css` 覆盖变量集合**恰为** `{--mantine-color-body, --mantine-color-text,
+     --mantine-color-default-border}`，前两值逐字 `#f7f2e7` / `#26211a`；
+     同文件不得出现任何语义色板覆盖（blue/teal/red/green）。
+  5. 导入顺序：`main.tsx` 中暖档 CSS 的 import 位置在 `@mantine/core/styles.css` 之后（断言顺序）。
+  6. 字号两档：`resolveFontScale("normal")` 与现状逐字等价（不产生覆盖）、
+     `resolveFontScale("large") === 1.15`（字面，非反算式）；全站 `size=` 声明处数不变（332）。
+  7. 断点表：`resolveContainerSize` 四档各断言，且**相邻两侧都断**（767/768、1279/1280、
+     1599/1600），字面钉死不写 `BREAK - 1` 反算式。
+  8. 7 处 `SimpleGrid cols` **逐处**断言含 `lg` 与 `xl` 档（4 个文件各查，防空集：
+     只断"存在某文件含 lg"不算）。
+  9. 打印豁免：`print.css` 含暖档豁免规则，且既有 hex / `@media print` 白底 / 红绿语义
+     逐字未改（断言原串仍在）。
+  10. 呈现偏好不进配置与库：`save_config` 与 `app-config` 键集合不含三档/字号/暖档键；
+      `GET /api/config` 响应键集合不变。
+  11. 前端 `node --test` = 开工基线（实取 75）+ 本票新增、0 fail；`npm run lint` 绿、
+      `npm run build` 绿；新文件 LF / UTF-8 / 无 BOM；既有 `colorScheme.test.ts` 原断言一字未动仍绿。
+  12. 文档四处（CHANGELOG / STATUS 六处含 §2 Phase 7 行 / TICKETS 状态行 / build-plan 补记）
+      与实跑一致。
+  - **【人工验收步骤】（交付要求，非断言——渲染层无测试框架，本票不假装）**：真机截图对照，
+    逐项确认：三档各一张（暖白档下正文不发蓝、图表与红绿语义不变）；大字档下背诵页/看板/
+    打印预览各一张（紧凑控件不挤压、表格横向滚动仍可用）；1600px 与 2560px 宽度下留白明显
+    收敛且 `SimpleGrid` 增列；刷新页面不闪白（暖档下亦不闪）；分段按钮当前档高亮正确。
+
+- **蕴含自检（已按 §8 三条自检逐条纸面推演；推不出的立刻停下上报，别硬凑）**：
+
+  | # | 变异靶 | 期望 | 由哪条规则推出 | 纸面推演 |
+  |---|---|---|---|---|
+  | 1 | `nextPresentationMode` 丢 warm 退成两态 | 红 | R1 三档 + DoD 2 | "切三次回原点"断言失败 |
+  | 2 | `toMantineScheme("warm")` 返回 `"warm"` | 红 | R1 与 Mantine 正交 | Mantine 不认该值；DoD 3 断 light |
+  | 3 | 暖档写进 Mantine 内置键（同键覆盖） | 红 | R1 两键正交 + DoD 3 | 键集合与枚举合法性断言失败 |
+  | 4 | `warm.css` 顺手覆盖 `--mantine-color-blue-filled` | 红 | R1 只三变量 + DoD 4 | 覆盖集合恰等断言失败；且违反"语义色不变" |
+  | 5 | 暖档 CSS 排在 Mantine 之前导入 | 红 | R1 覆盖顺序 + DoD 5 | 顺序断言失败（实际覆盖也不生效） |
+  | 6 | 大字档倍率写成 1.0 或 `1 + 0.15` 反算 | 红 | R2 字面钉死 + DoD 6 | 字面值断言失败 |
+  | 7 | 默认档偷偷设 scale=1.1 | 红 | R2 "不替全体用户决定" | DoD 6 等价现状断言失败 |
+  | 8 | 为放大字号去改 `size=` 声明 | 红 | R2 禁止项 + DoD 6 | 声明处数 332 断言失败 |
+  | 9 | `resolveContainerSize(1600)` 返回 `"lg"` | 红 | R3 断点表 + DoD 7 | 1599/1600 相邻两侧断言失败 |
+  | 10 | 7 处 cols 只补了部分文件 | 红 | R3 + DoD 8 逐处 | 逐处断言失败（存在性防空集） |
+  | 11 | 打印豁免漏暖档 | 红 | R5 + DoD 9 | 暖档豁免规则断言失败 |
+  | 12 | 把三档偏好写进 `app-config.json` | 红 | R1 既有纪律 + DoD 10 | 键集合断言失败（`GET /api/config` 响应变宽） |
+  | 13 | 〔**不列靶**〕"暖白看着舒不舒服 / 大字档是否挤压 / 宽屏留白是否消失 / 刷新是否闪白" | — | **§8 ③ 兜底**：渲染层无测试框架，写自动靶即假绿守卫 | 全部进【人工验收步骤】，截图为准 |
+  | 14 | 〔**不列靶**〕"既有 light/dark 行为不变" | — | **§8 ③ 兜底**：由 `colorScheme.test.ts` 既有断言一字未动 + 前端全套绿兜住（DoD 11） | 不重列，避免假绿 |
+
+  空集自检：靶 4 先断"三个目标变量各出现一次"再断集合恰等；靶 10 逐处断言；靶 9 相邻两侧都断；
+  靶 12 先断 `GET /api/config` 原键集合仍在。
+
+- **必改清单**（共 **18 个文件**）：`wengu-web/src/lib/colorScheme.ts` /
+  `wengu-web/src/warm.css`（新增）/ `wengu-web/src/main.tsx` / `wengu-web/index.html` /
+  `wengu-web/src/theme.ts` / `wengu-web/src/print.css` /
+  `wengu-web/src/components/AppLayout.tsx` / `wengu-web/src/components/ColorSchemeToggle.tsx` /
+  `wengu-web/src/components/ScheduleBrief.tsx` / `wengu-web/src/pages/DashboardPage.tsx` /
+  `wengu-web/src/pages/RecitationsPage.tsx` / `wengu-web/src/pages/SetupPage.tsx` /
+  `wengu-web/tests/colorScheme.test.ts` / `wengu-web/tests/presentation.test.ts`（新增）/
+  `CHANGELOG.md` / `docs/STATUS.md` / `TICKETS.md` / `docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`wengu-api/**`（含 `app/services`、`app/api`、`migrations`、`requirements.txt`）、
+  `docker-compose.yml`、`Dockerfile`、`deploy-local.ps1`、`run-trial.ps1`、`docs/deploy/*`、
+  `README.md`（呈现层变更待试用稳定后统一补口径）、`目录结构.md`（新增两文件均在既有目录，
+  粒度为目录级 + 举例，不逐个列前端源文件——P6-6 已实读确认）。
+
+- **禁止**：为放大字号去改 332 处 `size=` 声明；覆盖任何语义色板变量；把呈现偏好写进
+  `app-config.json` / 数据库 / 日志；新增第三种 Mantine scheme 值或改 Mantine 内置键语义；
+  暖档 CSS 排在 Mantine 之前导入；改动 `print.css` 既有 hex 与红绿语义；引入新前端依赖
+  （分段控件用 Mantine `SegmentedControl`）；动后端与 API 契约；把渲染层表现写成自动靶；
+  虚构"用户屏幕分布"作为断点依据；`--skip` / `xfail`；测试里 subprocess 跑 git / alembic / npm。
+
+- **残留风险（交付时如实报告）**：
+  - 断点表数值是**可调口径**，不是实测分布结论——我们没测过任何用户屏幕数据；试用后按真实
+    反馈调表，调表须同步改断言（靶 9 保证不一致会红）。
+  - `--mantine-scale` 等比放大会同时影响间距与圆角，紧凑控件（`compact-sm` 41 处、
+    `compact-xs` 17 处）在大字档下的实际观感只能真机判；不预先承诺"大字档零副作用"。
+  - 暖白档对**深色模式下不生效**（暖档只叠加在 light 上），这是与 Mantine 正交的必然代价；
+    若试用中出现"深色也想暖一点"的需求，属另一票，不在本票扩面。
+  - 打印档豁免后，暖档用户在打印预览看到白纸深字，与屏幕不一致是**有意设计**，别当 bug 修。
+
+- **投单纪律**：`git fetch origin; git switch -c feat/p7-1-presentation-adaptive origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对并贴清单（越界即停，**白名单是 18 个文件**）；交付贴十二条 DoD
+  运行态输出、蕴含表 1–12 各 RED→GREEN、第 13/14 条"不列靶"的理由复述、【人工验收步骤】
+  全部截图与结论、前端 `node --test` / tsc / build 与后端全量条数不变的证据；
+  单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。
