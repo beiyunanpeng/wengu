@@ -9,6 +9,24 @@
 
 ### Added
 
+- **P5-21 部署文档标签/发布现状对账到 v0.8.0 + 装软件步骤补全 + 文档当前态守卫加固（纯文档 + 一个测试文件；零生产改动、零迁移）**（2026-12-01，
+  基线 `origin/main` `54a0b04`，已交付待审）：
+  `from-zero.md` 第 1 步改「检查 → 安装 → 验证」，四项各给 winget 命令、官网兜底、验证命令与
+  装完重开终端提示：`Git.Git` / `Docker.DockerDesktop` / `Python.Python.3.12`（Add to PATH）/
+  `OpenJS.NodeJS.LTS`（仅构建期，保留免 Node 的 dist 拷贝路径）。Docker Desktop 补 WSL2 后端、
+  虚拟化只查不改（任务管理器 → 性能 → CPU）与 `docker ps` 不报 `dockerDesktopLinuxEngine` 的
+  daemon 就绪判断；`netsh` 保留段原位不动。第 2 步与文末「标签现状与升级」改跟最新已发布标签 +
+  `git describe --tags` 自查；现行 `v0.8.0` → `afe4907`，Release 已发布（2026-11-30，
+  `id=463275640`、`draft=false`）。`docker.md` 补与 from-zero 字面一致的 Docker 安装命令。
+  守卫新增 4 条形态断言（版本段必配自查命令、禁未来式锁标签、禁旧标签现行指引、四项安装/验证/
+  免 Node/两文档命令相等、STATUS 三处发布括注），并补 P5-20 两处豁免面：A 组 token 口径与 E 组
+  对齐为 `\d{4}_`，§5.2 扫首行 + 缩进续行，E 组静默 `return` 改 assert；原有 5 测试断言未放宽。
+  10 个文档变异靶均 RED→GREEN，2 处旧洞探针均「旧实现放行 → 新守卫红 → 还原绿」，字节还原
+  SHA-256 一致。后端全量 **1061 passed in 486.20s**（1057 基线 + 4 新增），Ruff 全仓绿，
+  迁移/EOL/文档守卫 **39 passed**；head 仍 `0026_recitation_source`、业务表仍 23 张。
+  四个 winget ID 经只读 `winget show --exact` 核实可解析；未安装软件、未打 tag、未发 Release。
+  **残留**：形态守卫只保证写死值配了自查钩子，不保证值本身正确；极老 Win10 可能无 winget（已给
+  官网兜底）；BIOS 虚拟化改法不写；from-zero 全文人工通读评审待审核方执行。
 - **P6-7 词卡富化：孩子可读的只读词表详情端点 + 背诵页展开卡（零迁移、零新依赖）**（2026-11-30，
   基线 `origin/main` `034307d`，已交付待审）：
   新增 `GET /api/recitations/vocab-detail?prompts=<逗号分隔>`，按 `by_word` 大小写敏感精确匹配，

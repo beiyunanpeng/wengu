@@ -5713,3 +5713,19 @@ D) 文档：`CHANGELOG.md`；`docs/STATUS.md`（头部三行 + 交付区新增�
 贴清单（越界即停，白名单 7 文件）；交付贴十一条 DoD 运行态输出、蕴含表 1–11 各 RED→GREEN、
 第 12/13 条"不列靶"的理由复述、普查命令实际输出、【人工评审步骤】审核方结论；单列
 「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
+## P5-21 交付后补记（2026-12-01，本地交付待审）
+
+交付分支 `feat/p5-21-deploy-docs-align`，基线按投单纪律取当前 `origin/main` `54a0b04`（卡面
+2026-11-30 实读时 main 为 `afe4907`，其后多一条 P5-21 投单提交；`git describe --tags` 实取
+`v0.8.0-1-g54a0b04`，`v0.8.0` tag 仍指向 `afe4907`）。白名单 7 文件：两份部署文档 + 守卫测试 +
+CHANGELOG / STATUS / TICKETS / 本文件。零生产代码、零迁移、零新依赖；head 仍
+`0026_recitation_source`、业务表 23 张。
+
+实跑：后端全量 **1061 passed in 486.20s**（开工 `--collect-only` 1057 + 新增 4）；
+`ruff check --no-cache .` 全仓绿；迁移/EOL/文档守卫 **39 passed**。10 个文档变异靶全部
+RED→GREEN；P5-20 两处旧洞另证「旧实现放行 → 新守卫红 → 还原绿」，所有探针字节还原且 SHA-256
+一致。四个 winget ID 经只读 `winget show --exact` 核实可解析；未安装软件、未打 tag、未发 Release。
+普查命令命中仅在 TICKETS / 本文件票卡历史句（R1 作用面外），`from-zero.md` / `docker.md` 命中 0。
+STATUS 三处 v0.7.0 发布句只加 `v0.8.0` / `afe4907` / 2026-11-30 时间性括注，`9bbcb6b` 逐处仍在。
+人工通读评审与 winget 真安装验证仍待审核方；形态守卫只保证写死值配自查钩子，不保证值本身正确。

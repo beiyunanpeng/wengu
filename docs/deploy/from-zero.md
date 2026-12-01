@@ -19,15 +19,54 @@
 
 ---
 
-## 第 1 步：装前置（只检查，不装就报错难看）
+## 第 1 步：装前置（检查 → 安装 → 验证）
+
+先检查现有命令；缺哪项就装哪项。**每项装完必须重开终端**（让 PATH 生效），再跑验证命令。
+本文面向 Windows 11；极老 Win10 若没有 `winget`，用各项官网兜底安装包。
+
+### Git（两种形态都需要）
 
 ```powershell
 git --version
-docker --version          # 形态 A 需要；Docker Desktop 装了但 daemon 没起会报 npipe 连接失败
-python --version          # 形态 B 需要 ≥ 3.11；形态 A 由容器提供 Python
-node --version            # 形态 B 仅在缺少 dist 或强制重建时需要 ≥ 18
-npm --version             # 同上
+winget install --id Git.Git -e --source winget
 ```
+
+官网兜底：<https://git-scm.com/download/win>。装完重开终端后验证：`git --version` 能输出版本号。
+
+### Docker Desktop（仅形态 A）
+
+```powershell
+docker --version
+winget install --id Docker.DockerDesktop -e --source winget
+docker ps
+```
+
+官网兜底：<https://www.docker.com/products/docker-desktop/>。装完重开终端后验证：
+`docker --version` 有输出；启动 Docker Desktop 并确认使用 **WSL2 后端**，`docker ps` 能列出容器
+（空表也算就绪）且不报 `dockerDesktopLinuxEngine` 连接错误。虚拟化只查不改：
+任务管理器 → 性能 → CPU，看「虚拟化：已启用」；若未启用，本文不给 BIOS 改法，先查机型厂商文档。
+
+### Python 3.12（形态 B 需要；形态 A 由容器提供）
+
+```powershell
+python --version
+winget install --id Python.Python.3.12 -e --source winget
+```
+
+官网兜底：<https://www.python.org/downloads/windows/>。安装器勾 **Add to PATH**；
+装完重开终端后验证：`python --version` 输出 3.12.x。形态 B 要求 ≥ 3.11，本文统一装 3.12。
+
+### Node LTS（仅构建期需要）
+
+```powershell
+node --version
+npm --version
+winget install --id OpenJS.NodeJS.LTS -e --source winget
+```
+
+官网兜底：<https://nodejs.org/en/download>。**仅构建期需要**：形态 B 已有
+`wengu-web\dist\index.html` 时**免 Node**；可在另一台机器构建后，把 `wengu-web\dist` 里的内容
+拷到目标机同路径（见第 3 步形态 B）。装完重开终端后验证：`node --version` ≥ 18、`npm --version` 有输出。
 
 Windows 特有：`8000` 端口有时被系统保留（Hyper-V 动态端口段）。先查：
 
@@ -45,11 +84,14 @@ netsh interface ipv4 show excludedportrange protocol=tcp
 ```powershell
 git clone https://github.com/beiyunanpeng/wengu.git
 cd wengu
-git checkout main         # P4-2 合入后支持原生单进程；v0.5.0 仅 Docker 形态
+git fetch --tags origin
+$tag = (git describe --tags) -replace '-\d+-g[0-9a-f]+$', ''
+git checkout $tag         # 部署只跟已发布标签；不用开发分支或 PR 提交
 ```
 
-> 部署**只用已合并的 main 或版本标签**，绝不用开发分支或 PR 的提交——那会造出"功能莫名丢失"的假象。
-> 当前 `v0.5.0` 之后有 4 张票（默认只绑回环、命令行备份入口等）尚未进标签，见文末"标签现状"。
+> 部署**只用已发布标签**，绝不用开发分支或 PR 的提交——那会造出"功能莫名丢失"的假象。
+> 用 `git fetch --tags origin` + `git describe --tags` 实取当前最新标签；输出若带 `-N-g<sha>` 后缀，
+> 取其中 `vX.Y.Z` 标签部分。
 
 ---
 
@@ -221,12 +263,9 @@ tailscale serve status
 
 ## 标签现状与升级
 
-- `v0.5.0` 指向 `6cac3ab`；它之后已合并 **P4-1（默认只绑回环 + Tailscale 可达性）→ P4-1b（部署面命令体检）
-  → P4-1c（命令行备份入口）→ P0-5（Windows 本地噪音）** 四张票，其中两条是**行为变更**。
-- 也就是说：**跟 `v0.5.0` 部署的机器拿不到"命令行备份"和"默认只绑回环"**，而本清单第 4、5 步依赖它们。
-  所以：**现在请跟 `main`**（`git checkout main && git pull`），等 `v0.6.0` 打出来再锁标签。
-- 以后每次升级前先跑第 4 步备份；`v0.5.0` 那次含 `0019` DROP 表迁移，说明见
-  [`upgrade-v0.5.0.md`](./upgrade-v0.5.0.md)。
+- 现行标签：`v0.8.0` → `afe4907`；GitHub Release 已发布（2026-11-30）。
+- 打 tag / 发 Release 属审核方侧动作；部署跟最新已发布标签，不再跟开发分支。
+- 自查：`git fetch --tags origin` 后跑 `git describe --tags`；升级前先做第 4 步备份（历史成因：`v0.5.0` 后曾有四张票未进标签而临时跟 main，现已由 `v0.8.0` 收口；`0019` DROP 表先例见 [`upgrade-v0.5.0.md`](./upgrade-v0.5.0.md)）。
 
 ## 红线（别为了"方便手机连"踩掉）
 
