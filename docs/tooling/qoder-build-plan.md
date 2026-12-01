@@ -6098,4 +6098,13 @@ G) 文档四处：`CHANGELOG.md`；`docs/STATUS.md`（§7 追加一条 + 交付�
   SHA-256 一致）；后端全量 **1069 passed / 512.04s**、Ruff 绿、迁移/EOL/文档/静态守卫 23 passed；
   真机验收（独立副本 + 新建 venv）Run1 全流程 RC=0 且 health 200、`-Stop` 释放端口、Run2 幂等
   RC=0、Run3 免 Node（node/npm 不可见）RC=0，`pip_LASTEXITCODE=0` / `alembic_LASTEXITCODE=0`；
-  假失败因果复现留审核方；交付 commit SHA 由合并留痕回填。
+  假失败因果复现留审核方；交付 commit `9a883e1`。
+- **合并留痕（2026-12-01，审核方执行）**：PR **#87** → squash **`762f6fb`**（mergedAt 11:54:57Z）；
+  CI 三 job 全绿（api 5m43s / web 24s / transcribe 13s）；审核方 3 探针换靶 2 红 **1 绿**——
+  裸 `git fetch origin` 不响 = 守卫覆盖面外（裸调用模式只盖 `& $py` / `& $npm.Source` /
+  `npm install` 三族，属卡面枚举四类调用的边界而非施工偏差），已登 §7 第 28 条并写明
+  「新增原生命令必须同步扩 `RAW_PATTERNS`，否则新调用不经守卫」；合并树与分支树同为 `e0421314`，
+  远端分支已删并 `ls-remote` 复核；留痕双写覆盖 STATUS 头部三行 / 交付区 / §2 路线表 /
+  当前待审指针句 / §7 第 28 条、TICKETS 状态行、本文件本条、CHANGELOG 状态词翻正。
+  **真机验收欠账与 §7 第 24 条欠账链不因合并翻转**，结案条件 = 审核方真机跑通
+  `.\deploy-local.ps1` 全流程并取证。

@@ -1282,14 +1282,21 @@
 
 ### P4-7 deploy-local.ps1 / run-trial.ps1 假失败根治（PS 5.1 stderr 合并 + 旧 pip 读 UTF-8 无 BOM requirements；零生产代码、零迁移、零新依赖）
 
-- **状态**：**已交付待评审**（2026-12-01 出卡、2026-12-01 交付，分支
-  `feat/p4-7-deploy-script-robustness`，基线 `c405805`，交付 commit 由合并留痕回填。
+- **状态**：**已合并**（2026-12-01 出卡、同日交付并合并：**PR #87 → main `762f6fb`**，squash，
+  交付 commit `9a883e1`；基线 `c405805`；PR #87 CI 三 job 全绿（api 5m43s / web 24s /
+  transcribe 13s）；合并树与分支树同为 `e0421314`，远端分支已删并 `ls-remote` 复核。
   五条口径由决策人拍板：**P1** 只修根目录两个启动脚本，
   `scripts/**` 一字不动；**P2** 照仓内既有 `Invoke-NativeText` 写法在两个脚本内各自内联同款
   helper，不抽公共模块；**P3** `$env:PYTHONUTF8 = "1"` 由脚本自设、禁止删 `requirements.txt`
   中文注释；**P4** pip 调用加 `--disable-pip-version-check`、不加 `pip install -U pip`；
   **P5** 新增纯文本静态守卫 `wengu-api/tests/unit/test_deploy_scripts_static.py`。
-  蕴含自检 14 条有牙靶 + 2 条 ③ 兜底不列靶，见下表与投单块）。
+  蕴含自检 14 条有牙靶 + 2 条 ③ 兜底不列靶，见下表与投单块。
+  交付复验：施工方 14 靶全 RED→GREEN；审核方 3 探针换靶——改名 helper 红、删
+  `$code = $LASTEXITCODE` 红、**新增裸 `git fetch origin` 绿（守卫覆盖面外）**，已登
+  `docs/STATUS.md` §7 第 28 条并写明「新增原生命令必须同步扩守卫」；合并后 main 实取
+  collect **1069**、静态守卫 8 passed、文档守卫 16 passed、PS 5.1 解析两脚本 OK。
+  **真机验收欠账未结**（§7 第 24 条链：审核方真机跑通全流程 + 假失败因果复现）——
+  **合并不等于验收通过**。）
 - **需求出处**：2026-12-01 决策人在**另一台 Windows 机器**用千问办公 agent 按 `DEPLOY.md` 实跑部署，
   回报"没能直接用 `deploy-local.ps1`，只能手工等价步骤起服"，给出三条原因；审核方在本机逐条复验：
   **①编码**前提全部核实（`wengu-api/requirements.txt` 无 BOM、44 行中 23 行含非 ASCII、

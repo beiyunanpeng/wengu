@@ -9,7 +9,7 @@
 
 ### Added
 
-- **P4-7 部署脚本假失败根治：PS 5.1 stderr 合并 + 旧 pip 读 UTF-8 无 BOM requirements（只改两份根目录启动脚本 + 一个纯文本静态守卫 + 五处文档；零生产代码、零迁移、零新依赖、零前端改动）**（2026-12-01 交付待评审，分支 `feat/p4-7-deploy-script-robustness`，基线 `c405805`，交付 commit 由合并留痕回填）：
+- **P4-7 部署脚本假失败根治：PS 5.1 stderr 合并 + 旧 pip 读 UTF-8 无 BOM requirements（只改两份根目录启动脚本 + 一个纯文本静态守卫 + 五处文档；零生产代码、零迁移、零新依赖、零前端改动）**（2026-12-01，**PR #87 → main `762f6fb`**，squash，交付 `9a883e1`；基线 `c405805`）：
   `deploy-local.ps1` / `run-trial.ps1` 各自内联 `Invoke-NativeText`（照仓内
   `scripts/remote-check.ps1` 样板四步：存旧值 → 临时 `$ErrorActionPreference = "Continue"` →
   `try` 内执行并只取 `$LASTEXITCODE` → `finally` 还原），把 pip / `npm install` /
