@@ -10,12 +10,13 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import { useDisclosure, useViewportSize } from "@mantine/hooks";
 import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
-import ColorSchemeToggle from "./ColorSchemeToggle";
+import ColorSchemeToggle, { FontScaleToggle } from "./ColorSchemeToggle";
 import ParentGate from "./ParentGate";
+import { resolveContainerSize } from "../lib/colorScheme";
 import { groupNavItems, isNavActive, NAV, type NavGroup } from "../lib/nav";
 import { useParentSession } from "../parent/ParentSession";
 import { shouldShowSeedBanner } from "../setup/seedBanner";
@@ -70,6 +71,10 @@ export default function AppLayout() {
   const { completed, seedLoaded } = useSetupStatus();
   const [navOpened, { toggle, close }] = useDisclosure(false);
   const groups = groupNavItems(NAV, unlocked);
+  // P7-1 R3：全站唯一 Container 按断点表取档（<768 sm / 768–1279 md / 1280–1599 lg / ≥1600 xl）。
+  // useViewportSize 首帧为 0，用 window.innerWidth 兜底避免宽屏首帧先缩成 sm。
+  const { width } = useViewportSize();
+  const containerSize = resolveContainerSize(width > 0 ? width : window.innerWidth);
 
   useEffect(() => {
     close();
@@ -98,6 +103,7 @@ export default function AppLayout() {
             <Text
               fw={700}
               size="lg"
+              visibleFrom="xs"
               style={{ cursor: "pointer", whiteSpace: "nowrap" }}
               onClick={() => navigate("/import")}
             >
@@ -106,6 +112,7 @@ export default function AppLayout() {
           </Group>
           <Group gap="xs" wrap="nowrap">
             <ColorSchemeToggle />
+            <FontScaleToggle />
             <ParentGate />
           </Group>
         </Group>
@@ -153,7 +160,7 @@ export default function AppLayout() {
             </Group>
           </Alert>
         )}
-        <Container size="lg" py="md">
+        <Container size={containerSize} py="md">
           <Outlet />
         </Container>
       </AppShell.Main>

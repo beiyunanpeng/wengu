@@ -284,7 +284,7 @@ export default function SetupPage() {
                   ))}
                 </Group>
               </Radio.Group>
-              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+              <SimpleGrid cols={{ base: 1, sm: 3, lg: 3, xl: 3 }} spacing="sm">
                 <NumberInput
                   label="每日复习上限"
                   min={1}

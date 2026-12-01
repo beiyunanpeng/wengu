@@ -630,7 +630,7 @@ export default function RecitationsPage() {
                     同科同条目唯一；停用后不再出现在今日卡片
                   </Text>
                 </Group>
-                <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }}>
+                <SimpleGrid cols={{ base: 1, sm: 2, md: 4, lg: 4, xl: 4 }}>
                   <TextInput
                     label="学科"
                     value={subject}
