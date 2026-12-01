@@ -52,9 +52,13 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass   # 被执行策略�
   `dist\` 里的内容拷到目标仓库的 `wengu-web\dist\`，此后运行无需 Node（细节见 from-zero 形态 B）。
 - **跑脚本前无需手设任何环境变量**：`PYTHONUTF8` 由脚本自己设（新建 venv 自带的旧 pip 会按
   本机 locale 解码含中文注释的 `requirements.txt`，中文 Windows 上报 UnicodeDecodeError）。
-  **不要用 `2>&1` 或管道捕获脚本来判成败**——PowerShell 5.1 下这会把原生命令的 stderr 变成
-  终止性错误，表现为"脚本假失败、手工逐步跑却成功"；只看进程退出码与脚本自己 `throw` 的
-  中文原因（如"后端依赖安装失败"）。
+  **不要用 `2>&1` 或管道捕获脚本来判成败**——实测触发点在**合并发生的作用域**：外层以
+  `$ErrorActionPreference='Stop'` 合并**子进程**的 stderr（`& powershell.exe -File 脚本 2>&1`
+  这类 agent 外壳形态）会把原生命令的 stderr 升级成终止性错误，**即使 pip/alembic 实际成功**
+  （2026-12-01 审核方假失败因果复现实证：pip 50 项全部满足、alembic 已升至 head，部署仍被判
+  失败）；隔着子脚本边界的合并不触发（`& 脚本 2>&1`、点源、`*>&1` 五种形态实测不炸）。
+  新脚本已内置 `Invoke-NativeText` 在脚本作用域内吸收 stderr，但外层合并形态仍可把整个子进程
+  判死，故本条纪律不变：只看进程退出码与脚本自己 `throw` 的中文原因（如"后端依赖安装失败"）。
 - **转录 JSON** 投 `<仓库>\wengu-api\data\inbox\`；运行时配置在 `<仓库>\wengu-api\data\app-config.json`。
 - ⚠ **同机 Docker 正在跑时不要执行它**：`deploy-local.ps1` 会清理 8000 端口监听进程，被杀的是
   Docker 的端口转发，整套 compose 会不可达（`docs/STATUS.md` §7 第 25 条）。要换形态先 `docker compose stop`。

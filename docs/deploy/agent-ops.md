@@ -66,11 +66,15 @@
 - **端口保留段**：`8000` 有时落在 Hyper-V 动态保留段，用
   `netsh interface ipv4 show excludedportrange protocol=tcp` 一级取证；被保留就换 `8100`，
   不要反复重试同一个绑定。
-- **`2>&1` 捕获部署脚本 = 假失败制造机**：PowerShell 5.1 下 `$ErrorActionPreference="Stop"` 时，
-  原生命令写 stderr 一旦被 `2>&1` 合并/管道捕获，就会抛 `RemoteException` / `NativeCommandError`；
-  agent 取证几乎都用 `2>&1`，于是出现"脚本报错、手工逐步跑却成功"。根目录两个启动脚本已改用
-  仓内 `scripts/remote-check.ps1` 同款 `Invoke-NativeText`（临时放宽 + `finally` 还原，只按
-  `$LASTEXITCODE` 判成败）。agent 侧仍应**只看退出码与脚本 `throw` 的中文原因**，
+- **`2>&1` 捕获部署脚本 = 假失败制造机（触发点在合并的作用域）**：PowerShell 5.1 下
+  `$ErrorActionPreference="Stop"` 时，**外层以 Stop 合并子进程 stderr**（`& powershell.exe -File
+  脚本 2>&1` 这类 agent 外壳形态）会把原生命令的 stderr 升级成终止性 `RemoteException` /
+  `NativeCommandError`——**即使 pip/alembic 实际成功**（2026-12-01 审核方因果复现：pip 50 项
+  全部满足、alembic 已升至 head，部署仍被判失败）；隔着子脚本边界的合并不触发（`& 脚本 2>&1`、
+  点源、`*>&1`、`-File` 外层重定向五种形态实测不炸）。agent 取证外壳恰好多属前一种。
+  根目录两个启动脚本已改用仓内 `scripts/remote-check.ps1` 同款 `Invoke-NativeText`
+  （临时放宽 + `finally` 还原，只按 `$LASTEXITCODE` 判成败），在脚本作用域内吸收 stderr；
+  但**外层合并仍可把整个子进程判死**。agent 侧仍应**只看退出码与脚本 `throw` 的中文原因**，
   不要"stderr 有内容"就判失败。
 - **新建 venv 自带的旧 pip 会按 locale 解码 `requirements.txt`**：该文件无 BOM、含中文注释，
   中文 Windows（cp936）上旧 pip 会 `UnicodeDecodeError`；`deploy-local.ps1` 已在首次 pip 前

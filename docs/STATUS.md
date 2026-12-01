@@ -1768,6 +1768,33 @@ P3-1b 后题库相关端点（练习记录、组卷、到期考核、看板 gap�
     必须同步扩 `test_deploy_scripts_static.py` 的 `RAW_PATTERNS`（或出卡时把新调用写进枚举），
     否则新调用不经守卫**。合并树与分支树同为 `e0421314`，远端分支已删并 `ls-remote` 复核；
     本条「真机验收仍未结」与 §7 第 24 条欠账链**不因合并翻转**，结案条件不变。
+    **假失败因果复现已由审核方完成**（2026-12-01，本机 PowerShell `5.1.26100.9818`；隔离仿根
+    目录树 + junction 指向真 venv，实测 `app.core.config` 的 `API_DIR/PROJECT_ROOT/data_dir`
+    全部解析到仿树、真库不可达；两份脚本副本取自 `git show c405805:` 与 `git show main:`，
+    未改动一字）：
+    - **E1 微观机制**：原生命令退出码 0 但写一行 stderr，`EAP=Stop` 下不合并 → 继续执行且
+      `$LASTEXITCODE=0`；`2>&1` 合并 → 立即抛 `RemoteException`——「命令成功 ≠ 捕获判定成功」。
+    - **E2 系列（旧副本逐形态）**：`& 脚本 2>&1`、调用方亦置 Stop、点源运行、`*>&1`、
+      `-File` 外层重定向——五种形态**均未触发**（都走到设计内中文报错「后端依赖安装失败」）。
+      stderr→ErrorRecord 的转换只发生在「原生命令自身被调用的作用域且输出正被合并」，
+      **隔着子脚本边界不转换**。
+    - **E2g 复现（agent 外壳真实形态：外层以 Stop 合并子 powershell 进程 stderr）**：pip 50 项
+      全部 `Requirement already satisfied`、alembic 已把仿树库升到 `0026_recitation_source`
+      （24 表，事实成功），整个部署仍被打成 `NativeCommandError`/`RemoteException` 失败
+      （rc=1）——**真·假失败**（本次 stderr 来源为 alembic 例行日志；pip 升级 notice 属同类，
+      该次因 pip 自检缓存被刷新未再打印）。
+    - **E3g 对照（当前 main 版脚本，同树同形态，`WENGU_DB_PATH` 隔离全新库）**：rc=0、全程无
+      NativeCommandError；alembic 重跑全部迁移至 `0026_recitation_source`、起服、
+      `/health` 200——同一 stderr 来源被 `Invoke-NativeText` 在脚本作用域内吸收。
+    - **结论**：假失败 = 「外层以 Stop 合并**子进程** stderr」×「旧脚本裸调用」的乘积；
+      触发边界不在"有没有 `2>&1`"，在"合并发生在哪个作用域"。DEPLOY.md §2 与 agent-ops.md §4
+      已同步精确化（本提交）。
+    - **过程记录**：E3g 的 `Stop-OnPort` 曾停掉 8000 端口预览（PID 13360），实验后已用真仓当前
+      脚本还原（新 PID 6192、`/health` 200、数据目录指向真库）；两次全流程各开一个浏览器标签页；
+      仿树与脚本副本已按可回收删除清理（junction 只摘链接、真 venv 完好：pip 26.2.2、
+      fastapi/alembic 可导入）；9 份取证日志留存仓库外 `Temp\p47-causal\logs-*.txt`。
+      本条「真机验收仍未结」与 §7 第 24 条欠账链**仍不翻转**：本次复现跑在隔离仿树上，
+      第 24 条结案仍需一次**真仓真库**全流程。
 
 ## 8. 工程不变量（已落地，后续不得回退）
 
