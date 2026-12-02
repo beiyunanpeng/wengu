@@ -3291,6 +3291,176 @@
   RED→GREEN、第 12/13 条"不列靶"的理由复述、普查命令实际输出、【人工评审步骤】的审核方结论；
   单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
 
+### P5-22 发布现状对账 v0.9.0 + 文档当前态守卫改为"从 CHANGELOG 派生现行版本"（纯文档 + 一个测试文件；零生产代码、零迁移、零新依赖）
+
+- **状态**：**可投**（2026-12-02 出卡。五条口径由决策人拍板：**P1** 现行版本由守卫从 `CHANGELOG.md`
+  自上而下第一个 `## [x.y.z] - YYYY-MM-DD` 小节派生；**P2** SHA/日期不派生，改格式断言 + 保留
+  自查命令同段要求；**P3** 旧标签指引禁令扩面到"非派生现行版本一律算旧指引"；**P4** STATUS 三处
+  历史发布句不追改、守卫去掉对 `v0.8.0`/`afe4907` 的硬编码，另加头部现状句断言；**P5** 元守卫
+  禁止把派生改回写死。蕴含自检 12 条有牙靶 + 2 条 ③ 兜底不列靶，见下表与投单块）。
+- **需求出处**：v0.9.0 发布动作本身暴露的两件事——① 发布后 `docs/deploy/from-zero.md` 与
+  `docs/STATUS.md` 头部仍写"现行标签 `v0.8.0` → `afe4907`"，属**过实的现状句**；② 这两处被
+  `wengu-api/tests/unit/test_docs_current_state.py` 用**字面量硬编码**钉住，导致"改文档必红守卫、
+  改守卫要动测试"，即**每发布一次就得改一次守卫**。出处另有 `docs/STATUS.md` §7 第 29 条
+  （2026-12-02 立的发布定版纪律）——本票是那条纪律的第二代病灶：写死值不随发布自更新。
+- **依赖**：P5-21（PR #85 → `d0e8330`，本票改的就是它新增的那两处硬编码断言）；P4-7（PR #87 →
+  `762f6fb`）；v0.9.0 已发布（annotated tag 对象 `d4f2dd8` → commit `94b9a45`；GitHub Release
+  id `465662934`，`published_at = 2026-12-02T00:52:39Z`，资产 0 个，正文 4553 字符经服务端逐字比对）。
+  **本票性质**：纯文档 + 一个测试文件；零生产代码、零迁移、零新依赖、零前端改动、零 API 契约改动。
+- **盘上实读（2026-12-02 审核方 python 实取，写断言逐字以此为准；行号只作定位不作断言）**：
+  ① `wengu-api/tests/unit/test_docs_current_state.py` 共 245 行、**9 个 `def test_`**。常量与规则：
+  `MANAGED_DEPLOY_DOCS = ("docs/deploy/from-zero.md", "docs/deploy/docker.md")`；
+  `HISTORY_EXEMPT_PATHS` 含 `CHANGELOG.md` / `docs/deploy/upgrade-v0.5.0.md` / `docs/STATUS.md` /
+  `TICKETS.md`；`_VERSION_RE = r"v\d+\.\d+\.\d+"`；`_TAG_SELF_CHECK = "git describe --tags"`；
+  `_FUTURE_LOCK_RE = r"等 \`v[0-9.]+\` 打出来"`；**`_OLD_TAG_GUIDANCE_RE = r"现在请跟 \`v0\.[1-7]"`
+  ——覆盖面不含 `v0.8`/`v0.9`，即"现在请跟 `v0.8.0`"这类过时指引现在抓不到**（本票要修的洞）；
+  `_RELEASE_ANCHOR_RE` 钉 `v0.7.0 已发布**（2026-11-17，tag→`9bbcb6b`）`。
+  ② 两处硬编码：`test_managed_deploy_guidance_has_tag_self_check` 末尾
+  `assert "`v0.8.0`" in current and "`afe4907`" in current`；
+  `test_status_release_annotations_keep_history` 对三行历史句要求
+  `for literal in ("v0.8.0", "afe4907", "2026-11-30")`。
+  ③ `CHANGELOG.md` 小节序列：`## [Unreleased]` → **`## [0.9.0] - 2026-12-02`** → `## [0.6.0] -
+  2026-11-05` → `0.5.0` → `0.4.0` → `0.3.0` → `0.2.0` → `0.1.0` → `0.0.0`；**没有 `[0.7.0]` 与
+  `[0.8.0]` 小节**（历史漂移，其条目已归入 `[0.9.0]`，不追改拆分）。全文件版本串 11 处。
+  ④ `docs/deploy/from-zero.md`「标签现状与升级」段现为三条：`- 现行标签：`v0.8.0` → `afe4907`；
+  GitHub Release 已发布（2026-11-30）。`、`- 打 tag / 发 Release 属审核方侧动作……`、
+  `- 自查：`git fetch --tags origin` 后跑 `git describe --tags`；升级前先做第 4 步备份（历史成因：
+  `v0.5.0` 后曾有四张票未进标签而临时跟 main，现已由 `v0.8.0` 收口；`0019` DROP 表先例见
+  `upgrade-v0.5.0.md`）`。该文件版本串共 2 处；**`docs/deploy/docker.md` 版本串 0 处**（本票不改它）。
+  ⑤ `docs/STATUS.md` 版本串 14 处；其中匹配 `_RELEASE_ANCHOR_RE` 的**恰好 3 行**（交付区、
+  §2 路线表 Phase 5 行、§3-5 工单表 P5-5 行），每行都带"（截至 2026-11-30：`v0.8.0` 已发布，
+  tag→`afe4907`）"时间性括注；**头部基线行末句"现行已发布标签仍为 `v0.8.0` → `afe4907`"是现状句**，
+  本票要翻正的唯一一处"现行"表述。
+  ⑥ 基线（交付时一律实取为准）：后端 `--collect-only` **1069 collected** / 全量 **1069 passed**、
+  前端 `node --test` **92 tests / 0 fail**、`ruff check --no-cache .` 全仓绿、
+  `test_repo_eol.py` 6 passed、`test_deploy_scripts_static.py` 8 passed；
+  Alembic head `0026_recitation_source`、业务表 **23 张**。
+- **口径裁定（决策人已拍板，不要重开、不要"顺手改好"）**：
+  1. **R1 派生而非写死**：守卫新增派生函数，从 `CHANGELOG.md` 取**自上而下第一个**匹配
+     `^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$` 的小节，得到现行版本 `vX.Y.Z`；
+     必须配**存在性断言**（一个都取不到即红，防"凡出现 X 必须 == Y"的空集恒真）。
+     现行版本断言改为：`from-zero.md`「标签现状与升级」段必须含派生的 `` `vX.Y.Z` `` 反引号字面，
+     且同段含 `_TAG_SELF_CHECK`。**守卫源码内不得再出现 `"v0.8.0"` / `"afe4907"` 作为现行标签断言**
+     （R5 元守卫）。
+  2. **R2 位置与格式**：① 派生小节必须**紧跟在 `## [Unreleased]` 之后**（顺序断言，防有人把新版本
+     小节插到文件中间）；② 现行标签句里的提交号做**格式断言**——匹配 `` → `([0-9a-f]{7,40})` ``，
+     不钉具体值（CHANGELOG 里没有 SHA，钉不了）；③ 日期同样不派生，由文档自述。
+  3. **R3 旧指引禁令扩面**：`_OLD_TAG_GUIDANCE_RE` 改为"凡出现 `现在请跟 \`vX.Y.Z\``，其值必须等于
+     派生现行版本，否则红"；`_FUTURE_LOCK_RE`（未来式锁标签句）保持原样继续生效。
+  4. **R4 历史句不追改**：STATUS 三处 v0.7.0 发布句**一个字不改**；守卫对它们只保留两条断言——
+     匹配行数**恰为 3**、每行含 `9bbcb6b`；**删除**对 `v0.8.0`/`afe4907`/`2026-11-30` 的硬编码要求。
+     另加一条：STATUS 头部基线行的"现行已发布标签"句必须含派生现行版本（现状句对账）。
+  5. **R5 元守卫**：新增断言读取守卫自身源码，禁止再出现"把现行版本写死"的形态——具体为源码中
+     不得含 `` "`v0.8.0`" in current `` 这类字面断言，也不得含 `("v0.8.0", "afe4907", "2026-11-30")`
+     这个三元组；派生函数必须被现行标签断言实际调用（调用点存在性）。
+  6. **R6 文档同步范围**：只翻正"现行"表述——`from-zero.md` 标签现状段第一条改为现行 `v0.9.0`
+     → `94b9a45`、GitHub Release 已发布（2026-12-02），历史成因句保留原样（不删 `v0.5.0`/`v0.8.0`
+     那段来历）；STATUS 头部基线行末句同步；`CHANGELOG.md` 本票条目、`TICKETS.md` 本卡状态行、
+     `docs/tooling/qoder-build-plan.md` 投单块与交付补记。**`DEPLOY.md` 不得引入任何版本号**
+     （它通篇不写版本、靠 `git describe --tags` 自取，且不在 `MANAGED_DEPLOY_DOCS` 内，写了守卫也看不见）。
+- **任务**：
+  A) `wengu-api/tests/unit/test_docs_current_state.py`：加派生函数 + 位置断言 + 格式断言 +
+     旧指引扩面 + STATUS 现状句断言 + 元守卫；按 R4 删两处硬编码；其余 7 个既有测试的断言
+     一字不动（尤其 `test_history_literals_not_rewritten` 的四个计数、
+     `test_from_zero_install_steps_cover_four_tools` 的四个 winget ID、
+     `test_docker_install_command_matches_from_zero`、§4.8/§5.2 锚点与迁移 head 派生）。
+  B) `docs/deploy/from-zero.md`：标签现状段"现行"行翻正（含自查命令同段），历史成因句保留。
+  C) `docs/STATUS.md`：头部基线行"现行已发布标签"句翻正；§7 追加一条（发布纪律第二代病灶：
+     写死值改为派生，今后发布不再需要改守卫）；交付区新增本票条目由合并留痕回填。
+  D) `CHANGELOG.md` / `TICKETS.md` / `docs/tooling/qoder-build-plan.md`：本票条目、状态行、投单块与补记。
+  E) 交付前自查：`git grep -n "v0\.8\.0\|afe4907" -- wengu-api/tests` 的剩余命中**必须只出现在
+     历史句/元守卫的禁止清单字面里**，不得作为现行标签断言。
+- **DoD（要运行态证据；每条都要有"因不 X 而红"的测试；不写会漂的行号与计数）**：
+  1. 零生产改动：`wengu-api/app/**`、`migrations/**`、`requirements.txt`、`wengu-web/**`、
+     两份 `.ps1`、`scripts/**`、`docker-compose.yml`、`Dockerfile`、`README*.md`、`目录结构.md`、
+     `DEPLOY.md`、`docs/deploy/docker.md`、`docs/deploy/backup-restore.md`、
+     `docs/deploy/mobile-access.md`、`transcribe/**`、`docs/templates/**` diff 全空；
+     零迁移（head `0026_recitation_source`、23 张表、`test_migrations.py` 未改仍绿）；
+     后端条数 = 开工基线（实取）+ 本票新增，前端 `node --test` 条数不变。
+  2. 派生生效：守卫从 CHANGELOG 取到的现行版本 == 文档现行标签句里的版本；且**存在性断言**
+     在"CHANGELOG 无任何定版小节"时必红（附构造样例证据）。
+  3. 位置断言生效：把新版本小节挪到 `[Unreleased]` 之前或文件中部 → 红。
+  4. 格式断言生效：现行标签句的提交号写成非十六进制或长度越界（如 `xyz1234`、`abc`）→ 红；
+     写成合法 7–40 位十六进制 → 绿。
+  5. 旧指引扩面生效：文档出现"现在请跟 `v0.8.0`"（非现行）→ 红；出现"现在请跟"派生现行版本 → 绿；
+     出现"等 `v0.10.0` 打出来"→ 红（`_FUTURE_LOCK_RE` 未被削弱）。
+  6. STATUS 现状句生效：头部"现行已发布标签"句若仍写非派生版本 → 红；三处 v0.7.0 历史句
+     删一行（变 2）或改写 `9bbcb6b` → 红；历史句其余部分一字未动。
+  7. 元守卫生效：把派生改回写死 `"v0.8.0"`（或恢复三元组 `("v0.8.0", "afe4907", "2026-11-30")`）
+     → 红；派生函数定义存在但未被调用 → 红（调用点存在性）。
+  8. 既有断言零回归：`test_history_literals_not_rewritten` 四个钉住串计数仍 `[4, 1, 1, 1]`；
+     四个 winget ID 命令、`_DOCKER_INSTALL_COMMAND` 两处子串相等、§4.8/§5.2 锚点句、
+     迁移 head 与表数派生——**全部未改且仍绿**。
+  9. 文档与实跑一致：`from-zero.md` 现行句、STATUS 头部、CHANGELOG 本票条目、TICKETS 状态行、
+     build-plan 补记五处对 v0.9.0 的表述与 GitHub 服务端事实一致（Release id `465662934`、
+     tag 对象 `d4f2dd8` → commit `94b9a45`）。
+  10. 全量 `pytest -q` = 开工基线（实取 1069）+ 本票新增；`ruff check --no-cache .` 全仓绿；
+      `test_repo_eol.py` 绿；`test_deploy_scripts_static.py` 8 passed 不受牵连。
+  11. 改动文件 LF / UTF-8 / 无 BOM（`.ps1` 未动）；`git grep -n "v0\.8\.0\|afe4907" --
+      wengu-api/tests` 剩余命中逐条解释（只许是历史句引用或元守卫禁止清单）。
+  12. 交付贴十二条 DoD 运行态输出 + 蕴含表 1–12 各 RED→GREEN + 第 13/14 条不列靶理由复述 +
+      单列「审核方需复核的点」；**不得只报"整套测试红"，每条靶要各自见红**（外部脚本法 +
+      字节还原 SHA-256 一致）。
+  - **【人工评审步骤】（交付要求，非断言）**：审核方通读 `from-zero.md` 标签现状段与 STATUS 头部，
+    核三件事：现行版本/提交号/Release 日期与 GitHub 服务端一致；历史成因句未被顺手删除；
+    派生逻辑读起来可维护（不是又一层写死）。
+- **蕴含自检（已按 §8 三条自检逐条纸面推演；推不出就立刻停下上报，别硬凑）**：
+
+  | # | 变异靶 | 期望 | 由哪条规则推出 | 纸面推演 |
+  |---|---|---|---|---|
+  | 1 | CHANGELOG 最新小节改 `[0.9.1]`，文档不动 | 红 | R1 派生 + DoD 2 | 派生值与文档现行句不等 |
+  | 2 | 文档现行句写 `v0.8.0`，CHANGELOG 仍 `[0.9.0]` | 红 | R1 + DoD 2 | 同上，反向 |
+  | 3 | 现行段删 `git describe --tags` | 红 | R1 + P5-21 既有规则 | 自查命令同段断言失败 |
+  | 4 | 提交号写 `xyz1234` | 红 | R2 格式断言 + DoD 4 | 十六进制/长度不匹配 |
+  | 5 | 文档写"现在请跟 `v0.8.0`" | 红 | R3 扩面 + DoD 5 | 非派生现行版本即旧指引 |
+  | 6 | 文档写"等 `v0.10.0` 打出来再锁标签" | 红 | `_FUTURE_LOCK_RE` 未削弱 + DoD 5 | 既有禁令直接命中 |
+  | 7 | STATUS 头部现行句仍写 `v0.8.0` | 红 | R4 + DoD 6 | 现状句断言失败 |
+  | 8 | STATUS 三处历史句删掉一处 | 红 | R4 行数恰 3 + DoD 6 | 计数断言失败 |
+  | 9 | 历史句里 `9bbcb6b` 被改写 | 红 | R4 不追改 + DoD 6 | 既有断言失败 |
+  | 10 | 派生改回写死 `"v0.8.0"` | 红 | R5 元守卫 + DoD 7 | 源码禁止清单命中 |
+  | 11 | 派生函数定义留着但没被调用 | 红 | R5 调用点存在性 + DoD 7 | 存在性断言失败 |
+  | 12 | 顺手把 `test_history_literals_not_rewritten` 或 winget 四 ID 改掉 | 红 | 禁止项 + DoD 8 | 既有断言失败（本票不许动它们） |
+  | 13 | 〔**不列靶**〕"文档读起来是否清楚、历史成因该不该留" | — | **§8 ③ 兜底**：无可自动化面，写成断言即主观 | 进【人工评审步骤】 |
+  | 14 | 〔**不列靶**〕"GitHub Release 页面/tag 指向是否正确" | — | **§8 ③ 兜底 + 外部系统事实**：测试不得联网/subprocess 跑 git；服务端复核由审核方执行（已复核） | 不写自动靶，DoD 9 只要求文档表述与之一致 |
+
+  空集自检：靶 2 配"CHANGELOG 至少有一个定版小节"的存在性断言；靶 11 用调用点存在性；
+  靶 8 用"恰为 3 行"而非"至少 1 行"。
+  兜底自检：R1 的派生值来自 CHANGELOG，而 CHANGELOG 本身由人工维护——若有人只改文档不改
+  CHANGELOG，靶 2 会红（不会静默）；若有人把 CHANGELOG 小节标题写错格式（如 `## [v0.9.0]`），
+  派生取不到 → 存在性断言红，不会恒绿。
+- **必改清单**（共 **6 个文件**）：`wengu-api/tests/unit/test_docs_current_state.py` /
+  `docs/deploy/from-zero.md` / `docs/STATUS.md` / `CHANGELOG.md` / `TICKETS.md` /
+  `docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`wengu-api/app/**`、`migrations/**`、`requirements.txt`、`wengu-web/**`、
+  `deploy-local.ps1`、`run-trial.ps1`、`scripts/**`、`docker-compose.yml`、`Dockerfile`、
+  `README.md`、`README-en.md`、`目录结构.md`、**`DEPLOY.md`**、`docs/deploy/docker.md`、
+  `docs/deploy/backup-restore.md`、`docs/deploy/mobile-access.md`、`docs/deploy/agent-ops.md`、
+  `docs/deploy/upgrade-v0.5.0.md`、`transcribe/**`、`docs/templates/**`、
+  `test_repo_eol.py`、`test_deploy_scripts_static.py`、`test_migrations.py`。
+- **禁止**：在守卫里把现行版本写死（R5）；改动 `test_history_literals_not_rewritten` 四个钉住串
+  计数、四个 winget `--id` 命令、`_DOCKER_INSTALL_COMMAND` 两处子串相等、§4.8/§5.2 锚点句、
+  迁移 head 派生；删除或改写 STATUS 三处 v0.7.0 历史发布句与 `from-zero.md` 历史成因句；
+  在 `DEPLOY.md` 引入版本号（该文件纪律是通篇不写版本、靠自查命令自取）；
+  给 `docs/deploy/docker.md` 新增版本段（现 0 处，加了就要另立自查同段规则，属扩面）；
+  测试里 subprocess 跑 git / 联网读 GitHub API / 执行 alembic；把派生写成"取语义最大"
+  却不加位置断言（两者都要，见 R2①）；`--skip` / `xfail`；动生产代码或加依赖。
+- **残留风险（交付时如实报告）**：
+  - **提交号与 Release 日期不派生**（CHANGELOG 里没有 SHA），守卫只能做格式断言；写错真实值仍会绿。
+    兜底 = §7 第 29 条发布纪律 + 审核方每次发布后服务端复核（本次已复核：Release id `465662934`、
+    tag `d4f2dd8` → `94b9a45`、正文 4553 字符逐字一致）。文档里不得宣称"守卫能防住发布事实写错"。
+  - 派生取"自上而下第一个小节"，若有人把新小节插错位置，靠 R2① 位置断言兜；若 CHANGELOG 出现
+    两个并列最新小节，取第一个——不做语义比较，避免又一层复杂度。
+  - `v0.7.0`/`v0.8.0` 无定版小节的历史漂移保留在 `[0.9.0]` 内，不追改；派生只看最新小节，不受影响。
+  - 本票不修 §7 第 25 条端口隐患、不做 Release 自动化、不改 `AGENTS.md`（第 29 条纪律是否进
+    AGENTS 另议）。
+- **投单纪律**：`git fetch origin; git switch -c feat/p5-22-release-state-derive origin/main`
+  （**基线按 origin/main 实取，卡面与交付报告都不写死 main 的提交 SHA**，见 §7 第 29 条防自漂口径）；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对并贴清单（越界即停，**白名单 6 个文件**）；交付贴十二条 DoD 运行态
+  输出、蕴含表 1–12 各 RED→GREEN（**每条靶各自见红，不接受"整包测试红"当证据**）、
+  第 13/14 条不列靶理由复述、`git grep` 剩余命中逐条解释、字节还原 SHA-256 一致；
+  单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
 ## Phase 6 —— 背单词数据层（2026-11-25 决策轮登记；草稿源自工作区 `vocab-drafts/` 四份文档 + 联网核实）
 
 > 本轮只覆盖**数据层**，不含背单词前端页。依赖图：`P6-1 ∥ P6-2 → P6-3(需 P6-1) → P6-4(需 P6-2+P6-3)`。
