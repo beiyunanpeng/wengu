@@ -268,6 +268,14 @@ def test_tag_guidance_rules_hold_across_guidance_scope() -> None:
     )
     assert current != "0.8.0", "反向对照失效：被拒版本与派生现行版本相同"
 
+    # R2 自证：两条禁令须在本测试遍历里真执行；取 def→本块前并剔除整行注释，防本块字面量/被注释行让子串恒真
+    src = Path(__file__).read_text(encoding="utf-8")
+    body = src[src.index("def test_tag_guidance_rules_hold_across_guidance_scope(") : src.index("    # R2 自证")]
+    code = "\n".join(line for line in body.splitlines() if not line.lstrip().startswith("#"))
+    assert "_FUTURE_LOCK_RE.search(text)" in code and "_OLD_GUIDANCE_RE.findall(text)" in code, (
+        "禁令逻辑被删空：扫描面存在但两条禁令都不再执行（卡面 R2 禁止的空档形态）"
+    )
+
 
 def test_from_zero_install_steps_cover_four_tools() -> None:
     step1 = _section(_read("docs/deploy/from-zero.md"), "## 第 1 步", "## 第 2 步")
