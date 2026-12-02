@@ -6361,3 +6361,27 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 `git diff --name-only` 核对并贴清单（越界即停，白名单 5 文件）；交付贴十条 DoD 运行态输出、
 蕴含表 1–7 各 RED→GREEN（每条靶各自见红）、第 8/9 条不列靶理由、`git diff` 证明其余 11 个测试
 未动、字节还原 SHA-256 一致；单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
+---
+
+### P5-23 交付补记（2026-12-02，已交付待审）
+
+- **分支**：`feat/p5-23-guidance-scope`（基线实取 `origin/main`，不记 SHA）；白名单 **5 文件**：
+  `wengu-api/tests/unit/test_docs_current_state.py` / `docs/STATUS.md` / `CHANGELOG.md` / `TICKETS.md` /
+  本文件；四份部署指引正文与零改动面 diff 全空。
+- **守卫实现**：新增 `GUIDANCE_SCOPE_DOCS = (*MANAGED_DEPLOY_DOCS, "docs/deploy/agent-ops.md", "DEPLOY.md")`，
+  两条禁令（`_OLD_GUIDANCE_RE` / `_FUTURE_LOCK_RE`）从原测试循环移入新测试
+  `test_tag_guidance_rules_hold_across_guidance_scope()`；新测试含防空集三件（恰四份且逐字含两新面 /
+  与 `HISTORY_EXEMPT_PATHS` 无交集 / 每份先断读到非空且 >200 字符）+ R4 反向对照。原测试其余断言一字未动。
+- **验证**：守卫文件 12 → **13 passed**；全量 `pytest -q` **1073 passed**（1072 + 1）；`ruff check --no-cache .`
+  全仓绿；静态守卫 8、EOL 6 不受牵连；前端零改动 `node --test` **92/0**；7 靶各自 RED→GREEN 且字节还原
+  SHA-256 一致；错误做法靶（把 `agent-ops.md` 塞进 `MANAGED_DEPLOY_DOCS`）令
+  `test_docker_install_command_matches_from_zero` 红。
+- **与卡面的偏差（如实上报）**：
+  1. 卡面 R1 给的常量写法 `MANAGED_DEPLOY_DOCS + ("…", "DEPLOY.md")` 被 `ruff` RUF005（建议可迭代解包）
+     判红；改为语义等价、顺序固定、元组类型的 `(*MANAGED_DEPLOY_DOCS, "docs/deploy/agent-ops.md", "DEPLOY.md")`
+     以保 `ruff` 全仓绿，覆盖范围与顺序不变。
+  2. 蕴含靶 6"循环体清空但仍读常量"落地为把 `text = _read(relative)` 改为 `text = ""`（仍遍历常量、不读
+     文件），由 R3③ ">200 字符"断言判红——这样才真正证明该断言有牙；若仅删空循环体，断言也随之消失、
+     不会红。
+- **合并留痕（待审核方执行）**：PR→SHA 锚点、CI 结果、远端分支删除等由审核方合并后回填。
