@@ -32,7 +32,9 @@
 
 ## [0.9.0] - 2026-12-02
 
-> 定版说明：标签点 `cc9437b`（annotated tag `v0.9.0` → `0c9835c`）。Alembic head
+> 定版说明：定版提交 `94b9a45`（annotated tag `v0.9.0` → tag 对象 `d4f2dd8`；
+> 首次打标签在 `cc9437b`／tag 对象 `0c9835c`，经决策人授权后重打，经过见
+> `docs/STATUS.md` §7 第 29 条）。Alembic head
 > `0026_recitation_source`、业务表 23 张——从 `v0.8.0` 升级为**零迁移**，起服时
 > `alembic upgrade head` 为 no-op（已真仓真库实证）。质量：后端 **1069 passed**、
 > 前端 `node --test` **92 tests / 0 fail**、`ruff check --no-cache .` 全仓绿、
