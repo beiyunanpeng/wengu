@@ -274,7 +274,7 @@ tailscale serve status
 
 ## 标签现状与升级
 
-- 现行标签：`v0.8.0` → `afe4907`；GitHub Release 已发布（2026-11-30）。
+- 现行标签：`v0.9.0` → `94b9a45`（annotated tag 对象 `d4f2dd8`）；GitHub Release 已发布（2026-12-02，id `465662934`）。
 - 打 tag / 发 Release 属审核方侧动作；部署跟最新已发布标签，不再跟开发分支。
 - 自查：`git fetch --tags origin` 后跑 `git describe --tags`；升级前先做第 4 步备份（历史成因：`v0.5.0` 后曾有四张票未进标签而临时跟 main，现已由 `v0.8.0` 收口；`0019` DROP 表先例见 [`upgrade-v0.5.0.md`](./upgrade-v0.5.0.md)）。
 

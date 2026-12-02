@@ -1,6 +1,6 @@
 """P5-20 文档当前态守卫：head / 业务表数自述必须等于盘上派生值（纯文本 + ORM 元数据，不建库、不联网、不调子进程）。
 
-守五件事：
+守六件事：
 A. 当前态锚点（目录结构.md / wengu-api/README.md 的 migrations/ 行、STATUS 头部快照行 + §4.8 / §5.2 锚点句）
    里出现的 revision 全名一律 == 盘上唯一 head，业务表数一律 == len(Base.metadata.tables)；
    §5.2 只取首行、且只扫首个「（」前的当前态声明（括注为历史来历，写旧 revision 全名属合法），
@@ -8,7 +8,9 @@ A. 当前态锚点（目录结构.md / wengu-api/README.md 的 migrations/ 行�
 B. 派生值自证：head 有同名迁移文件、表数与 test_migrations.EXPECTED_TABLES 互等（两个独立真源相互制约）；
 C. §5.2 锚点句必须留 dictation_sheets / audio_ref / source 三条来历字面（防只改数字不留来历）；
 D. 历史留痕反向钉住：CHANGELOG 旧 head 串计数与 deploy 升级表行不得被"顺手翻正"；
-E. §5.2 括注里的 revision 全名必须 ∈ 盘上 revision 集合（历史写法合法，凭空伪造的迁移名即炸）。
+E. §5.2 括注里的 revision 全名必须 ∈ 盘上 revision 集合（历史写法合法，凭空伪造的迁移名即炸）；
+F. 现行发布版本从 CHANGELOG 定版小节派生（P5-22）：发布只翻文档、不再改守卫；守卫源码禁止
+   再出现写死的现行版本（元守卫）。
 """
 
 from __future__ import annotations
@@ -40,8 +42,12 @@ _DOCKER_INSTALL_COMMAND = "winget install --id Docker.DockerDesktop -e --source 
 _VERSION_RE = re.compile(r"v\d+\.\d+\.\d+")
 _TAG_SELF_CHECK = "git describe --tags"
 _FUTURE_LOCK_RE = re.compile(r"等 `v[0-9.]+` 打出来")
-_OLD_TAG_GUIDANCE_RE = re.compile(r"现在请跟 `v0\.[1-7]")
+# P5-22：旧指引禁令扩面——凡"现在请跟 `vX.Y.Z`"，其值必须等于派生现行版本（原只抓 v0.[1-7]）
+_OLD_GUIDANCE_RE = re.compile(r"现在请跟 `v(\d+\.\d+\.\d+)`")
 _RELEASE_ANCHOR_RE = re.compile(r"v0\.7\.0 已发布\*{0,2}（2026-11-17，tag→`9bbcb6b`）")
+# P5-22：CHANGELOG 定版小节与现行标签句提交号的形态（提交号只做格式断言，不钉具体值）
+_CHANGELOG_RELEASE_RE = re.compile(r"^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$", re.M)
+_RELEASE_COMMIT_RE = re.compile(r"→ `([0-9a-f]{7,40})`")
 
 
 def _parse_revisions() -> dict[str, str | None]:
@@ -87,6 +93,26 @@ def _expected_tables() -> set[str]:
 
 def _read(relative: str) -> str:
     return (REPO_ROOT / relative).read_text(encoding="utf-8")
+
+
+def current_release() -> str:
+    """从 CHANGELOG.md 派生现行发布版本：自上而下第一个 `## [x.y.z] - YYYY-MM-DD` 小节。
+
+    R1：必须存在（空集恒真防护）；R2：该小节必须紧跟 `## [Unreleased]` 之后（位置断言）。
+    日期与提交号不派生——CHANGELOG 里没有 SHA，文档自述另做格式断言。
+    """
+
+    text = _read("CHANGELOG.md")
+    matches = list(_CHANGELOG_RELEASE_RE.finditer(text))
+    assert matches, "CHANGELOG.md 没有任何 `## [x.y.z] - YYYY-MM-DD` 定版小节（现行版本无从派生）"
+    first = matches[0]
+    unreleased = text.find("## [Unreleased]")
+    assert unreleased != -1, "CHANGELOG.md 缺 `## [Unreleased]` 段"
+    assert unreleased < first.start(), "定版小节不能出现在 `## [Unreleased]` 之前"
+    between = text[unreleased : first.start()]
+    heads = re.findall(r"^## \[", between, re.M)
+    assert len(heads) == 1, f"`## [Unreleased]` 与最新定版小节之间夹了其他 `## [` 小节：{len(heads)} 个"
+    return first.group(1)
 
 
 def _migrations_line(relative: str) -> str:
@@ -185,19 +211,29 @@ def _section(text: str, start: str, end: str | None) -> str:
 
 def test_managed_deploy_guidance_has_tag_self_check() -> None:
     assert not set(MANAGED_DEPLOY_DOCS) & HISTORY_EXEMPT_PATHS
+    current = current_release()
     version_paragraphs = 0
     for relative in MANAGED_DEPLOY_DOCS:
         text = _read(relative)
         assert not _FUTURE_LOCK_RE.search(text), f"{relative} 出现未来式锁标签句"
-        assert not _OLD_TAG_GUIDANCE_RE.search(text), f"{relative} 把旧标签当现行指引"
+        # R3 扩面：凡"现在请跟 `vX.Y.Z`"，其值必须是派生现行版本（原只抓 v0.[1-7]）
+        for old_value in _OLD_GUIDANCE_RE.findall(text):
+            assert old_value == current, (
+                f"{relative} 把旧标签当现行指引：`v{old_value}` != 现行 `v{current}`"
+            )
         for paragraph in re.split(r"\n\s*\n", text):
             if _VERSION_RE.search(paragraph):
                 version_paragraphs += 1
                 assert _TAG_SELF_CHECK in paragraph, f"{relative} 版本段缺自查命令：{paragraph}"
     assert version_paragraphs > 0, "被管部署文档没有任何版本段（空集恒真）"
-    current = _section(_read("docs/deploy/from-zero.md"), "## 标签现状与升级", None)
-    assert "`v0.8.0`" in current and "`afe4907`" in current
-    assert _TAG_SELF_CHECK in current
+    section = _section(_read("docs/deploy/from-zero.md"), "## 标签现状与升级", None)
+    assert f"`v{current}`" in section, f"from-zero 标签现状段未写派生现行版本 `v{current}`"
+    assert _TAG_SELF_CHECK in section
+    # R2②：现行标签句的提交号只做格式断言（7–40 位十六进制），不钉具体值
+    first_line = next(line for line in section.splitlines() if "现行标签" in line)
+    assert _RELEASE_COMMIT_RE.search(first_line), (
+        f"现行标签句缺 `→ `<7–40 位十六进制提交号>``：{first_line}"
+    )
 
 
 def test_from_zero_install_steps_cover_four_tools() -> None:
@@ -241,5 +277,53 @@ def test_status_release_annotations_keep_history() -> None:
     assert len(lines) == 3, f"STATUS v0.7.0 发布句必须三处都在：{len(lines)}"
     for line in lines:
         assert "9bbcb6b" in line, "STATUS 历史发布句的 9bbcb6b 被改写"
-        for literal in ("v0.8.0", "afe4907", "2026-11-30"):
-            assert literal in line, f"STATUS 发布句缺时间性括注字面：{literal}"
+
+
+def test_current_release_derivation() -> None:
+    """R1/R2：现行版本从 CHANGELOG 定版小节派生；位置断言在 current_release() 内。"""
+
+    current = current_release()
+    assert re.fullmatch(r"\d+\.\d+\.\d+", current), f"派生版本格式异常：{current}"
+
+
+def test_status_header_states_current_release() -> None:
+    """R4：STATUS 头部基线行的"现行已发布标签"句必须含派生现行版本（现状句对账）。"""
+
+    current = current_release()
+    header = _status_line("> 基线：")
+    assert "现行已发布标签" in header, "STATUS 头部基线行缺「现行已发布标签」句"
+    # 只看「现行已发布标签」之后的分句：行首"发布标签点"本来就含同一版本，整行检查会漏抓尾部
+    current_sentence = header.split("现行已发布标签", 1)[1]
+    assert f"`v{current}`" in current_sentence, (
+        f"STATUS 头部「现行已发布标签」句未写派生版本 `v{current}`"
+    )
+
+
+def test_guard_source_has_no_hardcoded_current_release() -> None:
+    """R5 元守卫：守卫源码不许把现行版本写死；派生函数必须被实际调用（防恒绿死代码）。"""
+
+    source = Path(__file__).read_text(encoding="utf-8")
+    # 形态①：把现行版本写成断言数据（`v0.8.0` 带反引号写进 in 检查）
+    assert not re.findall(r"[\"']`v\d+\.\d+\.\d+`[\"']\s+in\s+", source), (
+        "守卫源码出现写死的现行版本字面断言（应改为派生值）"
+    )
+    # 形态②：恢复 (版本, 提交号, 日期) 写死三元组
+    assert not re.findall(r"\(\s*[\"']v\d+\.\d+\.\d+[\"']\s*,\s*[\"'][0-9a-f]{7,40}[\"']", source), (
+        "守卫源码恢复了写死的发布三元组"
+    )
+    # 形态③：现行版本被赋成常量（绕开派生）
+    assert not re.findall(r"current\s*=\s*[\"']v?\d+\.\d+\.\d+[\"']", source), (
+        "守卫源码把现行版本赋成常量（应调用 current_release()）"
+    )
+    retired_sha = "afe" + "4907"
+    retired_date = "2026-" + "11-30"
+    assert retired_sha not in source, "守卫源码仍硬编码退役的 v0.8.0 提交号"
+    assert retired_date not in source, "守卫源码仍硬编码退役的 v0.8.0 发布日期"
+    assert source.count("current_release(") >= 2, (
+        "current_release() 定义了但没有被调用（定义存在却无调用 = 恒绿守卫）"
+    )
+    def_line = source.index("def current_release(")
+    def_body = source[def_line : source.index("\ndef ", def_line + 1)]
+    assert "CHANGELOG.md" in def_body, "current_release() 未读 CHANGELOG.md（疑似返回常量）"
+    body_literals = re.findall(r"[\"']\d+\.\d+\.\d+[\"']", def_body)
+    assert not body_literals, f"current_release() 体内出现写死的版本：{body_literals}"
