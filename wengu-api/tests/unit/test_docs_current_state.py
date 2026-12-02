@@ -29,6 +29,9 @@ _HEAD_TOKEN_RE = re.compile(r"\d{4}_[a-z0-9_]+")
 _HISTORY_TOKEN_RE = re.compile(r"\d{4}_[a-z0-9_]+")
 
 MANAGED_DEPLOY_DOCS = ("docs/deploy/from-zero.md", "docs/deploy/docker.md")
+# P5-23：旧指引禁令与未来式锁标签禁令的扫描面（MANAGED_DEPLOY_DOCS 的超集，另立常量而非扩
+# MANAGED_DEPLOY_DOCS——后者还牵动 Docker 安装命令相等与版本段自查两条规则，扩它会误红 agent-ops.md）
+GUIDANCE_SCOPE_DOCS = (*MANAGED_DEPLOY_DOCS, "docs/deploy/agent-ops.md", "DEPLOY.md")
 # 历史文本只加时间性括注、不被当前指引守卫判红；STATUS/TICKETS 仅历史 bullet/行豁免
 HISTORY_EXEMPT_PATHS = frozenset(
     {
@@ -215,12 +218,6 @@ def test_managed_deploy_guidance_has_tag_self_check() -> None:
     version_paragraphs = 0
     for relative in MANAGED_DEPLOY_DOCS:
         text = _read(relative)
-        assert not _FUTURE_LOCK_RE.search(text), f"{relative} 出现未来式锁标签句"
-        # R3 扩面：凡"现在请跟 `vX.Y.Z`"，其值必须是派生现行版本（原只抓 v0.[1-7]）
-        for old_value in _OLD_GUIDANCE_RE.findall(text):
-            assert old_value == current, (
-                f"{relative} 把旧标签当现行指引：`v{old_value}` != 现行 `v{current}`"
-            )
         for paragraph in re.split(r"\n\s*\n", text):
             if _VERSION_RE.search(paragraph):
                 version_paragraphs += 1
@@ -234,6 +231,42 @@ def test_managed_deploy_guidance_has_tag_self_check() -> None:
     assert _RELEASE_COMMIT_RE.search(first_line), (
         f"现行标签句缺 `→ `<7–40 位十六进制提交号>``：{first_line}"
     )
+
+
+def test_tag_guidance_rules_hold_across_guidance_scope() -> None:
+    """R1–R4：旧指引禁令与未来式锁标签禁令覆盖 GUIDANCE_SCOPE_DOCS 四份部署指引。
+
+    覆盖面由本测试以 MANAGED_DEPLOY_DOCS 的超集接管（+ agent-ops.md + DEPLOY.md）；
+    两条禁令已从 test_managed_deploy_guidance_has_tag_self_check 移出至此——不重复也不留空档。
+    """
+
+    # R3①：扫描面必须恰为四份且逐字含两个新增面（防有人把它缩回去）
+    assert len(GUIDANCE_SCOPE_DOCS) == 4, f"扫描面必须四份：{GUIDANCE_SCOPE_DOCS}"
+    for required in ("docs/deploy/agent-ops.md", "DEPLOY.md"):
+        assert required in GUIDANCE_SCOPE_DOCS, f"扫描面缺新增部署指引：{required}"
+    # R3②：新面不得与历史豁免面重叠（沿用既有那条断言的同一手法）
+    overlap = set(GUIDANCE_SCOPE_DOCS) & HISTORY_EXEMPT_PATHS
+    assert not overlap, f"扫描面与历史豁免面重叠：{overlap}"
+    current = current_release()
+    for relative in GUIDANCE_SCOPE_DOCS:
+        text = _read(relative)
+        # R3③：先断实际读到内容，防"定义了循环却什么都没读"的恒绿空转
+        assert text.strip() and len(text) > 200, f"{relative} 读取为空或过短：{len(text)} 字符"
+        # 未来式锁标签句禁令（R2 并入同一循环）
+        assert not _FUTURE_LOCK_RE.search(text), f"{relative} 出现未来式锁标签句"
+        # 旧指引值必须等于派生现行版本（R1 新面 + R2 搬家）
+        for old_value in _OLD_GUIDANCE_RE.findall(text):
+            assert old_value == current, (
+                f"{relative} 把旧标签当现行指引：`v{old_value}` != 现行 `v{current}`"
+            )
+    # R4 反向对照：规则是"值必须等于派生现行版本"，不是无脑禁"现在请跟"句式
+    allowed = f"现在请跟 `v{current}`"
+    assert _OLD_GUIDANCE_RE.findall(allowed) == [current], f"写成派生现行版本应被允许：{allowed}"
+    rejected = "现在请跟 `v0.8.0`"
+    assert _OLD_GUIDANCE_RE.findall(rejected) == ["0.8.0"], (
+        f"非现行版本应被匹配并拒绝：{rejected}"
+    )
+    assert current != "0.8.0", "反向对照失效：被拒版本与派生现行版本相同"
 
 
 def test_from_zero_install_steps_cover_four_tools() -> None:

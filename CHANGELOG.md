@@ -9,6 +9,20 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P5-23 部署指引禁令扫描面扩到 agent-ops.md 与 DEPLOY.md（纯守卫；零生产代码、零迁移、零新依赖、零前端改动、零部署指引正文改动）**（2026-12-02 交付待评审，分支 `feat/p5-23-guidance-scope`，交付 commit 由合并留痕回填）：
+  新增 `GUIDANCE_SCOPE_DOCS = (*MANAGED_DEPLOY_DOCS, "docs/deploy/agent-ops.md", "DEPLOY.md")`（四份部署
+  指引的超集），把"旧指引值必须等于派生现行版本"与"未来式锁标签句禁令"两条检查从
+  `test_managed_deploy_guidance_has_tag_self_check` 的 `MANAGED_DEPLOY_DOCS` 循环移出，放进新测试
+  `test_tag_guidance_rules_hold_across_guidance_scope()` 遍历四份——覆盖面由超集接管，不重复也不留空档。
+  新测试自带防空集三件（恰四份且逐字含两新面 / 与 `HISTORY_EXEMPT_PATHS` 无交集 / 每份先断非空且
+  >200 字符）与 R4 反向对照（派生现行版本放行、`v0.8.0` 拒绝）。**不扩 `MANAGED_DEPLOY_DOCS`**：它另牵动
+  Docker 安装命令相等与版本段自查两条规则，扩它会误红 `agent-ops.md`（此错误做法做成 DoD 靶）。验证：
+  守卫文件 **13 passed**（12 → 13）、全量 `pytest -q` **1073 passed**（1072 + 1）、`ruff check --no-cache .`
+  全仓绿、静态 8 + EOL 6 不受牵连、前端零改动 `node --test` **92/0**；7 靶各自 RED→GREEN（字节还原
+  SHA-256 一致），错误做法靶（把 `agent-ops.md` 塞进 `MANAGED_DEPLOY_DOCS`）令
+  `test_docker_install_command_matches_from_zero` 红。四份部署指引正文（`DEPLOY.md` / `from-zero.md` /
+  `docker.md` / `agent-ops.md`）零改动、零迁移。残留：扫描面清单式（新增第五份仍需手工入面）；只禁
+  `现在请跟 \`vX.Y.Z\`` 与 `等 \`vX.Y\` 打出来` 两种句式。
 - **P5-22 发布现状对账 v0.9.0 + 文档当前态守卫改为从 CHANGELOG 派生现行版本（纯文档 + 一个测试文件；零生产代码、零迁移、零新依赖、零前端改动）**（2026-12-02，**PR #88 → main `0efacdfe`**，squash；交付 `6dbb5a2` + 审核方事实修正折入 `18c7756`）：
   v0.9.0 发布后 `docs/deploy/from-zero.md` 与 STATUS 头部仍写"现行 v0.8.0"，且被
   `test_docs_current_state.py` 用字面量钉死，导致"改文档必红守卫、改守卫要动测试"。本票把
