@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P5-23 部署指引禁令扫描面扩到 agent-ops.md 与 DEPLOY.md（纯守卫；零生产代码、零迁移、零新依赖、零前端改动、零部署指引正文改动）**（2026-12-02 交付待评审，分支 `feat/p5-23-guidance-scope`，交付 commit 由合并留痕回填）：
+- **P5-23 部署指引禁令扫描面扩到 agent-ops.md 与 DEPLOY.md（纯守卫；零生产代码、零迁移、零新依赖、零前端改动、零部署指引正文改动）**（2026-12-02，**PR #89 → main `1890a4f`**，squash；交付 `89957c3` + 审核方 R2 空档自证折入 `84042e7`）：
   新增 `GUIDANCE_SCOPE_DOCS = (*MANAGED_DEPLOY_DOCS, "docs/deploy/agent-ops.md", "DEPLOY.md")`（四份部署
   指引的超集），把"旧指引值必须等于派生现行版本"与"未来式锁标签句禁令"两条检查从
   `test_managed_deploy_guidance_has_tag_self_check` 的 `MANAGED_DEPLOY_DOCS` 循环移出，放进新测试
