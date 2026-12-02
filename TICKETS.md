@@ -3472,6 +3472,134 @@
   第 13/14 条不列靶理由复述、`git grep` 剩余命中逐条解释、字节还原 SHA-256 一致；
   单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
 
+### P5-23 部署指引禁令扫描面扩到 agent-ops.md 与 DEPLOY.md（纯守卫；零生产代码、零迁移、零文档正文改动）
+
+- **状态**：**可投**（2026-12-02 出卡。四条口径由决策人拍板：**P1** 扫描面取四份部署指引；
+  **P2** 另立 `GUIDANCE_SCOPE_DOCS` 常量并把旧指引检查提为独立测试，不塞进 `MANAGED_DEPLOY_DOCS`；
+  **P3** 新测试自带范围存在性 + 实际读取断言 + 反向对照；**P4** 未来式锁标签禁令一并并入同一循环。
+  蕴含自检 7 条有牙靶 + 2 条 ③ 兜底不列靶，见下表与投单块。）
+- **需求出处**：P5-22 交付时施工方在「审核方需复核的点」自报覆盖面边界，审核方以探针独立确认——
+  在 `docs/deploy/agent-ops.md` 插入"现在请跟 `v0.8.0`"后，`test_docs_current_state.py` 全绿
+  （**探针⑤ GREEN = 覆盖面外**）。该文件是给豆包 / 千问办公 / WorkBuddy / Codex 等 agent 的
+  **运维真源**，其中若出现旧标签指引会被 agent 当指令照抄，后果比 `docker.md` 写错更直接。
+  留账已登 `docs/STATUS.md` §7 第 30 条，本票即其结案票。
+- **依赖**：P5-22（PR #88 → `0efacdfe`，本票把它的 `_OLD_GUIDANCE_RE` 检查从两份被管文档扩到四份）；
+  P5-21（PR #85 → `d0e8330`，`MANAGED_DEPLOY_DOCS` 与自查同段规则的出处）。
+  **本票性质**：只改一个测试文件 + 治理文档留痕；**不改任何部署指引正文**（四份文档现在都干净）。
+- **盘上实读（2026-12-02 审核方 python 实取，写断言逐字以此为准）**：
+  ① `wengu-api/tests/unit/test_docs_current_state.py` 现有 **12 个测试**、全量 collect
+  **1072 tests**；常量 `MANAGED_DEPLOY_DOCS = ("docs/deploy/from-zero.md", "docs/deploy/docker.md")`；
+  `_OLD_GUIDANCE_RE = r"现在请跟 \`v(\d+\.\d+\.\d+)\`"` 与 `_FUTURE_LOCK_RE` 的检查目前
+  **嵌在** `test_managed_deploy_guidance_has_tag_self_check` 遍历 `MANAGED_DEPLOY_DOCS` 的循环里。
+  ② 四份文档现状（禁令相关）：`agent-ops.md` 版本串 0、"现在请跟" 0、未来式 0、
+  `git describe --tags` 2 处、**不含** `winget install --id Docker.DockerDesktop -e --source winget`；
+  `DEPLOY.md` 版本串 0、"现在请跟" 0、未来式 0、`git describe --tags` 1 处、**含**该 Docker 安装命令；
+  `from-zero.md` 版本串 5 处（现行标签句 + 历史成因句）、`docker.md` 版本串 0。
+  ③ **为什么必须另立常量（实测）**：`test_docker_install_command_matches_from_zero` 遍历
+  `MANAGED_DEPLOY_DOCS` 要求每份都含那条 Docker 安装命令；把 `agent-ops.md` 加进
+  `MANAGED_DEPLOY_DOCS` 会让它立刻红（见 ② 的不含）。
+  ④ `HISTORY_EXEMPT_PATHS` 含 `CHANGELOG.md` / `upgrade-v0.5.0.md` / `STATUS.md` / `TICKETS.md`；
+  新常量与它必须无交集（沿用既有那条断言的同一手法）。
+  ⑤ 基线（交付时一律实取）：后端 collect **1072**、`test_docs_current_state.py` **12 passed**、
+  静态守卫 8 passed、EOL 6 passed、前端 `node --test` **92 tests / 0 fail**、
+  Alembic head `0026_recitation_source`、业务表 23 张。
+- **口径裁定（决策人已拍板，不要重开、不要"顺手改好"）**：
+  1. **R1 新常量**：`GUIDANCE_SCOPE_DOCS = MANAGED_DEPLOY_DOCS + ("docs/deploy/agent-ops.md", "DEPLOY.md")`，
+     顺序固定、元组类型；**禁止**改动 `MANAGED_DEPLOY_DOCS` 本身（动它会连带 Docker 安装命令相等
+     与自查同段两条既有规则扩面，属另一件事）。
+  2. **R2 检查搬家而非削弱**：把"旧指引值必须等于派生现行版本"与"未来式锁标签句禁令"从
+     `test_managed_deploy_guidance_has_tag_self_check` 的循环中**移出**，放进新测试
+     `test_tag_guidance_rules_hold_across_guidance_scope()`，遍历 `GUIDANCE_SCOPE_DOCS`；
+     原测试保留其余内容（自查同段、`version_paragraphs > 0`、现行段派生值与提交号格式断言、
+     `not set(MANAGED_DEPLOY_DOCS) & HISTORY_EXEMPT_PATHS`）一字不动——覆盖面由新测试的
+     **超集**接管，不得出现"两边都不查"的空档。
+  3. **R3 新测试自带防空集三件**：① 断 `len(GUIDANCE_SCOPE_DOCS) == 4` 且**逐字包含**
+     `"docs/deploy/agent-ops.md"` 与 `"DEPLOY.md"`（防有人把新面缩回去）；
+     ② 断 `not set(GUIDANCE_SCOPE_DOCS) & HISTORY_EXEMPT_PATHS`；
+     ③ 循环里对每份文档先断"读到非空文本且长度 > 200 字符"再判禁令（防"定义了循环却什么都没读"）。
+  4. **R4 反向对照必配**：断"把 `现在请跟` 写成派生现行版本"这一形态**不触发**红——
+     用现网四份文档当前均无该句式作为基线，另在测试里用 `_OLD_GUIDANCE_RE` 对构造串
+     `f"现在请跟 \`v{current}\`"` 做匹配断言（等于现行版本 → 允许），
+     对 `f"现在请跟 \`v0.8.0\`"`（非现行）做拒绝断言，证明规则不是无脑禁句式。
+  5. **R5 文档正文零改动**：四份部署指引本票**不许动一个字**；若交付时发现某份确有旧指引，
+     停下上报、另开文档票，不在本票顺手改。
+- **任务**：
+  A) `wengu-api/tests/unit/test_docs_current_state.py`：按 R1–R4 加常量与新测试、把两条禁令搬家；
+     其余 11 个测试一字不动。
+  B) `docs/STATUS.md`：**交付区新增本票条目（含 PR→SHA 锚点，合并留痕时回填）**——
+     本条按 §7 第 30 条登记的第 45 次卡面缺陷补严要求显式写入，不得再漏；
+     §7 第 30 条的"覆盖面外留账"加结案括注（指向本票）；§7 追加第 31 条（本票做了什么、
+     为什么另立常量而不是扩 `MANAGED_DEPLOY_DOCS`）；头部快照行与当前待审指针句同步。
+  C) `CHANGELOG.md` 本票条目、`TICKETS.md` 本卡状态行、`docs/tooling/qoder-build-plan.md`
+     投单块与交付补记。
+- **DoD（要运行态证据；每条都要有"因不 X 而红"的测试；不写会漂的行号与计数）**：
+  1. 零改动面 diff 全空：`wengu-api/app/**`、`migrations/**`、`requirements.txt`、`wengu-web/**`、
+     两份 `.ps1`、`scripts/**`、compose、Dockerfile、两份 README、`目录结构.md`、
+     **四份部署指引正文**（`DEPLOY.md`、`from-zero.md`、`docker.md`、`agent-ops.md`）、
+     `test_repo_eol.py`、`test_deploy_scripts_static.py`、`test_migrations.py`；
+     零迁移（head `0026_recitation_source`、23 表、`test_migrations.py` 未改仍绿）；
+     前端 `node --test` 条数不变。
+  2. 新面有牙：在 `agent-ops.md` 插入 `现在请跟 \`v0.8.0\`` → 新测试红（还原后绿）；
+     在 `DEPLOY.md` 插同句 → 新测试红。**这两条是本票存在的理由**，交付必须各贴一次红。
+  3. 未来式同面生效：在 `agent-ops.md` 插入 `等 \`v0.10.0\` 打出来再锁标签` → 新测试红。
+  4. 反向对照：`现在请跟` 写成派生现行版本 → 不红；构造串按 R4 通过。
+  5. 缩面即红：把 `GUIDANCE_SCOPE_DOCS` 改回只剩 `MANAGED_DEPLOY_DOCS` → 范围包含断言红；
+     把新测试循环体清空但仍读常量 → ">200 字符"断言红。
+  6. 错误做法即红（证明 R1 的必要性）：把 `docs/deploy/agent-ops.md` 加进
+     `MANAGED_DEPLOY_DOCS` 而非新常量 → `test_docker_install_command_matches_from_zero` 红。
+  7. 搬家不留空档：新测试存在且原测试里不再出现旧指引/未来式两条检查（防重复也防漏）；
+     其余 11 个测试断言一字未动（`git diff` 逐行核对并贴出）。
+  8. 全量 `pytest -q` = 开工基线（实取 1072）+ 本票新增 1 条；`ruff check --no-cache .` 全仓绿；
+     `test_docs_current_state.py` 由 12 passed 变 13 passed；静态守卫 8、EOL 6 不受牵连。
+  9. 改动文件 LF / UTF-8 / 无 BOM；`git grep -n "现在请跟" -- docs DEPLOY.md` 剩余命中逐条解释
+     （预期为 0 处真实句式，只有守卫源码里的构造串）。
+  10. 交付贴十条 DoD 运行态输出 + 蕴含表 1–7 各 RED→GREEN（**每条靶各自见红，不接受"整包红"**）
+      + 第 8/9 条不列靶理由复述 + 字节还原 SHA-256 一致 + 单列「审核方需复核的点」。
+- **蕴含自检（已按 §8 三条自检逐条纸面推演；推不出就立刻停下上报，别硬凑）**：
+
+  | # | 变异靶 | 期望 | 由哪条规则推出 | 纸面推演 |
+  |---|---|---|---|---|
+  | 1 | `agent-ops.md` 插入 `现在请跟 \`v0.8.0\`` | 红 | R1 新面 + DoD 2 | 新测试遍历四份，命中非现行值 |
+  | 2 | `DEPLOY.md` 插同句 | 红 | R1 + DoD 2 | 同上（第二道新增面） |
+  | 3 | `agent-ops.md` 插入未来式锁标签句 | 红 | R2 并入 + DoD 3 | `_FUTURE_LOCK_RE` 在新面同样生效 |
+  | 4 | `现在请跟` 写成派生现行版本 | 绿 | R4 反向对照 | 等于 current → 允许，证明非无脑禁 |
+  | 5 | `GUIDANCE_SCOPE_DOCS` 缩回两份 | 红 | R3① 范围包含断言 + DoD 5 | 缺 agent-ops / DEPLOY 字面即失败 |
+  | 6 | 新测试循环体清空（只读常量不读文件） | 红 | R3③ 实际读取断言 + DoD 5 | ">200 字符"断言失败，防恒绿 |
+  | 7 | 把 `agent-ops.md` 塞进 `MANAGED_DEPLOY_DOCS` | 红 | R1 禁止项 + DoD 6 | 既有 `test_docker_install_command_matches_from_zero` 直接红 |
+  | 8 | 〔**不列靶**〕四份指引正文是否好读、agent 会不会照做 | — | **§8 ③ 兜底**：无可自动化面，写成断言即主观 | 进【人工评审步骤】 |
+  | 9 | 〔**不列靶**〕GitHub 网页渲染 / 外部文档站同步 | — | **③ 兜底 + 外部系统事实**：测试不得联网；服务端由审核方复核 | 不写自动靶 |
+
+  空集自检：R3① 范围长度与逐字包含、R3③ 实际读取断言，两条合起来堵"扫描面为空/循环空转"；
+  DoD 7 用"原测试不再出现这两条检查"堵搬家后的双查与漏查。
+  兜底自检：本票只扩禁令扫描面，**不新增派生真源**——现行版本仍唯一来自 `current_release()`；
+  若有人在新测试里另写死版本号，P5-22 的元守卫（形态①②③）会红，这条要顺带验一次。
+- **必改清单**（共 **5 个文件**）：`wengu-api/tests/unit/test_docs_current_state.py` /
+  `docs/STATUS.md` / `CHANGELOG.md` / `TICKETS.md` / `docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`DEPLOY.md`、`docs/deploy/from-zero.md`、`docs/deploy/docker.md`、
+  `docs/deploy/agent-ops.md`（四份正文零字改动，见 R5）、`wengu-api/app/**`、`migrations/**`、
+  `requirements.txt`、`wengu-web/**`、`deploy-local.ps1`、`run-trial.ps1`、`scripts/**`、
+  `docker-compose.yml`、`Dockerfile`、`README.md`、`README-en.md`、`目录结构.md`、
+  `docs/deploy/backup-restore.md`、`docs/deploy/mobile-access.md`、`docs/deploy/upgrade-v0.5.0.md`、
+  `transcribe/**`、`docs/templates/**`、`test_repo_eol.py`、`test_deploy_scripts_static.py`、
+  `test_migrations.py`。
+- **禁止**：改动 `MANAGED_DEPLOY_DOCS`（R1，连带后果见靶 7）；改任何部署指引正文；
+  把两条禁令在原测试与新测试里**同时**留（重复）或**两边都删**（空档）；在新测试里写死
+  版本号或日期（P5-22 元守卫会红，且属违规）；测试里 subprocess 跑 git / 联网读 GitHub /
+  执行 alembic；把 `HISTORY_EXEMPT_PATHS` 缩小来"让断言通过"；`--skip` / `xfail`；
+  动生产代码或加依赖。
+- **残留风险（交付时如实报告）**：
+  - 扫描面是**清单式**的：将来新增第五份部署指引，仍需手工加进 `GUIDANCE_SCOPE_DOCS`；
+    守卫能防"漏查现有四份"，防不了"新文档没进面"。文档里不得宣称"所有部署文档都被禁令覆盖"。
+  - 只禁 `现在请跟 \`vX.Y.Z\`` 与 `等 \`vX.Y\` 打出来` 两种句式；用别的措辞写旧指引
+    （如"请按 v0.8 部署"）不响。这是句式禁令的固有边界，不假装能语义识别。
+  - 本票不修 §7 第 25 条端口隐患、不做 Release 自动化、不把纪律写进 `AGENTS.md`。
+- **投单纪律**：`git fetch origin; git switch -c feat/p5-23-guidance-scope origin/main`
+  （基线实取，卡面与报告都不写死 main 的 SHA）；一票一 PR 分支冻结；中文 commit 用
+  `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对并贴清单
+  （越界即停，**白名单 5 个文件**）；交付贴十条 DoD 运行态输出、蕴含表 1–7 各 RED→GREEN
+  （每条靶各自见红）、第 8/9 条不列靶理由复述、`git diff` 证明其余 11 个测试未动、
+  字节还原 SHA-256 一致；单列「审核方需复核的点」；卡面与盘上不符时以盘上为准并上报，不要硬凑。
+
 ## Phase 6 —— 背单词数据层（2026-11-25 决策轮登记；草稿源自工作区 `vocab-drafts/` 四份文档 + 联网核实）
 
 > 本轮只覆盖**数据层**，不含背单词前端页。依赖图：`P6-1 ∥ P6-2 → P6-3(需 P6-1) → P6-4(需 P6-2+P6-3)`。
