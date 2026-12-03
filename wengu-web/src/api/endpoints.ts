@@ -72,6 +72,7 @@ import type {
   SeedSummary,
   SessionStatus,
   SetupStatus,
+  SubjectsResponse,
   TimetableResponse,
   TimetableSlot,
   TopicListResponse,
@@ -1120,6 +1121,10 @@ export function deleteCalendarEvent(
 
 export function getSeedSummary(): Promise<SeedSummary> {
   return apiRequest<SeedSummary>("/api/seed/summary");
+}
+
+export function listSubjects(): Promise<SubjectsResponse> {
+  return apiRequest<SubjectsResponse>("/api/subjects");
 }
 
 export function getAppConfig(): Promise<AppConfig> {

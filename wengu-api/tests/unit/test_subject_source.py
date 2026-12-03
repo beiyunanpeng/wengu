@@ -314,10 +314,19 @@ async def test_scope_count_uses_literal_ceiling_boundaries(tmp_path, monkeypatch
 
 
 # ---------------------------------------------------------------------------
-# R3c：前端学科字面数组普查守卫（初版逐处登记，P8-2 翻转为零命中）
+# R3c：前端学科字面数组普查守卫（P8-2 收编后：通用清单零命中，白名单豁免）
 # ---------------------------------------------------------------------------
 
 _SUBJECT_ARRAY_PATTERN = re.compile(r"\bconst\b[^\n]*SUBJECTS?\b[^\n]*=\s*\[")
+
+# 豁免：后端白名单镜像，非通用学科清单，禁止改 /api/subjects（P8-2 决策人裁定
+# 「只收编 5 处通用清单」）。LocalSeedPage = LOCAL_SUBJECTS（语文/化学 本地自建）；
+# RecitationsPage IMPORT = MEMORY_SUBJECTS（背诵批量导入白名单）。两笔欠账随 §7 第 32 条
+# 统一收编，本票不预支。
+BACKEND_WHITELIST_ARRAYS = {
+    "pages/LocalSeedPage.tsx": [35],
+    "pages/RecitationsPage.tsx": [65],
+}
 
 
 @pytest.mark.unit
@@ -331,13 +340,6 @@ def test_frontend_subject_literal_arrays_are_registered() -> None:
             if _SUBJECT_ARRAY_PATTERN.search(line):
                 found.setdefault(rel, []).append(lineno)
 
-    # 初版登记（P8-2 合并后此登记翻转为空 dict = 零命中）。
-    # 注意：卡面"7 处"含手填/科目 TextInput 等自由文本点，本守卫按"学科字面数组"
-    # 口径只登记 4 个数组字面；自由文本入口由后端 R2 受控校验兜底。
-    registered = {
-        "pages/ImportPage.tsx": [28],
-        "pages/LocalSeedPage.tsx": [35],
-        "pages/RecitationsPage.tsx": [64],
-        "pages/SetupPage.tsx": [27],
-    }
-    assert found == registered
+    # 通用学科字面数组必须零命中：只允许上面 2 处后端白名单镜像。
+    # 留一处通用数组（如 ImportPage 的 const SUBJECTS=[...]）→ found 多一项 → 红。
+    assert found == BACKEND_WHITELIST_ARRAYS

@@ -4986,8 +4986,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-2 前端学科收编 7 处 + 转录模板补第 10 科（消费 P8-1 契约；零迁移）
 
-- **状态**：**已落盘、前置已清**（2026-12-03 落盘；P8-1 已合并 PR #90 → `89db54f`，契约
-  `GET /api/subjects` 已在 main；待决策人授权即可投单；投单块见 `docs/tooling/qoder-build-plan.md`）。
+- **状态**：**已投单**（2026-12-03 决策人授权「投」；交付分支 `feat/p8-2-subject-frontend` 待审核方合并。**口径随盘上裁定两处**：① R2「TSV 补第 10 科（科学）」作废——科学仅小学内容（grade 1–6，无初中 7–9），`topics_junior.tsv` 保持 9 科不补；② R1「7 处一律 /api/subjects」收窄为「5 处通用清单」，LocalSeedPage（LOCAL_SUBJECTS 语文/化学）与 RecitationsPage IMPORT（MEMORY_SUBJECTS）两处后端白名单本票不动、留待 §7 第 32 条欠账统一收编——两处裁定均经决策人 AskUserQuestion 做出、待审核方确认入留痕）。
 - **需求出处**：G3/L5/I1（前端写死）、L4（TSV 9 vs 10）、D02=A。
 - **依赖**：**P8-1 已合并**（契约 `GET /api/subjects` 存在）。
 - **盘上实读（投单时复取）**：7 处写死/自由文本点 =

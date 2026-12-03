@@ -20,17 +20,10 @@ import { errorMessage } from "../api/client";
 import { getAppConfig, getSeedSummary, putAppConfig } from "../api/endpoints";
 import type { AppConfig, AppConfigValues, SeedSummary } from "../api/types";
 import ParentGate from "../components/ParentGate";
+import { useSubjects } from "../lib/useSubjects";
 import { useParentSession } from "../parent/ParentSession";
 import { GRADE_SCOPE_OPTIONS, parseGradeScope } from "../setup/gradeScope";
 import { useSetupStatus } from "../setup/SetupStatus";
-
-const SUBJECTS = [
-  { key: "数学", label: "数学" },
-  { key: "英语", label: "英语" },
-  { key: "物理", label: "物理" },
-  { key: "语文", label: "语文" },
-  { key: "化学", label: "化学" },
-] as const;
 
 type Limits = Pick<
   AppConfigValues,
@@ -59,6 +52,7 @@ function toLimits(values: AppConfigValues): Limits {
 export default function SetupPage() {
   const { unlocked } = useParentSession();
   const { markCompleted } = useSetupStatus();
+  const subjects = useSubjects();
   const [summary, setSummary] = useState<SeedSummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
@@ -209,18 +203,18 @@ export default function SetupPage() {
                 共 {summary.topics_total} 个知识点、{summary.edges_total} 条先修边。
               </Text>
               <Stack gap="xs">
-                {SUBJECTS.map((subject) => {
+                {subjects.map((name) => {
                   // group_by 不返回零主题学科，缺席必须按 0 展示。
-                  const topics = summary.subjects[subject.key]?.topics ?? 0;
+                  const topics = summary.subjects[name]?.topics ?? 0;
                   return (
                     <Group
-                      key={subject.key}
+                      key={name}
                       justify="space-between"
                       gap="xs"
                       wrap="wrap"
                     >
                       <Group gap="xs">
-                        <Text fw={500}>{subject.label}</Text>
+                        <Text fw={500}>{name}</Text>
                         <Badge
                           color={topics > 0 ? "green" : "orange"}
                           variant="light"

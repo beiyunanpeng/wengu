@@ -9,6 +9,24 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-2 前端学科收编（消费 P8-1 契约；零迁移零后端改动）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-2-subject-frontend` 待审核方合并）：
+  前端学科清单此前 5 处写死/自由文本（ImportPage / SetupPage 数组、RecitationsPage 手填 TextInput、
+  SchedulePage 科目与日历事件 TextInput）。本票按 P8-1 契约把它们统一收编到 `GET /api/subjects`：
+  新增 `listSubjects()` + `SubjectInfo`/`SubjectsResponse` 类型、纯函数 `toSubjectOptions()`（字典序派生）
+  与 `useSubjects()` hook，5 处一律改 Select/展示消费该 hook。守卫 `test_subject_source.py` 前端普查
+  由「登记 4 处数组」翻转为「通用学科字面数组零命中、2 处后端白名单镜像豁免」
+  （`BACKEND_WHITELIST_ARRAYS`）；前端新增 `tests/subjects.test.ts`（Select 数据源 = mock `/api/subjects`
+  派生，靶：改回硬编码 → 红）。**口径随盘上裁定两处（决策人 AskUserQuestion，待审核方确认）**：
+  ① R2「TSV 补第 10 科（科学）」作废——科学仅小学内容（grade 1–6，无初中 7–9），
+  `docs/templates/topics_junior.tsv` 保持 9 科（= seed 全部初中学科）不补，「9 vs 10」作作用域差异
+  （初中转录目录 vs 全学段 /api/subjects）记录不修；② R1「7 处一律 /api/subjects」收窄为「5 处通用清单」，
+  LocalSeedPage（`LOCAL_SUBJECTS` 语文/化学）与 RecitationsPage IMPORT（`MEMORY_SUBJECTS` 背诵导入白名单）
+  两处后端白名单本票不动、留待 §7 第 32 条欠账统一收编。验证：后端零改动（`wengu-api/app/**` diff 全空）、
+  全量 `pytest -q` **1079 passed**（P8-1 基线不变，仅守卫断言翻转）、`ruff check --no-cache .` 全仓绿、
+  前端 `node --test` **94/0**（92 + 新增 2）、`tsc --noEmit` 绿；靶 1/3 各 RED→GREEN（字节还原）。
+  残留：LocalSeedPage / RecitationsPage IMPORT 两处白名单仍硬编码（等后续票）；BankPage 本就动态、
+  无需改动（卡面「7 处/7 文件」计数有误）。
+
 - **P8-1 学科清单单一真源·后端（读接口 + 受控校验 + 守卫；零迁移零新依赖零前端改动）**（2026-12-03，**PR #90 → main `89db54f`**（squash；交付 `46c4fdd`；基线 `origin/main` `4c97890` 实取复核）：
   学科清单此前在 7 处各自写死/自由文本，且 TSV 9 科 vs seed 10 科。本票按 D01=A 立**单一真源**：
   R1 新增 `GET /api/subjects`（孩子可读免 PIN）返回 `{subjects:[{name,topic_count,in_scope_count,
