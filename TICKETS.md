@@ -5328,6 +5328,99 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
   卡面与盘上不符**以盘上为准并上报**；**凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并
   写入留痕**（§7 第 32 条）。
 
+### P8-5 破坏性端点门禁：三 DELETE 挂 require_parent + 删 /api/attempts 清空端点 + 守卫（后端为主；零迁移）
+
+- **状态**：**已落盘待投**（2026-12-03 决策人过目后授权「落盘」；投单块见 `docs/tooling/qoder-build-plan.md` 末尾；对外投单仍待「推」后生成投单包）。
+- **需求出处**：S1（三个 DELETE 无 `require_parent`、清空按钮不受 `unlocked` 门控、
+  `/api/attempts` 清空"有端点没入口"）、D04=A 全收（破坏性端点统一收家长区 + 删端点 + 守卫）。
+- **依赖**：无（P8-6 家长页是"按钮移家长区"的完整落位，本票先做门禁与前端门控，见 R3）。
+- **盘上实读（2026-12-03 审核方实取；投单时施工方须复取）**：
+  ① 三个破坏性端点全部**无 `require_parent`**（`api/practice.py` 与 `api/attempts.py` 全文
+     `require_parent` 计数 **0**）：`DELETE /api/practice`（practice.py:371）、
+     `DELETE /api/practice-records`（practice.py:246，前端零调用的别名）、
+     `DELETE /api/attempts`（attempts.py:186，前端零调用，docstring"被复习排期引用的行保留"）。
+  ② `require_parent` 机制在 `api/session.py:74`（签名 cookie 无效/过期即 403），三个路由均可
+     按现有模式挂（路由级 `dependencies=[Depends(require_parent)]` 或端点级，与 recitations.py
+     六写端点同型）。
+  ③ 前端 `RecordsPage.tsx`：无 `useParentSession`/`unlocked`（grep 0 命中）；
+     "清空练习记录"按钮（:301-309）+ 确认弹窗（:406-427）→ `clearPractice()` → `DELETE /api/practice`；
+     `endpoints.ts:782` 唯一前端 DELETE 调用。
+  ④ **取证欠账已结**：D04 的"清空 attempts 后掌握度不变"由审核方在隔离副本实测
+     （deleted=4/kept=1、learning_events 20→20、看板/日历/掌握度/毕业/统计五组快照逐字不变），
+     已随 P8-1 合并留痕登 §7 第 32 条——删 attempts 明细不影响任何派生结论。
+  ⑤ 测试连带实取：既有集成测试**直接调**三个 DELETE——
+     `test_mistakes_api.py`（/api/practice-records）、`test_practice_api.py`（/api/practice）、
+     `test_reviews_api.py`（/api/attempts）——挂门禁后这些调用需带家长解锁夹具（连带必改，
+     吸取第 48/52 次教训提前列入）。
+  ⑥ 基线：后端全量 **1084**、前端 `node --test` **109/0**、ruff 绿、docs 守卫 13、EOL 6；
+     head `44f294f`、23 表。
+- **口径裁定（D04=A 已确认，不要重开）**：
+  1. **R1 三 DELETE 挂 `require_parent`**：`DELETE /api/practice`、`DELETE /api/practice-records`、
+     `DELETE /api/attempts` 三端点挂门禁；未解锁 403（detail 与现有家长区文案同型）。
+  2. **R2 删 `DELETE /api/attempts` 端点**（D04=A 子问裁定"删端点"）：删除路由 + `AttemptClearResponse`
+     模型 + `clear_attempts` 函数；**不删** `attempts` 表与任何数据；连带删除/调整引用它的测试
+     （⑤ 实取：test_reviews_api 中对该端点的调用用例）。**"被复习排期引用的行保留"逻辑随端点
+     退役一并消失**——排期外键约束本身仍由 DB 层保护。
+  3. **R3 前端门控（"移家长区"的过渡态）**：RecordsPage 引入 `useParentSession`，
+     "清空练习记录"按钮与确认弹窗**仅家长解锁后渲染**（未解锁不渲染按钮，与 RecitationsPage
+     维护区同型）；完整"移家长区"落位归 P8-6，本票卡面写明过渡态。
+  4. **R4 守卫（新文件 `tests/unit/test_destructive_endpoints.py`）**：
+     a. **破坏性端点普查**：`wengu-api/app/api/**` 内所有 `@router.delete` 端点必须挂
+        `require_parent` 或在白名单内逐个列名（白名单 = 归孩子区的 DELETE，如有），
+        新增未挂门禁的 DELETE → 红（AGENTS §8「状态类票必改清单」的反向守卫）；
+     b. 三端点 403 断言：未解锁调三个 DELETE → 403（存在性断言防空集）；
+     c. `/api/attempts` DELETE 端点不存在断言（调它 → 404；防"只删前端不删后端"）。
+  5. **R5 零改动面**：`migrations/**`、`requirements.txt`、`docs/templates/**`、四份部署指引、
+     两处白名单镜像、`wengu-web/src` 除 RecordsPage 外 diff 全空；**不放行任何新的破坏性端点**。
+- **任务**：A) 实现 R1/R2（后端）；B) R3（前端门控）；C) R4 守卫 + 既有测试连带修正
+  （解锁夹具，仅 setup 改动不改断言）；D) 治理留痕五件（`docs/STATUS.md` 交付区**新增本票条目
+  含 PR→SHA 锚点** + 头部快照行 + 指针句、`CHANGELOG.md` 条目、`TICKETS.md` 状态行、
+  `docs/tooling/qoder-build-plan.md` 投单块与交付补记）。
+- **DoD（运行态证据；每条都要有"因不 X 而红"的靶）**：
+  1. 零改动面 diff 全空（R5 清单）；后端全量 `pytest -q` = 基线 1084 ± 连带调整数（实取并解释）；
+     head/表数不变；ruff 全仓绿；EOL 6、docs 守卫 13 不受牵连。
+  2. 三端点未解锁 → 403；解锁后 → 原 200/行为不变（靶：删任一端点的门禁 → 红）。
+  3. `/api/attempts` DELETE → 404（靶：端点残留 → 红）。
+  4. 前端：未解锁时 RecordsPage 无"清空练习记录"按钮（node 断言 RecordsPage 含
+     `unlocked` 门控渲染；靶：门控删除 → 红）。
+  5. 守卫普查：`@router.delete` 全量清单 == 挂门禁清单 ∪ 白名单（靶：伪造一个无门禁新
+     DELETE → 红）。
+  6. 既有集成测试连带：三文件的 DELETE 调用改走解锁夹具后全绿
+     （靶：夹具缺失 → 403 红——即挂门禁生效的反证）。
+  7. 前端 `node --test` = 109 + 新增数；`tsc --noEmit` 0；CR 普查 branch tree 违规 0。
+  8. 改动文件 LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表各 RED→GREEN + 字节还原 SHA-256 一致 +
+     「审核方需复核的点」+ 真机/CDP 截图（未解锁无按钮、解锁后有按钮且可用、403 报错文案；
+     并入人工验收五单并一清单）。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 删任一 DELETE 门禁 | 红 | R1 + DoD2 |
+  | 2 | /api/attempts 端点残留 | 红 | R2 + DoD3 |
+  | 3 | 前端门控删除 | 红 | R3 + DoD4 |
+  | 4 | 伪造无门禁新 DELETE | 红 | R4a + DoD5 |
+  | 5 | 既有测试不补解锁夹具 | 红 | R1 + DoD6 |
+  | 6 | 静默保留 attempts 表/数据 | 红 | R2"不删表"+ 零改动面（diff 证明） |
+  | 7 | 〔不列靶〕清空按钮是否该进 P8-6 家长页 | — | ③ 兜底：P8-6 落位人工评审 |
+  | 8 | 〔不列靶〕403 文案观感 | — | ③ 兜底：截图人工验收 |
+- **必改清单（含连带，吸取第 48/52/54 次教训）**：`wengu-api/app/api/practice.py`、
+  `wengu-api/app/api/attempts.py`（删端点）、`wengu-api/tests/integration/test_practice_api.py`、
+  `wengu-api/tests/integration/test_mistakes_api.py`、
+  `wengu-api/tests/integration/test_reviews_api.py`（解锁夹具连带）、
+  `wengu-api/tests/unit/test_destructive_endpoints.py`（新守卫）、
+  `wengu-web/src/pages/RecordsPage.tsx`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、
+  `docs/tooling/qoder-build-plan.md`。**明确不改**：`migrations/**`、`requirements.txt`、
+  `docs/templates/**`、四份部署指引、两处白名单镜像、`attempts` 表与数据、`QuizTopicPicker`、
+  其余测试文件。
+- **禁止**：删 `attempts` 表/数据（端点退役 ≠ 数据清理）；给端点挂"可选门禁"或新开关；
+  顺手做 P8-6 家长页；顺手收编 MEMORY_SUBJECTS 欠账（归 P8-30）；迁移；新依赖；`--skip`/`xfail`。
+- **残留风险（交付如实报）**：`DELETE /api/practice-records` 是前端零调用的别名端点，
+  挂门禁保留（防外部直接调用）；"清空练习记录"进家长页完整落位归 P8-6；未列白名单的
+  孩子区 DELETE 若盘上存在，守卫白名单按实取补——先上报再定，不得自行放行。
+- **投单纪律**：`git fetch origin; git switch -c feat/p8-5-gates origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件）；卡面与盘上不符**以盘上为准并上报**；
+  **凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并写入留痕**（§7 第 32 条）。
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。

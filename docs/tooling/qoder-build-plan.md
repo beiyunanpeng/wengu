@@ -6906,3 +6906,52 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   时间戳（如 RecordsPage `toLocaleString`）一并升到 sub（1px 无害，清单已列）；DoD9 六张截图（三档各一
   正文页、大字档前后对比、rem 缩放、compact-xs 审计前后、窄屏 360/412）属 headless/真机人工验收，
   与 P7-1/P8-2/P8-3/P8-7 **四单并一**。
+
+---
+
+### P8-5 投单（2026-12-03 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】无（P8-6 家长页是"按钮移家长区"的完整落位，本票先做门禁与前端门控，见 R3）。
+【任务】A) 实现 R1/R2（后端）；B) R3（前端门控）；C) R4 守卫 + 既有测试连带修正
+  （解锁夹具，仅 setup 改动不改断言）；D) 治理留痕五件（`docs/STATUS.md` 交付区**新增本票条目
+  含 PR→SHA 锚点** + 头部快照行 + 指针句、`CHANGELOG.md` 条目、`TICKETS.md` 状态行、
+  `docs/tooling/qoder-build-plan.md` 投单块与交付补记）。
+【DoD】1. 零改动面 diff 全空（R5 清单）；后端全量 `pytest -q` = 基线 1084 ± 连带调整数（实取并解释）；
+     head/表数不变；ruff 全仓绿；EOL 6、docs 守卫 13 不受牵连。
+  2. 三端点未解锁 → 403；解锁后 → 原 200/行为不变（靶：删任一端点的门禁 → 红）。
+  3. `/api/attempts` DELETE → 404（靶：端点残留 → 红）。
+  4. 前端：未解锁时 RecordsPage 无"清空练习记录"按钮（node 断言 RecordsPage 含
+     `unlocked` 门控渲染；靶：门控删除 → 红）。
+  5. 守卫普查：`@router.delete` 全量清单 == 挂门禁清单 ∪ 白名单（靶：伪造一个无门禁新
+     DELETE → 红）。
+  6. 既有集成测试连带：三文件的 DELETE 调用改走解锁夹具后全绿
+     （靶：夹具缺失 → 403 红——即挂门禁生效的反证）。
+  7. 前端 `node --test` = 109 + 新增数；`tsc --noEmit` 0；CR 普查 branch tree 违规 0。
+  8. 改动文件 LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表各 RED→GREEN + 字节还原 SHA-256 一致 +
+     「审核方需复核的点」+ 真机/CDP 截图（未解锁无按钮、解锁后有按钮且可用、403 报错文案；
+     并入人工验收五单并一清单）。
+【蕴含表】| # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 删任一 DELETE 门禁 | 红 | R1 + DoD2 |
+  | 2 | /api/attempts 端点残留 | 红 | R2 + DoD3 |
+  | 3 | 前端门控删除 | 红 | R3 + DoD4 |
+  | 4 | 伪造无门禁新 DELETE | 红 | R4a + DoD5 |
+  | 5 | 既有测试不补解锁夹具 | 红 | R1 + DoD6 |
+  | 6 | 静默保留 attempts 表/数据 | 红 | R2"不删表"+ 零改动面（diff 证明） |
+  | 7 | 〔不列靶〕清空按钮是否该进 P8-6 家长页 | — | ③ 兜底：P8-6 落位人工评审 |
+  | 8 | 〔不列靶〕403 文案观感 | — | ③ 兜底：截图人工验收 |
+【必改清单】`wengu-api/app/api/practice.py`、
+  `wengu-api/app/api/attempts.py`（删端点）、`wengu-api/tests/integration/test_practice_api.py`、
+  `wengu-api/tests/integration/test_mistakes_api.py`、
+  `wengu-api/tests/integration/test_reviews_api.py`（解锁夹具连带）、
+  `wengu-api/tests/unit/test_destructive_endpoints.py`（新守卫）、
+  `wengu-web/src/pages/RecordsPage.tsx`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、
+  `docs/tooling/qoder-build-plan.md`。**明确不改**：`migrations/**`、`requirements.txt`、
+  `docs/templates/**`、四份部署指引、两处白名单镜像、`attempts` 表与数据、`QuizTopicPicker`、
+  其余测试文件。
+【禁止】删 `attempts` 表/数据（端点退役 ≠ 数据清理）；给端点挂"可选门禁"或新开关；
+  顺手做 P8-6 家长页；顺手收编 MEMORY_SUBJECTS 欠账（归 P8-30）；迁移；新依赖；`--skip`/`xfail`。
+【投单纪律】`git fetch origin; git switch -c feat/p8-5-gates origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件）；卡面与盘上不符**以盘上为准并上报**；
+  **凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并写入留痕**（§7 第 32 条）。
