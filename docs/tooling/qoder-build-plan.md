@@ -6401,3 +6401,62 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   **新纪律（出处 §7 第 31 条）**：凡自证 / 元断言，出卡或出指示时必须自带"在什么变异下必须红"，
   且审核方自己先在盘上跑一遍再发。**自证天花板定性**：删掉自证块本身仍全绿属源码级自证的固有
   极限（兜底只能是 git 历史与评审），非返工点；哨兵函数式解决的是重构误红与语义真实，留作注意项。
+
+---
+
+### P8-1 投单（2026-12-03 登记；完整卡见 TICKETS.md Phase 8）
+
+【任务】A) 实现 R1/R2；B) 新守卫 R3；C) 治理留痕五件
+  （`docs/STATUS.md` 交付区**新增本票条目含 PR→SHA 锚点** + 头部快照行 + 指针句、
+  `CHANGELOG.md` 条目、`TICKETS.md` 状态行、`docs/tooling/qoder-build-plan.md` 投单块与交付补记）。
+【DoD】1. 零改动面 diff 全空（R4 清单）；head 与表数不变。
+  2. `GET /api/subjects` 实取 == 夹具三源并集；插第 11 科后立即出现（靶：把端点改成
+     硬编码 10 科列表 → 红）。
+  3. 背诵/课表/事件写入第 11 科 → 201；写入"英文"→ 422 `subject_not_in_source`
+     （靶：删校验 → 红；靶：校验集合改硬编码 → 第 11 科 422 红）。
+  4. 历史自由文本行**不被改动**：夹具预置一条 subject="英文" 旧行，跑校验路径后该行逐字不变
+     （靶：顺手归一 → 红）。
+  5. 守卫空集三件：三源存在性断言删任一源 → 红；并集断言改交集 → 红。
+  6. 全量 `pytest -q` = 基线 + 新增数（实取）；`ruff check --no-cache .` 全仓绿；
+     前端 `node --test` 条数不变（92）。
+  7. 改动文件 LF/UTF-8/无 BOM；`test_repo_eol.py` 6 passed 不受牵连。
+  8. 交付贴 DoD 输出 + 蕴含表各 RED→GREEN + 字节还原 SHA-256 一致 + 「审核方需复核的点」。
+【蕴含表】| # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 端点硬编码 10 科 | 红 | R1 派生 + DoD2 |
+  | 2 | 插第 11 科不出现 | 红 | R1 + DoD2 |
+  | 3 | 删写入校验 | 红 | R2 + DoD3 |
+  | 4 | 校验集合硬编码 | 红 | R2 同一函数 + DoD3 |
+  | 5 | 顺手归一历史行 | 红 | D01=A + DoD4 |
+  | 6 | 三源存在性断言删除 | 红 | R3a 空集纪律 + DoD5 |
+  | 7 | 〔不列靶〕前端 7 处何时清零 | — | ③ 兜底：P8-2 翻转断言 + 人工评审 |
+【必改清单】`app/api/subjects.py`（新）、`app/api/seed.py`（复用尺，仅抽取不改动语义）、
+  `app/services/recitation.py`、`app/api/schedule.py`、`app/api/recitations.py`（事件学科校验入口）、
+  `tests/unit/test_subject_source.py`（新）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、
+  `docs/tooling/qoder-build-plan.md`。**明确不改**：`wengu-web/**`、`migrations/**`、
+  `requirements.txt`、`docs/templates/**`（TSV 归 P8-2）、四份部署指引、其余测试文件。
+【禁止】第二份学科清单；历史行归一；前端改动；迁移；新依赖；守卫里 subprocess 跑 git
+  （普查守卫用 pathlib 读文件，不跑 git）；`--skip`/`xfail`。
+【投单纪律】`git fetch origin; git switch -c feat/p8-1-subject-source origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对贴清单（越界即停）；卡面与盘上不符以盘上为准并上报。
+
+### P8-2 投单（2026-12-03 登记；完整卡见 TICKETS.md Phase 8）
+
+【依赖】**P8-1 已合并**（契约 `GET /api/subjects` 存在）；未合并不得投本票。
+【任务】A) 7 处收编；B) TSV 补行 + 行尾守卫；C) 守卫翻转；D) 治理留痕五件（同 P8-1 格式，
+  STATUS 交付区新增条目含 PR→SHA）。
+【DoD】1. 7 处 grep 学科字面数组零命中（靶：任一处留字面 → 红）。
+  2. TSV 10 科且与 seed 第 10 科同名（靶：改错名 → 红）；行尾 CRLF 保持
+     （靶：转 LF → `test_repo_eol.py` 红）。
+  3. 前端 `node --test` 新增断言：Select 数据源 = mock `/api/subjects`（靶：改回硬编码 → 红）。
+  4. 后端全量条数 = P8-1 合并后基线（本票零后端改动，diff 证明 `wengu-api/app/**` 空）。
+  5. 真机/CDP 截图：7 处下拉均出现第 10 科（人工验收清单，含窄屏 360/412）。
+  6. 治理留痕五件齐；LF/UTF-8/无 BOM（TSV 豁免除外）。
+【蕴含表】靶 1/2/3 各 RED→GREEN；靶 4 为"零改动面"不列靶（③ 兜底 diff 证明）；
+  靶 5 人工不列靶（③ 兜底）。
+【必改清单】7 个前端文件 + `docs/templates/topics_junior.tsv` + 生成脚本（若复用则不改）+
+  `tests/unit/test_subject_source.py`（翻转）+ 前端测试文件 + 治理五件。
+  **明确不改**：`wengu-api/app/**`、`migrations/**`、`CategoryPicker.tsx`（归 P8-3）。
+【禁止】顺手改 CategoryPicker；顺手加副标题；TSV 转 LF；重跑覆盖含策展键文件。
+【投单纪律】同 P8-1（分支 `feat/p8-2-subject-frontend`）。
