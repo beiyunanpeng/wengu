@@ -7001,3 +7001,10 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **第 55 次审核方卡面缺陷**（§7 第 36 条）：R4c「404」未实读 FastAPI 405 行为；卡面⑤连带判定失准（test_mistakes_api 零改动误列为连带、recordsPage.test.ts 漏列）。
 - **裁定四条**：405 口径接受；image 删除端点批准留孩子区（不挂家长门禁）；别名端点保留；test_reviews_api 用例删除接受（formula_fallback 6 处 replayed 断言覆盖，抽查属实）。
 - **对施工方的核验结论**：交付 11 文件与白名单一致；四处「纯事实修正」上报合规；断言漏口属实现侧盲区、由审核方换靶发现并折入补强，不记施工方。
+
+### P8-5 合并留痕（2026-12-04，审核方执行）
+
+- **PR #95 → squash `b385a8a`**（mergedAt 2026-12-03T23:02:18Z；交付 `c4bb175` + 折入 `ea5ea3b`；基线 `09ca9a4`）。合并前逐 job 实查 CI 三 job 全绿（api 5m59s / web 21s / transcribe 8s）；`gh pr view --json mergeCommit` 实查 SHA。远端分支经 `gh api -X DELETE` 删除，`ls-remote` 复核只剩 main。
+- **本地同步实录**：`switch main` 与 `reset` 的过程性清理两次被安全删除钩子拦（目标均为 git 内部 AUTO_MERGE / 不存在路径 ENOENT）——每次先只读核查 HEAD/工作区实际状态，再经「工作区 diff origin/main 仅两 untracked 新文件、`git show origin/main:…` 与磁盘逐字一致」证明后完成无损 reset；最终 main = `b385a8a`、工作区归零、本地交付分支 `-D`。
+- **留痕双写清单（本提交）+ 欠账如实记**：STATUS 快照/基线/全量三行翻 P8-5 已合并 + 交付区 P8-5 条目头 + 指针句；CHANGELOG P8-5 PR→SHA；TICKETS P8-5 状态行；本块。**审核方自查发现并补齐两处留痕欠账**：① P8-4 留痕当时只落了 CHANGELOG/TICKETS/build-plan 三件，STATUS 快照/基线/全量/交付区四处因脚本中断未写回（当时报告有误）——本轮已全部补齐，并顺带修复 P8-3 留痕弄丢的段间分号；② 教训固化：留痕脚本必须**每文件即时写回 + 幂等锚点**，报告前逐处 grep 验证实际落盘。
+- **下一张**：P8-6（导航命名三改 + 家长组加设置 + 家长页路由壳）= 第 1 批收官票；P8-5 含 RecordsPage 前端门控，合并后需 `deploy-local.ps1 -Rebuild` 验证解锁按钮行为。

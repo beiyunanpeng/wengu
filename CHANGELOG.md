@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-5 破坏性端点门禁：三 DELETE 挂 require_parent + 删 /api/attempts 清空端点 + 守卫（后端为主；零迁移）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-5-gates` 待审核方合并）：
+- **P8-5 破坏性端点门禁：三 DELETE 挂 require_parent + 删 /api/attempts 清空端点 + 守卫（后端为主；零迁移）**（2026-12-04，**PR #95 → main `b385a8a`**（squash；交付 `c4bb175` + 审核方折入 `ea5ea3b`；基线 `09ca9a4`；CI 三 job 全绿 api 5m59s / web 21s / transcribe 8s）：
   三个破坏性端点此前无 `require_parent`（孩子可直接清空加练/作答明细）。本票 D04=A：R1 `DELETE /api/practice`
   与 `DELETE /api/practice-records` 挂 `require_parent`（未解锁 403）；R2 删 `DELETE /api/attempts` 端点 +
   `AttemptClearResponse` 模型 + `clear_attempts` 函数（**不删 attempts 表与数据**，「被复习排期引用的行保留」
