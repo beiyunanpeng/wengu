@@ -210,6 +210,14 @@ export interface ReviewCalendarPlanned {
   kind: ReviewTask;
   overdue: boolean;
   completed: boolean;
+  subject: string | null;
+  problem_text: string | null;
+}
+
+export interface ReviewCalendarEvent {
+  title: string;
+  kind: CalendarKind;
+  subject: string | null;
 }
 
 export interface ReviewCalendarDone {
@@ -222,6 +230,7 @@ export interface ReviewCalendarDay {
   date: string;
   planned: ReviewCalendarPlanned[];
   done: ReviewCalendarDone[];
+  events: ReviewCalendarEvent[];
 }
 
 export interface ReviewCalendarResponse {

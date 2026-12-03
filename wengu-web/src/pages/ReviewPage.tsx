@@ -13,7 +13,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   FORMULA_FALLBACK_MESSAGE,
@@ -46,6 +46,8 @@ import PomodoroTimer from "../components/PomodoroTimer";
 import QuizQuestionCard from "../components/QuizQuestionCard";
 import QuizTopicPicker from "../components/QuizTopicPicker";
 import ScheduleBrief from "../components/ScheduleBrief";
+import { toISODate } from "../lib/dates";
+import { parseReviewDate } from "../lib/reviewDate";
 import { useParentSession } from "../parent/ParentSession";
 
 const TASK_LABELS: Record<ReviewTask, string> = {
@@ -84,6 +86,9 @@ function taskInstruction(item: DueReviewItem): string {
 export default function ReviewPage() {
   const navigate = useNavigate();
   const { unlocked: parentUnlocked } = useParentSession();
+  const [searchParams] = useSearchParams();
+  const reviewDate = parseReviewDate(searchParams.get("date"));
+  const isProjected = reviewDate !== toISODate(new Date());
   const [due, setDue] = useState<DueReviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,10 +120,10 @@ export default function ReviewPage() {
     useState<RecitationDueResponse | null>(null);
 
   useEffect(() => {
-    getDueRecitations()
+    getDueRecitations(reviewDate)
       .then(setRecitationDue)
       .catch(() => setRecitationDue(null));
-  }, []);
+  }, [reviewDate]);
 
   async function loadFocus() {
     try {
@@ -138,7 +143,7 @@ export default function ReviewPage() {
       setLoading(true);
     }
     try {
-      setDue(await getDueReviews());
+      setDue(await getDueReviews(reviewDate));
       setError(null);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -150,7 +155,7 @@ export default function ReviewPage() {
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [reviewDate]);
 
   function removeDue(scheduleId: number) {
     setDue((previous) =>
@@ -411,6 +416,12 @@ export default function ReviewPage() {
           </Button>
         </Group>
       </Group>
+
+      {isProjected && (
+        <Alert color="blue" variant="light" title={`正在查看 ${reviewDate} 的队列`}>
+          这是投影日期（非今天）：来自复习日历的「去复习」跳转，查看当天到期任务。
+        </Alert>
+      )}
 
       {focusError && (
         <Text size="xs" c="red">

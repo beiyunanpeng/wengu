@@ -6644,3 +6644,36 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   `git diff --name-only` 核对贴清单（越界即停，白名单 12 文件）；卡面与盘上不符**以盘上为准并上报**，
   不要硬凑；**凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认，不得只在施工方窗口裁定后落地**
   （§7 第 32 条）。
+
+---
+
+### P8-7 交付补记（2026-12-03，已投单待合并）
+
+- **分支**：`feat/p8-7-calendar-events`（基线 `origin/main` `cc14eb1` 实取复核）；改动 **13 文件**：
+  `wengu-api/app/services/calendar.py`、`wengu-api/app/api/reviews.py`、
+  `wengu-api/tests/unit/test_calendar_projection.py`（新）、`wengu-web/src/api/types.ts`（连带）、
+  `wengu-web/src/lib/reviewDate.ts`（新）、`wengu-web/src/pages/ReviewCalendarPage.tsx`、
+  `wengu-web/src/pages/ReviewPage.tsx`、`wengu-web/tests/reviewDate.test.ts`（新）、
+  `wengu-web/tests/presentation.test.ts`（连带）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、本文件。
+  零改动面（`migrations/**`、`requirements.txt`、`docs/templates/**`、`CategoryPicker.tsx`、课表页、
+  `services/review.py`、`services/subjects.py`、四份部署指引）diff 全空。
+- **实现**：R1 `build_calendar` 增 `calendar_events` 投影（`CalendarDay.events`，`{title,kind,subject}` 不含
+  note）；R2 `CalendarPlanned` 增 `subject`/`problem_text`（复用 `subject_for_topic`+`load_topics`，
+  UNASSIGNED→None；题干 outerjoin 当前版本 `MistakeVersion`，`truncate_problem_text` ≤60 字）；R3 前端日历格
+  事件徽标 + leave 标灰 + 选中日事件卡 + 计划行学科/题干；R4 `reviewDate.ts` 纯函数 + `ReviewPage` 读
+  `?date=` 透传 + 投影提示 + 日历「去复习」带 date。
+- **与卡面的偏差（如实上报）**：
+  ① **`types.ts` 未列必改清单**（连带项：响应模型新增 subject/problem_text/events 必须同步前端类型）；
+  ② **`presentation.test.ts` 未列必改清单**（连带项：新增 size= 声明使 P7-1 普查 332→341 机械漂移，
+  纯事实修正非改口径）；
+  ③ **`endpoints.ts` 卡面写「due 调用透传 today」实为已支持**——`getDueReviews`/`getDueRecitations` 均已有
+  `today` 参数（盘上实读），本票零改动，白名单该项作废。
+- **验证**：全量 `pytest -q` = **1084 passed**（1079 + 5）、`ruff check --no-cache .` 全仓绿、前端
+  `node --test` **99/0**（94 + 5）、`tsc --noEmit` 绿、`test_repo_eol.py` 6 passed、docs 守卫 13；
+  蕴含表靶 1–7 各 RED→GREEN（字节还原）：删事件投影 / note 泄漏进 title / 映射不到丢行 / 截断阈值 60→59 /
+  calendar 另建映射 dict / getDueReviews 不传 reviewDate / 去复习回裸 navigate，逐靶单独见红。
+  本机 `data/app-config.json` 污染按 §7 第 32 条口径：临时移开后全量验证并 sha256 前后一致（`4e5eafbd…`）。
+- **残留（交付如实报）**：done 侧仍全量扫 9 类事件（R1 台账慢点，不修）；历史日期 `exam_today` 反映
+  「该日有无 exam」而非当年放宽结果（投影不重放）；`?date=` 越界值由后端 422 兜底；DoD8 四张截图（日历格
+  考试徽标、未分科行、?date= 投影提示、leave 标灰 + 窄屏 360/412）属 headless/真机人工验收，本机未跑，
+  与 P7-1 十三项、P8-2 DoD5 并单。

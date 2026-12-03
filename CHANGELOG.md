@@ -9,6 +9,26 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-7 日历硬事件投影 + 计划行学科/题干 + /review?date= 参数面（消费 P8-1 口径；零迁移零后端改动面外）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-7-calendar-events` 待审核方合并）：
+  考试日放宽复习上限此前在日历上「看不见」。本票：R1 `build_calendar` 增硬事件投影（`CalendarDay.events`，
+  `{title,kind,subject}` **不含 note**——备注可含个人信息）；R2 计划行 `CalendarPlanned` 增
+  `subject`/`problem_text`（学科复用 `services.subjects.subject_for_topic`+`load_topics` 唯一口径，
+  映射不到 → `None` 前端显示「未分科」；题干取当前版本、服务端 `truncate_problem_text` 截断 ≤60 字，
+  >60 取前 59 字 + `…`）；R3 前端日历格事件徽标（exam 红/competition 黄/leave 灰/other 蓝，
+  有 leave 的日期「N 道」标灰）、选中日详情卡列事件（标题+学科无 note）、计划行学科徽标 + 题干截断；
+  R4 `ReviewPage` 经 `useSearchParams` 读 `date`，纯函数 `lib/reviewDate.ts` 解析校验（非法/空/越界年
+  回今天），透传 `getDueReviews`/`getDueRecitations`，非今日页头显示投影提示，日历「去复习」改
+  `navigate(/review?date=<选中日>)`。新守卫 `tests/unit/test_calendar_projection.py`（5 条：截断两侧字面
+  60/61、唯一映射来源、事件投影 + note 隐私、未分科 None、题干截断）与 `tests/reviewDate.test.ts`
+  （5 条：parseReviewDate 合法/非法 + 去复习 URL 含 date= + 透传 + 投影提示条件）。**连带项（卡面必改清单
+  漏列，如实上报）**：`wengu-web/src/api/types.ts`（响应模型新字段须同步前端类型）、
+  `wengu-web/tests/presentation.test.ts`（新增 size= 声明使 P7-1 普查 332→341，机械计数漂移）；
+  `endpoints.ts` 卡面写「透传 today」实为**已支持**（`getDueReviews`/`getDueRecitations` 均已有 today 参数），
+  零改动。验证：全量 `pytest -q` **1084 passed**（1079 + 5）、`ruff check --no-cache .` 全仓绿、
+  前端 `node --test` **99/0**（94 + 5）、`tsc --noEmit` 绿、`test_repo_eol.py` 6 passed、docs 守卫 13；
+  蕴含表靶 1–7 各 RED→GREEN（字节还原）。残留：done 侧仍全量扫 9 类事件；历史日期 `exam_today` 反映
+  「该日有无 exam」而非当年放宽结果（投影不重放）；`?date=` 越界由后端 422 兜底。
+
 - **P8-2 前端学科收编（消费 P8-1 契约；零迁移零后端改动）**（2026-12-03，**PR #91 → main `a6c8106`**（squash；交付 `aa9198f` + 审核方折入 `a3d7427`；基线 `e340d69`；CI 三 job 全绿 api 5m49s / web 19s / transcribe 9s）：
   前端学科清单此前 5 处写死/自由文本（ImportPage / SetupPage 数组、RecitationsPage 手填 TextInput、
   SchedulePage 科目与日历事件 TextInput）。本票按 P8-1 契约把它们统一收编到 `GET /api/subjects`：
