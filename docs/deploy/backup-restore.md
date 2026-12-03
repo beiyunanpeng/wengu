@@ -26,6 +26,9 @@ inbox/                   # 监听目录里尚未处理的转录 JSON（若存在
 - 备份**不包含**：仓库里的 `seeds/data`（随代码分发）、`data/.session_secret`（本机密钥）、
   仓库根 `config/app-config.json`（仅兼容回退路径；真源已移到 `<data>/app-config.json` 并进包）、
   `data/ai-cache`、`data/ai-raw`（v2.5 已退役的旧缓存，不再产生）。
+  退役缓存目录本就不进包；2026-12-03 已把两处的历史残留（原生与 Docker 部署位置共 104 个
+  含题目全文的 JSON）经系统回收站可回收清理——若在老安装上仍见到 `data/ai-cache` /
+  `data/ai-raw`，属同类残留，可直接删除目录，不影响任何功能（代码零引用）。
 - 恢复后家长 PIN 沿用备份库里的 `user_role`；`data/.session_secret` 保留本机现有文件，
   因此恢复前后已解锁的浏览器会话仍可继续使用（如需强制失效，删掉该文件重启即可）。
 

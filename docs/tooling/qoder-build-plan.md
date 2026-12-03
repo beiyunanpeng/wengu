@@ -6555,3 +6555,23 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   （等后续票统一收编 `LOCAL_SUBJECTS`/`MEMORY_SUBJECTS`）；真机/CDP 截图 7 处下拉含第 10 科（DoD5）
   属人工验收，本机未跑（headless 视口截图未做），留待审核方/真机。
 
+### P8-2 审核方折入块（2026-12-03，随交付分支追加提交；卡体修订真源 = TICKETS.md P8-2 修订版）
+
+- **触发**：交付报告两处口径裁定（TSV 保持 9 科 / R1 收窄 5 处）标注"待审核方确认入留痕"，
+  按 §7 第 32 条渠道纪律，审核方复核追认后把裁定写回卡体（原卡 R1/R2/DoD/蕴含表为旧口径，
+  已在 TICKETS.md 就地修订，修订理由与**第 51 次卡面缺陷**记于 §7 第 33 条）。
+- **审核方复验摘要（不采信自报）**：全量 1079 宿主机复跑闭合；换靶两枚新靶各自见红后字节还原
+  （SetupPage 注入 `const SUBJECTS` → 普查守卫红；`BACKEND_WHITELIST_ARRAYS` 删豁免条目 → 红）；
+  TSV 直读 1268 CRLF / 0 LF-only、diff 空；两处白名单常量逐字未动（前端真名 `SUBJECTS` /
+  `IMPORT_SUBJECTS`，报告中所写 `LOCAL_SUBJECTS`/`MEMORY_SUBJECTS` 为后端镜像源名）；
+  前端 94/0、守卫 6/6、docs_current_state 13 passed、CR 全仓普查 377 文件违规 0
+  （替代 git-subprocess 用例的环境性假红）。
+- **追认裁定**：① 科学 269 点全部 grade 1–6（生产库只读逐科统计），初中转录目录补小学内容即错域
+  → TSV 保持 9 科，D02=A 被取代（记录不删）；② 白名单镜像改消费 `/api/subjects` 会让下拉出现
+  后端必 422 的选项 → 本票不动，根治 = **P8-30**（已排入 Phase 8 表）。
+- **随折入的治理改动文件**：`TICKETS.md`（P8-2 卡体修订 + Phase 8 表加 P8-30 行 + 登记块注记）、
+  `docs/STATUS.md`（快照行、交付区复验句、§7 第 33 条）、`CHANGELOG.md`（复验句）、
+  `docs/deploy/backup-restore.md`（J3 清理记录行——审核方治理动作，不属施工方白名单，
+  依据 = J3 处置③经决策人"随折入办理"认可）。施工方交付提交（`aa9198f`）本身未越界。
+- **对施工方的核验结论**：交付 14 文件与白名单核对一致；后端零改动 diff 实取 0 行；偏差三条
+  如实上报且"先问后动"，符合渠道纪律首例，予以记录肯定。
