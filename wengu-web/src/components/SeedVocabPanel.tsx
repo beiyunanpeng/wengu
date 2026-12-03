@@ -136,7 +136,7 @@ export default function SeedVocabPanel() {
           >
             灌入课标词表
           </Button>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             {buttonHint}
           </Text>
         </Group>
@@ -172,7 +172,7 @@ export default function SeedVocabPanel() {
             当前档位为{gradeLabel}，可灌 {preview?.visible_total ?? 0} 条，
             已灌 {preview?.seeded_total ?? 0} 条。重复词会被跳过，已有条目不会覆盖。
           </Text>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             慢机可能需要一些时间；若等待超时，再点一次是安全的（幂等）。
           </Text>
           <Group justify="flex-end">

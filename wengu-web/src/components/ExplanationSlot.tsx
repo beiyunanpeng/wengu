@@ -77,24 +77,26 @@ export default function ExplanationSlot({ mistakeId }: { mistakeId: number }) {
                 )}
               </Group>
               <div>
-                <Text size="xs" c="dimmed" fw={600}>
+                <Text size="sub" c="dimmed" fw={600}>
                   原题
                 </Text>
-                <MathText text={detail.problem_text || "（题目文本缺失）"} />
+                <Text size="md" component="div">
+                  <MathText text={detail.problem_text || "（题目文本缺失）"} />
+                </Text>
               </div>
               <div>
-                <Text size="xs" c="dimmed" fw={600}>
+                <Text size="sub" c="dimmed" fw={600}>
                   划掉的错答
                 </Text>
                 <MathText text={detail.student_answer || "（空）"} />
               </div>
               <div>
-                <Text size="xs" c="dimmed" fw={600}>
+                <Text size="sub" c="dimmed" fw={600}>
                   卷面订正的正答
                 </Text>
                 <MathText text={detail.standard_answer || "（未提供）"} />
               </div>
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 批改与讲解在系统外完成（卷面红笔 + 拿不准找豆包/家长）。
                 系统不生成讲解、不调用模型，这里只回放卷面订正。
               </Text>

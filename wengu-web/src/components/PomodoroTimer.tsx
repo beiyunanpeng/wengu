@@ -207,7 +207,7 @@ export default function PomodoroTimer({
   return (
     <Stack gap={6}>
       {phase === "loading" && (
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           正在读取进行中的专注轮次…
         </Text>
       )}
@@ -266,7 +266,7 @@ export default function PomodoroTimer({
           >
             {phase === "done" ? "再专注一个" : "开始专注"}
           </Button>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             {phase === "done" && recordedMinutes !== null
               ? `已记录 ${recordedMinutes} 分钟番茄`
               : `可选 ${MIN_FOCUS_MINUTES}–${MAX_FOCUS_MINUTES} 分钟；放弃不打点`}
@@ -274,7 +274,7 @@ export default function PomodoroTimer({
         </Group>
       )}
 
-      <Text size="xs" c="dimmed">
+      <Text size="sub" c="dimmed">
         {phase === "running" && remaining === 0
           ? "时间已到，点「完成」才打点。"
           : "轮次存在服务端，刷新或换设备都接着走；不自动开始下一个，也不计入掌握度或打卡。"}

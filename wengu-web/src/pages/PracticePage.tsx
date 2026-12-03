@@ -228,13 +228,13 @@ export default function PracticePage() {
                 />
                 {(question.mode === "self_eval" || isFallback) && (
                   <Group gap="xs">
-                    <Text size="xs" c={isFallback ? "orange" : "dimmed"}>
+                    <Text size="sub" c={isFallback ? "orange" : "dimmed"}>
                       {isFallback
                         ? FORMULA_FALLBACK_MESSAGE
                         : "纸上完成，自评："}
                     </Text>
                     <Button
-                      size="compact-xs"
+                      size="compact-sm"
                       color="green"
                       variant={entry?.correct === true ? "filled" : "light"}
                       onClick={() => setVerdict(question.question_id, true)}
@@ -243,7 +243,7 @@ export default function PracticePage() {
                       做对了
                     </Button>
                     <Button
-                      size="compact-xs"
+                      size="compact-sm"
                       color="red"
                       variant={entry?.correct === false ? "filled" : "light"}
                       onClick={() => setVerdict(question.question_id, false)}
@@ -261,7 +261,7 @@ export default function PracticePage() {
                     >
                       {STATUS_LABELS[status.status].label}
                     </Badge>
-                    <Text size="xs" c="dimmed">
+                    <Text size="sub" c="dimmed">
                       {status.mode === "system" && !status.formula_fallback
                         ? "服务端判分"
                         : "学生自评"}
@@ -288,7 +288,7 @@ export default function PracticePage() {
               <Button onClick={() => void handleSubmit()} loading={busy}>
                 提交自评
               </Button>
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 公式题系统未判定，请在上面自评后提交；其余题已记录。
               </Text>
             </Group>
@@ -312,7 +312,7 @@ export default function PracticePage() {
               <Button onClick={() => void handleSubmit()} loading={busy}>
                 提交加练
               </Button>
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 留空的题会跳过；提交后只写练习记录。
               </Text>
             </Group>

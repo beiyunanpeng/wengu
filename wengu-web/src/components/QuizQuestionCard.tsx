@@ -94,12 +94,14 @@ export default function QuizQuestionCard({
         <Group justify="space-between" align="flex-start" wrap="wrap">
           <QuizQualityBadges question={question} />
           {index !== undefined && (
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               第 {index + 1} 题
             </Text>
           )}
         </Group>
-        <MathText text={question.prompt} />
+        <Text size="md" component="div">
+          <MathText text={question.prompt} />
+        </Text>
         {question.figure && <QuestionFigure svg={question.figure} />}
         {isChoice ? (
           <Stack gap={6}>

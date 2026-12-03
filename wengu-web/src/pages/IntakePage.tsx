@@ -40,7 +40,7 @@ const PAGE_SIZE = 50;
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <Card withBorder padding="sm" h="100%">
-      <Text size="xs" c="dimmed" fw={600} mb={6}>
+      <Text size="sub" c="dimmed" fw={600} mb={6}>
         {label}
       </Text>
       <MathText text={value || "（空）"} />
@@ -186,7 +186,7 @@ function DraftCard({
               </Badge>
             )}
           </Group>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             {draft.source_ref || draft.filename || "出处未知"}
             {draft.captured_at ? ` · ${draft.captured_at}` : ""}
           </Text>
@@ -205,7 +205,7 @@ function DraftCard({
         </Grid>
 
         <Group gap="xs" wrap="wrap">
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             建议来源：
             {draft.suggestion.source === "agent"
               ? "AI 转录建议（需你确认）"
@@ -255,7 +255,7 @@ function DraftCard({
               : null
           }
         />
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           选了主考点：到期时按该知识点检索同类题（有题就考、系统判分）；
           不选：只排原题重做自评，不推考核。挂多个细概念仍可照常保存。
         </Text>
@@ -348,7 +348,7 @@ function DraftCard({
                 {result.primary_topic_id ?? "未指定"} · 正答{" "}
                 {result.standard_answer}
               </Text>
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 {result.due_on
                   ? `首次复习到期：${result.due_on}${
                       result.primary_topic_id

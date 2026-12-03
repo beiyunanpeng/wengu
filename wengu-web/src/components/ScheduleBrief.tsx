@@ -64,7 +64,7 @@ export default function ScheduleBrief() {
     <Card withBorder padding="sm">
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 2, xl: 2 }}>
         <Stack gap={4}>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             今日课程
           </Text>
           {todaySlots.length === 0 ? (
@@ -82,7 +82,7 @@ export default function ScheduleBrief() {
           )}
         </Stack>
         <Stack gap={4}>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             未来 7 天硬事件
           </Text>
           {hardEvents.length === 0 ? (
@@ -111,7 +111,7 @@ export default function ScheduleBrief() {
         </Stack>
       </SimpleGrid>
       {error && (
-        <Text size="xs" c="red" mt={4}>
+        <Text size="sub" c="red" mt={4}>
           课表/日历读取失败：{error}
         </Text>
       )}

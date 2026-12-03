@@ -220,7 +220,7 @@ export default function SchedulePage() {
             <Stack gap="sm">
               <Group justify="space-between" align="center">
                 <Text fw={600}>每周课表</Text>
-                <Text size="xs" c="dimmed">
+                <Text size="sub" c="dimmed">
                   一节一科；改课请先删除再添加
                 </Text>
               </Group>
@@ -252,7 +252,7 @@ export default function SchedulePage() {
                         {unlocked && (
                           <Table.Td>
                             <Button
-                              size="compact-xs"
+                              size="compact-sm"
                               color="red"
                               variant="light"
                               onClick={() => void removeSlot(slot.id)}
@@ -321,7 +321,7 @@ export default function SchedulePage() {
             <Stack gap="sm">
               <Group justify="space-between" align="center">
                 <Text fw={600}>日历硬事件</Text>
-                <Text size="xs" c="dimmed">
+                <Text size="sub" c="dimmed">
                   默认显示今天起 30 天；考试日当天会临时放宽复习上限
                 </Text>
               </Group>
@@ -360,7 +360,7 @@ export default function SchedulePage() {
                         {unlocked && (
                           <Table.Td>
                             <Button
-                              size="compact-xs"
+                              size="compact-sm"
                               color="red"
                               variant="light"
                               onClick={() => void removeEvent(event.id)}

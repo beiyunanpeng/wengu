@@ -424,7 +424,7 @@ export default function ReviewPage() {
       )}
 
       {focusError && (
-        <Text size="xs" c="red">
+        <Text size="sub" c="red">
           番茄统计读取失败：{focusError}
         </Text>
       )}
@@ -456,7 +456,7 @@ export default function ReviewPage() {
               <Text fw={600}>
                 今日任务 {done}/{goal} 完成
               </Text>
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 一次只做上限内的量，做完就收工
               </Text>
             </Group>
@@ -513,7 +513,7 @@ export default function ReviewPage() {
                   : ""}
               </Text>
             )}
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               掌握度 {Math.round(result.completion.mastery * 100)}% · 等级{" "}
               {result.completion.state.rung + 1} · 连对{" "}
               {result.completion.state.trailing_correct} · 来源{" "}
@@ -560,18 +560,20 @@ export default function ReviewPage() {
                   </Badge>
                 )}
               </Group>
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 到期 {item.due_date} · 等级 {item.rung + 1} · 基础间隔{" "}
                 {item.base_interval_days} 天
               </Text>
             </Group>
 
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               {taskInstruction(item)}
             </Text>
 
             {item.task === "redo" ? (
-              <MathText text={item.problem_text || "（题目文本缺失）"} />
+              <Text size="md" component="div">
+                <MathText text={item.problem_text || "（题目文本缺失）"} />
+              </Text>
             ) : item.quiz ? (
               <QuizQuestionCard
                 question={item.quiz}
@@ -601,7 +603,7 @@ export default function ReviewPage() {
                 </Button>
               ) : item.task === "quiz" ? (
                 <>
-                  <Text size="xs" c="orange">
+                  <Text size="sub" c="orange">
                     {FORMULA_FALLBACK_MESSAGE}
                   </Text>
                   <Button
@@ -655,7 +657,7 @@ export default function ReviewPage() {
           <Group justify="space-between" align="center" wrap="wrap">
             <Stack gap={2}>
               <Text fw={600}>今日背诵 {recitationDue.due_total} 条</Text>
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 排在考核任务之后：背完到背诵页自评，不占复习上限。
               </Text>
             </Stack>
@@ -679,7 +681,7 @@ export default function ReviewPage() {
         <Stack gap="sm">
           <Group justify="space-between" align="center" wrap="wrap">
             <Text fw={600}>手动组卷（选知识点 → 出 1..N 题）</Text>
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               结果计入该知识点掌握度，不新建错题
             </Text>
           </Group>
@@ -712,7 +714,7 @@ export default function ReviewPage() {
           {paper && (
             <Stack gap="sm">
               <Group gap="xs" wrap="wrap">
-                <Text size="xs" c="dimmed">
+                <Text size="sub" c="dimmed">
                   知识点 {paper.topic_id} · seed {paper.seed} · 可答题{" "}
                   {paper.answerable_total}/{paper.pool_total}
                 </Text>
@@ -765,13 +767,13 @@ export default function ReviewPage() {
                         />
                         {(question.mode === "self_eval" || isFallback) && (
                           <Group gap="xs">
-                            <Text size="xs" c={isFallback ? "orange" : "dimmed"}>
+                            <Text size="sub" c={isFallback ? "orange" : "dimmed"}>
                               {isFallback
                                 ? FORMULA_FALLBACK_MESSAGE
                                 : "纸上完成，自评："}
                             </Text>
                             <Button
-                              size="compact-xs"
+                              size="compact-sm"
                               color="green"
                               variant={
                                 entry?.correct === true ? "filled" : "light"
@@ -784,7 +786,7 @@ export default function ReviewPage() {
                               做对了
                             </Button>
                             <Button
-                              size="compact-xs"
+                              size="compact-sm"
                               color="red"
                               variant={
                                 entry?.correct === false ? "filled" : "light"
@@ -806,7 +808,7 @@ export default function ReviewPage() {
                             >
                               {PAPER_STATUS[status.status].label}
                             </Badge>
-                            <Text size="xs" c="dimmed">
+                            <Text size="sub" c="dimmed">
                               {status.replayed
                                 ? "已提交过，按记录回放"
                                 : status.mode === "system" &&
@@ -827,7 +829,7 @@ export default function ReviewPage() {
                       >
                         提交自评
                       </Button>
-                      <Text size="xs" c="dimmed">
+                      <Text size="sub" c="dimmed">
                         公式题系统未判定，请在上面自评后提交；其余题已记录。
                       </Text>
                     </Group>
@@ -856,7 +858,7 @@ export default function ReviewPage() {
                       >
                         提交本卷
                       </Button>
-                      <Text size="xs" c="dimmed">
+                      <Text size="sub" c="dimmed">
                         留空的题会跳过；提交后同 seed 重放同一张卷。
                       </Text>
                     </Group>

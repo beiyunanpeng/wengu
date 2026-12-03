@@ -94,9 +94,9 @@ export function presentationStorageWrites(
   ];
 }
 
-// 字号两档：normal = 现状（返回 null = 不产生 --mantine-scale 覆盖）；大字档字面 1.15。
+// 字号两档：normal = 现状（返回 null = 不产生 --mantine-scale 覆盖）；大字档字面 1.25。
 export function resolveFontScale(pref: FontScalePreference): number | null {
-  return pref === "large" ? 1.15 : null;
+  return pref === "large" ? 1.25 : null;
 }
 
 export type ContainerSize = "sm" | "md" | "lg" | "xl";

@@ -293,17 +293,17 @@ function TopicCard({
         </Group>
 
         {item.domain && (
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             领域：{item.domain}
           </Text>
         )}
         {item.description && <Text size="sm">{item.description}</Text>}
         {item.mastery_criteria && item.mastery_criteria.length > 0 && (
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             掌握标准：{item.mastery_criteria.join("；")}
           </Text>
         )}
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           引用：错题 {item.mistake_count} 道 · 题库 {item.problem_count} 道
         </Text>
       </Stack>

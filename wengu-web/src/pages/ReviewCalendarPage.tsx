@@ -198,7 +198,7 @@ export default function ReviewCalendarPage() {
         <>
           <SimpleGrid cols={7} spacing={4}>
             {WEEKDAY_LABELS.map((label) => (
-              <Text key={label} size="xs" c="dimmed" ta="center">
+              <Text key={label} size="sub" c="dimmed" ta="center">
                 {label}
               </Text>
             ))}
@@ -271,7 +271,7 @@ export default function ReviewCalendarPage() {
                           </Badge>
                         ))}
                         {events.length > 2 && (
-                          <Text size="xs" c="dimmed" style={{ fontSize: 10 }}>
+                          <Text size="sub" c="dimmed" style={{ fontSize: "0.65rem" }}>
                             +{events.length - 2}
                           </Text>
                         )}
@@ -303,7 +303,7 @@ export default function ReviewCalendarPage() {
                         size="xs"
                         c="teal.6"
                         ta="center"
-                        style={{ fontSize: 10 }}
+                        style={{ fontSize: "0.65rem" }}
                       >
                         ✓{doneCount}
                       </Text>
@@ -314,7 +314,7 @@ export default function ReviewCalendarPage() {
             })}
           </SimpleGrid>
 
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             格中「N 道」= 当日计划道数（红色含逾期）；✓N = 当日完成事实数。
           </Text>
 
@@ -381,12 +381,12 @@ export default function ReviewCalendarPage() {
                           >
                             错题 #{item.mistake_id}
                           </Anchor>
-                          <Text size="xs" c="dimmed">
+                          <Text size="sub" c="dimmed">
                             到期 {item.due_date}
                           </Text>
                         </Group>
                         {item.problem_text && (
-                          <Text size="xs" c="dimmed">
+                          <Text size="sub" c="dimmed">
                             {item.problem_text}
                           </Text>
                         )}
@@ -417,7 +417,7 @@ export default function ReviewCalendarPage() {
                           </Badge>
                           <Text size="sm">{event.title}</Text>
                           {event.subject && (
-                            <Text size="xs" c="dimmed">
+                            <Text size="sub" c="dimmed">
                               · {event.subject}
                             </Text>
                           )}

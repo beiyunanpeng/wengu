@@ -11,10 +11,20 @@ import {
 // 这里不覆盖任何色值，避免“借主题之名换全站配色”。
 export const theme = createTheme({
   primaryColor: "blue",
+  // P8-4 R1：基准字号一处生效全站。xs 元信息 / sm 正文基准 / md 题干 / sub 说明专用（自定义档）/
+  // lg 标题 / xl 大标题。Mantine 按 fontSizes 键自动生成 --mantine-font-size-* 变量。
+  fontSizes: {
+    xs: "13px",
+    sm: "16px",
+    md: "18px",
+    sub: "14px",
+    lg: "20px",
+    xl: "24px",
+  },
 });
 
 // P7-1 字号两档（应用侧；倍率纯函数在 lib/colorScheme.ts）：
-// 大字档在 <html> 设 --mantine-scale=1.15，Mantine 字号/间距/圆角/容器宽度等比放大；
+// 大字档在 <html> 设 --mantine-scale=1.25，Mantine 字号/间距/圆角/容器宽度等比放大；
 // 正常档移除覆盖，逐字等于现状——不替全体用户决定字号。
 // 偏好只读 localStorage（键 wengu-font-scale-value），绝不进 app-config / 数据库。
 export function applyFontScale(pref: FontScalePreference): void {

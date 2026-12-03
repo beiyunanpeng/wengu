@@ -417,7 +417,7 @@ export default function MistakesPage() {
                   </Badge>
                 )}
               </Group>
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 {new Date(item.created_at).toLocaleString()}
               </Text>
             </Group>

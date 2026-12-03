@@ -104,7 +104,7 @@ export function FontScaleToggle() {
       <Button
         variant="subtle"
         color="gray"
-        size="compact-xs"
+        size="compact-sm"
         aria-label={label}
         title={label}
         onClick={() => apply(pref === "large" ? "normal" : "large")}
