@@ -6575,3 +6575,22 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   依据 = J3 处置③经决策人"随折入办理"认可）。施工方交付提交（`aa9198f`）本身未越界。
 - **对施工方的核验结论**：交付 14 文件与白名单核对一致；后端零改动 diff 实取 0 行；偏差三条
   如实上报且"先问后动"，符合渠道纪律首例，予以记录肯定。
+
+### P8-2 合并留痕（2026-12-03，审核方执行）
+
+- **PR #91 → squash `a6c8106`**（mergedAt 2026-12-03T10:38:45Z；交付 `aa9198f` + 折入 `a3d7427`；
+  基线 `e340d69`）。合并前逐 job 实查 CI 三 job 全绿（api 5m49s / web 19s / transcribe 9s）；
+  `gh pr view --json mergeCommit` 实查 SHA。远端分支经 `gh api -X DELETE refs/heads/…` 删除，
+  `ls-remote` 复核只剩 main。本地 main 经 SSH fast-forward 至 `a6c8106`，本地交付分支确认树一致后 `-D`。
+- **网络事故实录（决策人可见）**：本轮推送时 DevSidecar 对 git-over-HTTPS 的 TLS 通道持续故障
+  （先 ECONNRESET/500，后 TLSV1_ALERT_PROTOCOL_VERSION），读通道与 API 一度全断、随后 API 恢复、
+  HTTPS git 通道未恢复；改走 `~/.ssh/config` 既有别名 `github-beiyunanpeng`（ed25519 密钥）完成
+  分支推送与 main 同步，PR 创建/合并走 API。**提交内容与通道无关，验收结论不受影响**。
+  后续若 HTTPS 通道恢复可回退默认 remote；SSH 别名已验证 `Hi beiyunanpeng` 认证通过。
+- **留痕双写清单（本提交）**：STATUS 快照/基线/全量三行 + 交付区 P8-2 条目头翻「已合并」+
+  当前待审指针句翻「无」；CHANGELOG P8-2 条目 PR→SHA；TICKETS P8-2 状态行翻「已合并」含复验
+  与网络实录；本块。文档守卫复跑：`test_docs_current_state` 13 passed、`test_subject_source`
+  6 passed、CR 普查 377/0。
+- **下一步候选**：P8-3（CategoryPicker 一次修全站）或 P8-4（排版基准）——待决策人定；
+  P8-2 DoD5 真机截图与 P7-1 十三项人工验收并单待试用窗口执行。
+

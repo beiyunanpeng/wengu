@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-2 前端学科收编（消费 P8-1 契约；零迁移零后端改动）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-2-subject-frontend` 待审核方合并）：
+- **P8-2 前端学科收编（消费 P8-1 契约；零迁移零后端改动）**（2026-12-03，**PR #91 → main `a6c8106`**（squash；交付 `aa9198f` + 审核方折入 `a3d7427`；基线 `e340d69`；CI 三 job 全绿 api 5m49s / web 19s / transcribe 9s）：
   前端学科清单此前 5 处写死/自由文本（ImportPage / SetupPage 数组、RecitationsPage 手填 TextInput、
   SchedulePage 科目与日历事件 TextInput）。本票按 P8-1 契约把它们统一收编到 `GET /api/subjects`：
   新增 `listSubjects()` + `SubjectInfo`/`SubjectsResponse` 类型、纯函数 `toSubjectOptions()`（字典序派生）
