@@ -5234,6 +5234,100 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
   `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件）；卡面与盘上不符**以盘上为准并上报**；
   **凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并写入留痕**（§7 第 32 条）。
 
+### P8-4 排版规范表 + 基准字号 + 大字档 1.25 + 绝对 px 清零 + 普查守卫改版（纯前端；零迁移零后端改动）
+
+- **状态**：**已落盘待投**（2026-12-03 决策人过目后授权「落盘」；投单块见 `docs/tooling/qoder-build-plan.md` 末尾；对外投单仍待「推」后生成投单包）。
+- **需求出处**：T1（全站无基准字号）、T2（题干 14px vs 背诵条目 18px 的跨页不一致）、
+  T3（大字档 1.15 不足 + 绝对 px 不随档缩放 + 开关本身 compact-xs）、D21=A 全收（六条口径）、
+  P8-7 折入新增第三处绝对 px。
+- **依赖**：无硬依赖（P8-4 早于列表化落地是排期约束，非代码依赖）。
+- **盘上实读（2026-12-03 审核方实取；投单时施工方须复取）**：
+  ① `theme.ts` 仅 `createTheme({ primaryColor: "blue" })`，无 fontSizes——全站 Mantine 默认
+     xs12/sm14/md16/lg18/xl20，`Text` 默认 sm=14（T1 根因）。
+  ② `size=` 分布最新普查（P8-3 合并后）：**sm 139 / xs 130 / compact-sm 41 / compact-xs 18 /
+     lg 8 / md 3 / compact-md 1 / xl 1 = 341**（presentation.test 钉 341 总数断言）。
+  ③ 绝对 px 屏显 3 处：`ImportPage.tsx` 粘贴框 `fontSize: 12`、`ReviewCalendarPage.tsx` ✓N
+     `fontSize: 10` ×2（P8-7 新增其一）；打印域 1 处（`PrintMistakesPage.tsx:189` fontSize 16，
+     随 print.css 打印域豁免）。
+  ④ 大字档 `resolveFontScale` 两档（normal=null / large=字面 1.15）。
+  ⑤ 基线：后端全量 **1084**、前端 `node --test` **109/0**、ruff 绿、docs 守卫 13、EOL 6；
+     head `03c3ffac`、23 表。
+- **口径裁定（D21=A 已确认，不要重开）**：
+  1. **R1 基准档位（theme.fontSizes 一处生效全站）**：
+     `xs: 13`（元信息）、`sm: 16`（正文基准）、`md: 18`（题干）、`lg: 20`、`xl: 24`，
+     并新增自定义档 **`sub: 14`**（说明专用，Mantine 自动生成 `--mantine-font-size-sub`）。
+     题干 18 = 相关题干渲染处显式 `size="md"`（ReviewPage 原题重做、QuizQuestionCard、
+     RecitationsPage 现为 lg=20 保持、ExplanationSlot、RecordsPage）；PrintMistakesPage 归打印域豁免。
+  2. **R2 大字档**：`resolveFontScale` 的 large 档 **1.15 → 1.25**（字面两侧钉断言）。
+  3. **R3 绝对 px 清零（屏显）**：3 处改 rem（随 `--mantine-scale` 缩放）——ImportPage 粘贴框
+     `fontSize: 12` → `0.75rem`；ReviewCalendarPage 两处 `fontSize: 10` → `0.65rem`；
+     PrintMistakesPage 与 print.css 打印域**豁免不动**（D21⑥）。
+  4. **R4 普查守卫改版（连带必改）**：`presentation.test.ts` 的「341 处数相等」断言改为
+     **各档分布字面表**（每档 count == 两侧字面，如 `sm: 139 - 本票调整数`）；新增
+     「屏显 fontSize 绝对 px 普查 == 0」守卫（print 域豁免）；compact-xs 普查钉审计后字面数。
+  5. **R5 compact-xs 审计（18 处逐处）**：主操作（触发动作的 CTA：看答案/看词卡/开始默写等）
+     → `compact-sm`；非交互/次要切换可保留 compact-xs；**逐处清单写进交付报告**，
+     审计后剩余 compact-xs 数以字面钉进守卫。
+  6. **R6 关键提示禁 xs（D21③）**：承载关键信息的 `size="xs"` 文本（到期/任务说明/提示等）
+     改 `sub`（14px）；纯装饰元信息（时间戳、分隔注释）可保持 xs(13)。逐处清单进交付报告。
+  7. **R7 排版规范表**：新文档 `docs/frontend-typography.md` 七档表
+     （题干 md18 / 正文 sm16 / 说明 sub14 / 元信息 xs13 / 徽标 xs / 按钮 compact-sm、主操作禁
+     compact-xs / 标题 order 层级）+ 打印域豁免声明 + "新增绝对 px 必须走 rem"条款。
+- **任务**：A) 实现 R1–R3/R5/R6；B) R4 守卫改版 + R7 文档；C) 治理留痕五件
+  （`docs/STATUS.md` 交付区**新增本票条目含 PR→SHA 锚点** + 头部快照行 + 指针句、
+  `CHANGELOG.md` 条目、`TICKETS.md` 状态行、`docs/tooling/qoder-build-plan.md` 投单块与交付补记）。
+- **DoD（运行态证据；每条都要有"因不 X 而红"的靶）**：
+  1. 零改动面 diff 全空（`wengu-api/**`、`migrations/**`、`requirements.txt`、`docs/templates/**`、
+     `print.css`、PrintMistakesPage 打印域、四份部署指引、两处白名单镜像）；后端全量 **1084 不变**；
+     head/表数不变。
+  2. theme 档位钉守卫：`fontSizes` 含 `xs: 13 / sm: 16 / md: 18 / sub: 14` 字面
+     （靶：sm 回 14 → 红；删 sub → 红）。
+  3. 大字档 1.25：`resolveFontScale("large") === 1.25`（靶：回 1.15 → 红）。
+  4. 绝对 px 普查 == 0：屏显 src 内 `fontSize:\s*\d+` 零命中（靶：任一处还原 `fontSize: 12` → 红；
+     新增一处 → 红）。
+  5. 分布断言改版：341 总数断言**不复存在**，分布字面表存在且逐档相等
+     （靶：总数断言残留 → 红；某档计数漂移 → 红）。
+  6. compact-xs：审计后剩余数钉字面 + 交付报告含 18 处逐处处置清单
+     （靶：审计后主 CTA 仍 compact-xs 且无清单 → 红转人工判；以清单完整性人工验收）。
+  7. 题干抽查：ReviewPage 原题重做与 QuizQuestionCard 题干为 md（靶：回默认 sm → 红）。
+  8. 全量 `pytest -q` = **1084 不变**；`ruff check --no-cache .` 全仓绿；
+     前端 `node --test` = 109 + 新增数（实取）；`tsc --noEmit` 0；EOL 6、docs 守卫 13 不受牵连。
+  9. 改动文件 LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表各 RED→GREEN + 字节还原 SHA-256 一致 +
+     「审核方需复核的点」+ 真机/CDP 截图（浅色/护眼/深色三档各一张正文页、大字档前后对比、
+     粘贴框与日历格 rem 缩放、compact-xs 审计前后对比；窄屏 360/412）。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | sm 回 14 / 删 sub 档 | 红 | R1 + DoD2 |
+  | 2 | 大字档回 1.15 | 红 | R2 + DoD3 |
+  | 3 | 绝对 px 复活/新增 | 红 | R3 + DoD4 |
+  | 4 | 341 总数断言残留 | 红 | R4 + DoD5 |
+  | 5 | 题干回 sm | 红 | R1 + DoD7 |
+  | 6 | 打印域被误改 | 红 | R3/D21⑥ 豁免 + 零改动面 |
+  | 7 | 〔不列靶〕各页观感、暖档下可读性 | — | ③ 兜底：三档截图人工验收 |
+  | 8 | 〔不列靶〕compact-xs 主操作判定边界 | — | ③ 兜底：逐处清单人工评审 |
+- **必改清单（含连带，吸取第 48/52 次教训）**：`wengu-web/src/theme.ts`、
+  `wengu-web/src/lib/colorScheme.ts`（1.25）、`wengu-web/tests/presentation.test.ts`（分布断言改版 +
+  1.25 同步）、`wengu-web/tests/typography.test.ts`（新守卫）、`wengu-web/src/pages/ImportPage.tsx`、
+  `wengu-web/src/pages/ReviewCalendarPage.tsx`、`wengu-web/src/pages/ReviewPage.tsx`、
+  `wengu-web/src/components/QuizQuestionCard.tsx`、`wengu-web/src/components/ExplanationSlot.tsx`、
+  `wengu-web/src/pages/RecordsPage.tsx`、**compact-xs 审计触发的页面（实际清单以 diff 为准，
+  仅限 size/compact 变更行）**、`docs/frontend-typography.md`（新）、`docs/STATUS.md`、
+  `CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`wengu-api/**`、`migrations/**`、`requirements.txt`、`docs/templates/**`、
+  `print.css`、`PrintMistakesPage.tsx`、两处白名单镜像文件、四份部署指引、`warm.css`（恰三变量
+  纪律不动）、`lib/nav.ts`。
+- **禁止**：改 print.css / 打印域；覆盖语义色板；改 warm.css 变量；把 341 总数断言简单删除
+  （必须改版为分布断言）；迁移；新依赖；`--skip`/`xfail`；为凑分布数把关键提示留 xs。
+- **残留风险（交付如实报）**：theme fontSizes 全局抬升会让部分固定布局（SimpleGrid 列数、
+  ScrollContainer 宽度）观感变化——真机三档截图人工验收兜底；`sub` 为自定义档，
+  Mantine 升级时需确认 `--mantine-font-size-sub` 变量生成行为；暖档/深色下新字号可读性靠截图判。
+- **投单纪律**：`git fetch origin; git switch -c feat/p8-4-typography origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对贴清单（越界即停，白名单以 11 个指定文件 + compact-xs 审计页面为准）；
+  卡面与盘上不符**以盘上为准并上报**；**凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并
+  写入留痕**（§7 第 32 条）。
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。
