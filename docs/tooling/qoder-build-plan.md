@@ -6617,6 +6617,13 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **第 53 次审核方卡面缺陷**（§7 第 35 条）：接线分布「7/8」未实读 BankPage 四实例语义差异（手填 subject 由 `bank_import.py:218` 按考点回填、无绑定约束），第 34/35/49 次同族复发，记审核方。
 - **追认三条**：接线裁定「7/1→5/3」批准（渠道纪律第 32 条第二例合规实践：先问后动 + 报告标注待确认）；semester 直接拼接批准；grade 0/17+ 原文透传批准。
 - **留账**：BankPage 手填/筛选学科约束缺口归 P8-17/P8-30；人工验收欠账**四单并一**（P7-1 十三项 + P8-2 五张 + P8-7 四张 + P8-3 五张 + 窄屏 360/412）。
+
+### P8-3 合并留痕（2026-12-03，审核方执行）
+
+- **PR #93 → squash `03c3ffac`**（mergedAt 2026-12-03T15:02:48Z；交付 `88c836f` + 折入 `66f73ab`；基线 `36ea40d`）。合并前逐 job 实查 CI 三 job 全绿（api 6m07s / web 22s / transcribe 9s）；`gh pr view --json mergeCommit` 实查 SHA。远端分支经 `gh api -X DELETE` 删除，`ls-remote` 复核只剩 main。本地 main fast-forward 至 `03c3ffac`（工作区曾出现 3 文件缺失 + 9 文件 M 的携带残留——经 `diff origin/main` 证实为零差异后无损 reset，施工方无未提交工作，如实记），交付分支确认树一致后 `-D`。
+- **留痕双写清单（本提交）**：STATUS 快照/基线/全量三行 + 交付区 P8-3 条目头翻已合并 + 当前待审指针句翻「无（第 1 批剩余 P8-4/5/6）」；CHANGELOG P8-3 条目 PR→SHA；TICKETS P8-3 状态行翻已合并；本块。
+- **下一张候选**：第 1 批剩余 P8-4（排版基准）/ P8-5（门禁）/ P8-6（导航与家长页），待决策人定。
+
 - **环境坑实录**：审核方沙箱内 `npx tsc` 解析到 WSL stub（输出「没有已安装的分发版」），改直调 `node node_modules/typescript/bin/tsc` 得 0 错误；环境性，不影响交付结论。
 - **对施工方的核验结论**：交付 12 文件与白名单核对一致（MistakesPage 注释改动属卡面carve-out 明文允许）；偏差两条如实上报且「先问后动」，渠道纪律第 32 条第二例合规，予以记录肯定。
 

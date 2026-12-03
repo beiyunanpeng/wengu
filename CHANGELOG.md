@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-3 CategoryPicker 一次修全站：subject 透传 + 副标题消歧 + 收窄默认集（纯前端；零迁移零后端改动）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-3-category-picker` 待审核方合并）：
+- **P8-3 CategoryPicker 一次修全站：subject 透传 + 副标题消歧 + 收窄默认集（纯前端；零迁移零后端改动）**（2026-12-03，**PR #93 → main `03c3ffac`**（squash；交付 `88c836f` + 审核方折入 `66f73ab`；基线 `36ea40d`；CI 三 job 全绿 api 6m07s / web 22s / transcribe 9s）：
   核对页主考点此前不按草稿学科过滤、空输入整页化学（B1），下拉项信息不足（B2）。本票 R1 `CategoryPicker`
   增可选 `subject?: string` prop，透传 `searchTopics(query, limit, subject)`；R2 label 改为
   新纯函数 `lib/topicLabel.ts`（`名称 · 学科 · 年级/册`：10–16 纯数字加「册」后缀、1–9 显示「N 年级」、
