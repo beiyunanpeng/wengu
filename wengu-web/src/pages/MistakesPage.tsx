@@ -304,6 +304,7 @@ export default function MistakesPage() {
                 }}
                 label="按知识点筛选"
                 placeholder="搜索知识点"
+                // 页面无学科筛选状态（学科筛选归 P8-17），本处不传 subject。
               />
             </div>
             <div style={{ flex: "1 1 180px", minWidth: 160 }}>

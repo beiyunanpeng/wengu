@@ -9,6 +9,22 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-3 CategoryPicker 一次修全站：subject 透传 + 副标题消歧 + 收窄默认集（纯前端；零迁移零后端改动）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-3-category-picker` 待审核方合并）：
+  核对页主考点此前不按草稿学科过滤、空输入整页化学（B1），下拉项信息不足（B2）。本票 R1 `CategoryPicker`
+  增可选 `subject?: string` prop，透传 `searchTopics(query, limit, subject)`；R2 label 改为
+  新纯函数 `lib/topicLabel.ts`（`名称 · 学科 · 年级/册`：10–16 纯数字加「册」后缀、1–9 显示「N 年级」、
+  文本原文透传、空省略段、semester 附于 grade 后）；R3 `limit` prop 默认 20→50 收窄默认集；R4
+  `nothingFoundMessage` 按有无关键词双态（无输入「该学科暂无知识点」/有关键词「没有匹配的知识点」）。
+  接线**随盘上裁定**（决策人 AskUserQuestion，待审核方确认）：8 实例中 5 处透传 subject（BankPage 详情/
+  编辑、IntakePage、MistakeDetailPage 主考点/细标签），3 处不传（BankPage 手填/筛选、MistakesPage，
+  各加注释指回 P8-17——卡面「7 传 1 不传」盘上实读有误，手填表单与已入库筛选区均无学科状态）。
+  新增 `tests/topicLabel.test.ts`（5 条）+ `tests/categoryPicker.test.ts`（5 条静态守卫：透传/limit50/双态/
+  5传3不传普查/MistakesPage 指回）。验证：后端零改动（`wengu-api/**` diff 全空，全量 1084 不变）、
+  前端 `node --test` **109/0**（99 + 10）、`tsc --noEmit` 绿；蕴含表靶 1–6 各 RED→GREEN（字节还原）。
+  残留：空输入默认集仍按后端 `(subject,id)` 排序（化学开头由副标题可视化但顺序未改，通览归 P8-26）；
+  搜索型选择器无分页（P8-26）；BankPage 筛选清空时回退全学科（预期）。
+  **审核方折入（2026-12-03）**：接线裁定「7/1→5/3」经复核追认（手填 subject 由后端按考点回填、无绑定约束，盘上 `bank_import.py:218` 证实）并记**第 53 次卡面缺陷**（接线分布未实读，§7 第 35 条）；semester 直接拼接与 grade 0/17+ 原文透传批准；前端 109/0、tsc 0、ruff 绿、后端 diff 0、CR 普查 383/0；换靶两枚新靶（formatGrade 文本分支返 null / 删 MistakesPage P8-17 注释）各自见红后字节还原。
+
 - **P8-7 日历硬事件投影 + 计划行学科/题干 + /review?date= 参数面（消费 P8-1 口径；零迁移零后端改动面外）**（2026-12-03，**PR #92 → main `65b3157`**（squash；交付 `d847bed` + 审核方折入 `5cd8295`；基线 `cc14eb1`；CI 三 job 全绿 api 6m04s / web 24s / transcribe 6s）：
   考试日放宽复习上限此前在日历上「看不见」。本票：R1 `build_calendar` 增硬事件投影（`CalendarDay.events`，
   `{title,kind,subject}` **不含 note**——备注可含个人信息）；R2 计划行 `CalendarPlanned` 增

@@ -246,6 +246,7 @@ function DraftCard({
             setNewConceptName("");
           }}
           label="主考点 primary_topic_id（决定是否推同类题考核）"
+          subject={draft.subject}
           initialLabel={
             draft.suggestion.topic_name
               ? [draft.suggestion.topic_name, draft.subject]

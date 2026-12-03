@@ -784,6 +784,7 @@ export default function MistakeDetailPage() {
             onChange={setPrimaryTopicDraft}
             label="设定 / 更正主考点"
             disabled={detail.status !== "active"}
+            subject={detail.primary_topic_subject}
           />
           {primaryError && (
             <Alert color="red" variant="light">
@@ -836,6 +837,7 @@ export default function MistakeDetailPage() {
               setNewConceptName("");
             }}
             label="粗粒度知识点"
+            subject={detail.primary_topic_subject}
             initialLabel={detail.labels.category_name ?? detail.suggestion.category_name}
           />
           <MultiSelect
