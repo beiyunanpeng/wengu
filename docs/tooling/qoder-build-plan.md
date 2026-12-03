@@ -6613,6 +6613,23 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **对施工方的核验结论**：交付 13 文件与白名单核对一致；三处连带全部如实上报且非口径变更，
   渠道纪律（§7 第 32 条）执行到位，予以记录肯定。
 
+### P8-7 合并留痕（2026-12-03，审核方执行）
+
+- **PR #92 → squash `65b3157`**（mergedAt 2026-12-03T13:32:39Z；交付 `d847bed` + 折入 `5cd8295`；
+  基线 `cc14eb1`）。合并前逐 job 实查 CI 三 job 全绿（api 6m04s / web 24s / transcribe 6s）；
+  `gh pr view --json mergeCommit` 实查 SHA。远端分支经 `gh api -X DELETE refs/heads/…` 删除，
+  `ls-remote` 复核只剩 main。本地 main 经 `pull origin main`（HTTPS 通道已恢复）fast-forward 至
+  `65b3157`，交付分支确认树一致后 `-D`。
+- **留痕双写清单（本提交）**：STATUS 快照行（P8-7 段翻已合并 + §7 第 34 条指针）、基线行
+  （P8-7 / PR #92 → `65b3157`）、全量行（1084 分块闭合）、交付区 P8-2 条目头翻已合并、
+  当前待审指针句翻「无（P8-7/P8-2/P8-1 三条锚点 + 下一张候选 P8-3 或 P8-4）」；
+  CHANGELOG P8-2 / P8-7 条目 PR→SHA；TICKETS P8-2、P8-7 状态行翻「已合并」（并清掉 P8-7
+  状态行尾一处落盘时的 dangling 残留文本——格式瑕疵，内容无影响，如实记）；本块。
+  文档守卫复跑：`test_docs_current_state` 13 + `test_subject_source` 6 + `test_calendar_projection`
+  5 = **24 passed**；CR 普查 380/0。
+- **下一张候选**：P8-3（CategoryPicker）或 P8-4（排版基准，含三处绝对 px 清零），待决策人定。
+
+
 
 ---
 

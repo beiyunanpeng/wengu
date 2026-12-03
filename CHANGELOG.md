@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-7 日历硬事件投影 + 计划行学科/题干 + /review?date= 参数面（消费 P8-1 口径；零迁移零后端改动面外）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-7-calendar-events` 待审核方合并）：
+- **P8-7 日历硬事件投影 + 计划行学科/题干 + /review?date= 参数面（消费 P8-1 口径；零迁移零后端改动面外）**（2026-12-03，**PR #92 → main `65b3157`**（squash；交付 `d847bed` + 审核方折入 `5cd8295`；基线 `cc14eb1`；CI 三 job 全绿 api 6m04s / web 24s / transcribe 6s）：
   考试日放宽复习上限此前在日历上「看不见」。本票：R1 `build_calendar` 增硬事件投影（`CalendarDay.events`，
   `{title,kind,subject}` **不含 note**——备注可含个人信息）；R2 计划行 `CalendarPlanned` 增
   `subject`/`problem_text`（学科复用 `services.subjects.subject_for_topic`+`load_topics` 唯一口径，
