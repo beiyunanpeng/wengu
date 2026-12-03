@@ -6767,3 +6767,33 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
   `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件）；卡面与盘上不符**以盘上为准并上报**；
   **凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并写入留痕**（§7 第 32 条）。
+
+---
+
+### P8-3 交付补记（2026-12-03，已投单待合并）
+
+- **分支**：`feat/p8-3-category-picker`（基线 `origin/main` `36ea40d` 实取复核）；改动 **12 文件**：
+  `wengu-web/src/components/CategoryPicker.tsx`、`wengu-web/src/lib/topicLabel.ts`（新）、
+  `wengu-web/tests/topicLabel.test.ts`（新）、`wengu-web/tests/categoryPicker.test.ts`（新）、
+  `wengu-web/src/pages/BankPage.tsx`、`wengu-web/src/pages/IntakePage.tsx`、
+  `wengu-web/src/pages/MistakeDetailPage.tsx`、`wengu-web/src/pages/MistakesPage.tsx`（仅 CategoryPicker
+  调用处注释，卡面「明确不改」明文允许）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、本文件。
+  零改动面（`wengu-api/**`、`migrations/**`、`requirements.txt`、`docs/templates/**`、`QuizTopicPicker.tsx`、
+  四份部署指引）diff 全空。
+- **实现**：`CategoryPicker` 增 `subject?`/`limit=50` prop、`searchTopics(query, limit, subject)`、
+  label 改 `topicLabel()`、`nothingFoundMessage` 双态；纯函数 `lib/topicLabel.ts`（10–16 册后缀 / 1–9 N 年级 /
+  原文透传 / 空省略 / semester 附后）。
+- **与卡面的偏差（如实上报，经决策人 AskUserQuestion 裁定、待审核方确认入留痕）**：**接线「7 传 1 不传」
+  盘上实读有误**——BankPage 手填表单（ManualEntryForm，`createBankItem` 只收 topic_id）与已入库筛选区
+  （只按考点筛选、学科筛选归 P8-17）均无学科状态，实际可传 5 处（BankPage 详情/编辑、IntakePage、
+  MistakeDetailPage 主考点/细标签）+ 3 处不传（BankPage 手填/筛选、MistakesPage）。裁定 → 按「5 传 3 不传」
+  落地，三处不传各加注释指回 P8-17/超面；DoD4 相应改。
+- **验证**：后端零改动（`git diff --name-only -- wengu-api/ migrations/ requirements.txt` 全空，全量
+  1084 不变，未重跑）、前端 `node --test` **109/0**（99 + 新增 10）、`tsc --noEmit` 绿；
+  蕴含表靶 1–6 各 RED→GREEN（字节还原）：组件忽略 subject / 接线漏传 / 副标题丢 10–16 册后缀 /
+  limit 回 20 / 空态双态退化 / MistakesPage 也传 subject，逐靶单独见红。
+- **残留（交付如实报）**：空输入默认集仍按后端 `(subject,id)` 排序——「化学开头」由副标题可视化但顺序
+  未改（通览归 P8-26）；搜索型选择器无分页、极端大集靠关键词收窄（P8-26）；BankPage 筛选清空时回退
+  全学科（预期行为）；DoD8 五张截图（核对页选数学→只出数学点、BankPage 手填选英语→只出英语点、副标题
+  含「册10」、MistakesPage 未分科行为不变、窄屏 360/412）属 headless/真机人工验收，本机未跑，
+  与 P7-1 十三项、P8-2 DoD5、P8-7 四张**三单并一**。

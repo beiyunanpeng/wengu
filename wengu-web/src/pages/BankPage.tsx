@@ -228,6 +228,7 @@ function DraftCard({
           value={topicId}
           onChange={setTopicId}
           label="主考点（入库前必须有）"
+          subject={draft.subject}
           initialLabel={
             draft.topic_name ? `${draft.topic_name} · ${draft.subject}` : null
           }
@@ -369,6 +370,7 @@ function ManualEntryForm({ onCreated }: { onCreated: () => void }) {
               onChange={setTopicId}
               label="主考点"
               required
+              // 手填表单无学科状态（createBankItem 只收 topic_id，学科随考点定），不传 subject。
             />
           </Grid.Col>
           <Grid.Col span={{ base: 6, md: 3 }}>
@@ -696,6 +698,7 @@ function BankItemEditModal({
               onChange={setTopicId}
               label="主考点"
               required
+              subject={item.subject}
               initialLabel={
                 item.topic_name ? `${item.topic_name} · ${item.subject}` : null
               }
@@ -904,6 +907,7 @@ function BankItemsBoard({
           onChange={setTopicId}
           label="按考点筛选"
           placeholder="输入关键词筛选已入库题目"
+          // 已入库列表只按考点筛选，无学科筛选状态（学科筛选归 P8-17），不传 subject。
         />
 
         <Alert color="blue" variant="light">

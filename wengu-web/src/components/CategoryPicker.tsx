@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../api/client";
 import { searchTopics } from "../api/endpoints";
+import { topicLabel } from "../lib/topicLabel";
 
 interface Option {
   value: string;
@@ -17,6 +18,8 @@ export default function CategoryPicker({
   required = false,
   disabled = false,
   initialLabel = null,
+  subject,
+  limit = 50,
 }: {
   value: string | null;
   onChange: (value: string | null) => void;
@@ -25,6 +28,8 @@ export default function CategoryPicker({
   required?: boolean;
   disabled?: boolean;
   initialLabel?: string | null;
+  subject?: string;
+  limit?: number;
 }) {
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<Option[]>([]);
@@ -50,14 +55,14 @@ export default function CategoryPicker({
     const timer = setTimeout(
       () => {
         setLoading(true);
-        searchTopics(query, 20)
+        searchTopics(query, limit, subject)
           .then((response) => {
             if (!active) {
               return;
             }
             const next = response.items.map((topic) => ({
               value: topic.id,
-              label: `${topic.name} · ${topic.subject}`,
+              label: topicLabel(topic),
             }));
             setOptions(next);
             const current = valueRef.current;
@@ -88,7 +93,7 @@ export default function CategoryPicker({
       active = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, limit, subject]);
 
   const data =
     value && !options.some((option) => option.value === value)
@@ -122,7 +127,7 @@ export default function CategoryPicker({
       disabled={disabled}
       rightSection={loading ? <Loader size="xs" /> : null}
       error={error}
-      nothingFoundMessage="没有匹配的知识点"
+      nothingFoundMessage={query ? "没有匹配的知识点" : "该学科暂无知识点"}
     />
   );
 }
