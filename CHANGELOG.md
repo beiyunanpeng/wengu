@@ -23,6 +23,7 @@
   前端 `node --test` **109/0**（99 + 10）、`tsc --noEmit` 绿；蕴含表靶 1–6 各 RED→GREEN（字节还原）。
   残留：空输入默认集仍按后端 `(subject,id)` 排序（化学开头由副标题可视化但顺序未改，通览归 P8-26）；
   搜索型选择器无分页（P8-26）；BankPage 筛选清空时回退全学科（预期）。
+  **审核方折入（2026-12-03）**：接线裁定「7/1→5/3」经复核追认（手填 subject 由后端按考点回填、无绑定约束，盘上 `bank_import.py:218` 证实）并记**第 53 次卡面缺陷**（接线分布未实读，§7 第 35 条）；semester 直接拼接与 grade 0/17+ 原文透传批准；前端 109/0、tsc 0、ruff 绿、后端 diff 0、CR 普查 383/0；换靶两枚新靶（formatGrade 文本分支返 null / 删 MistakesPage P8-17 注释）各自见红后字节还原。
 
 - **P8-7 日历硬事件投影 + 计划行学科/题干 + /review?date= 参数面（消费 P8-1 口径；零迁移零后端改动面外）**（2026-12-03，**PR #92 → main `65b3157`**（squash；交付 `d847bed` + 审核方折入 `5cd8295`；基线 `cc14eb1`；CI 三 job 全绿 api 6m04s / web 24s / transcribe 6s）：
   考试日放宽复习上限此前在日历上「看不见」。本票：R1 `build_calendar` 增硬事件投影（`CalendarDay.events`，
