@@ -15,14 +15,14 @@ import {
 const WEB_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel: string) => readFileSync(join(WEB_ROOT, rel), "utf8");
 
-test("字号两档：normal 不产生覆盖（逐字等于现状），large 字面 1.15", () => {
+test("字号两档：normal 不产生覆盖（逐字等于现状），large 字面 1.25", () => {
   assert.equal(resolveFontScale("normal"), null);
-  assert.equal(resolveFontScale("large"), 1.15);
+  assert.equal(resolveFontScale("large"), 1.25);
 });
 
-test("大字档倍率在源码里是字面 1.15（禁 1.0 / 反算式）", () => {
+test("大字档倍率在源码里是字面 1.25（禁 1.0 / 反算式）", () => {
   const src = read("src/lib/colorScheme.ts");
-  assert.match(src, /return pref === "large" \? 1\.15 : null;/);
+  assert.match(src, /return pref === "large" \? 1\.25 : null;/);
 });
 
 test("断点表四档 + 相邻边界两侧（字面钉死，不写 BREAK-1 反算）", () => {
@@ -39,8 +39,8 @@ test("断点表四档 + 相邻边界两侧（字面钉死，不写 BREAK-1 反�
   assert.equal(resolveContainerSize(2560), "xl");
 });
 
-test("全站 size= 声明处数仍为 341（禁止为放大字号逐处改声明）", () => {
-  let count = 0;
+test("全站 size= 各档分布字面表（禁止为放大字号逐处漂移声明）", () => {
+  const counts: Record<string, number> = {};
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
@@ -48,12 +48,24 @@ test("全站 size= 声明处数仍为 341（禁止为放大字号逐处改声明
         walk(full);
       } else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {
         const text = readFileSync(full, "utf8");
-        count += (text.match(/size="[a-z-]+"/g) ?? []).length;
+        for (const match of text.matchAll(/size="([a-z-]+)"/g)) {
+          counts[match[1]] = (counts[match[1]] ?? 0) + 1;
+        }
       }
     }
   };
   walk(join(WEB_ROOT, "src"));
-  assert.equal(count, 341);
+  assert.deepEqual(counts, {
+    sm: 139,
+    sub: 106,
+    "compact-sm": 57,
+    xs: 24,
+    lg: 8,
+    md: 7,
+    "compact-xs": 2,
+    xl: 1,
+    "compact-md": 1,
+  });
 });
 
 test("warm.css 覆盖变量集合恰为三变量，前两值逐字钉死，无语义色板覆盖", () => {

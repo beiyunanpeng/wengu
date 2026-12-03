@@ -86,7 +86,7 @@ export default function ParentGate() {
             <Text size="sm">
               家长操作已解锁：作废/撤销错题、手动组卷等入口可见。
             </Text>
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               PIN 只防误入，不是安全边界；公网暴露必须另加鉴权或走
               Tailscale。解锁状态在 12 小时后自动失效。
             </Text>
@@ -117,7 +117,7 @@ export default function ParentGate() {
                   ? "输入家长 PIN 后可进行作废/撤销错题、手动组卷等家长操作。"
                   : "首次进入家长区：设置一个 PIN。PIN 只用于区分家长操作，不是安全边界。"}
               </Text>
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 4–8 位数字，或 6–20 位任意字符。公网暴露必须另加鉴权或走
                 Tailscale。
               </Text>

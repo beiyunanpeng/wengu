@@ -188,14 +188,14 @@ function DraftCard({
               {STATUS_LABELS[draft.status] ?? draft.status}
             </Badge>
           </Group>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             {draft.filename || "来源未知"} · #{draft.seq}
             {draft.source_ref ? ` · ${draft.source_ref}` : ""}
           </Text>
         </Group>
 
         <Card withBorder padding="sm" bg="var(--mantine-color-gray-0)">
-          <Text size="xs" c="dimmed" fw={600} mb={6}>
+          <Text size="sub" c="dimmed" fw={600} mb={6}>
             题目（卷面原文）
           </Text>
           <MathText text={draft.prompt} />
@@ -217,7 +217,7 @@ function DraftCard({
           )}
         </Card>
 
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           建议考点：
           {draft.topic_name
             ? `${draft.topic_name} · ${draft.topic_id}`
@@ -358,7 +358,7 @@ function ManualEntryForm({ onCreated }: { onCreated: () => void }) {
     <Card withBorder>
       <Stack gap="sm">
         <Title order={4}>手填直录（无外部转录时的兜底）</Title>
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           与队列审核共用同一闸门：必填题目/答案/考点，verify 过 AST 沙箱；
           题库只进 SQLite，不写 seed JSON。
         </Text>
@@ -521,7 +521,7 @@ function BankItemCard({
               {voided ? "已作废" : "在用"}
             </Badge>
           </Group>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             {item.external_id}
           </Text>
         </Group>
@@ -573,13 +573,13 @@ function BankItemCard({
           )}
         </Group>
         {item.verify && (
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             verify：{item.verify}
           </Text>
         )}
 
         <Group justify="space-between" align="center" wrap="wrap">
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             {item.topic_name
               ? `${item.topic_name} · ${item.topic_id}`
               : item.topic_id || "未挂考点"}

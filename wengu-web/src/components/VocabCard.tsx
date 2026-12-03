@@ -63,7 +63,7 @@ export default function VocabCard({
         if (section.kind === "roots") {
           return (
             <Stack key={section.label} gap={4}>
-              <Text size="xs" c="dimmed">{section.label}</Text>
+              <Text size="sub" c="dimmed">{section.label}</Text>
               {section.value.map((root) => (
                 <Text key={`${root.root}:${root.path.join("/")}`} size="sm">
                   <Text span fw={600}>{root.root}</Text>
@@ -76,7 +76,7 @@ export default function VocabCard({
         if (section.label === "英文释义") {
           return (
             <Stack key={section.label} gap={4}>
-              <Text size="xs" c="dimmed">{section.label}</Text>
+              <Text size="sub" c="dimmed">{section.label}</Text>
               <Text size="sm" lineClamp={definitionOpen ? undefined : 1} style={{ whiteSpace: "pre-wrap" }}>
                 {section.value}
               </Text>
@@ -93,7 +93,7 @@ export default function VocabCard({
         }
         return (
           <Stack key={section.label} gap={4}>
-            <Text size="xs" c="dimmed">{section.label}</Text>
+            <Text size="sub" c="dimmed">{section.label}</Text>
             <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>{section.value}</Text>
           </Stack>
         );

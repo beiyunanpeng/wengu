@@ -511,7 +511,7 @@ export default function RecitationsPage() {
                   今天没有到期条目。新录入的条目当天就会出现。
                 </Text>
               ) : (
-                <Text size="xs" c="dimmed">
+                <Text size="sub" c="dimmed">
                   先背，再点“记得 / 没记住”；同一天重复点不会重复计数。
                 </Text>
               )}
@@ -536,7 +536,7 @@ export default function RecitationsPage() {
                         第 {entry.rung + 1} 档
                       </Badge>
                     </Group>
-                    <Text size="xs" c="dimmed">
+                    <Text size="sub" c="dimmed">
                       {entry.reviewed_on
                         ? `上次自评 ${entry.reviewed_on}`
                         : "新条目"}
@@ -548,7 +548,7 @@ export default function RecitationsPage() {
                   {entry.item.answer && (
                     <Group gap="xs" align="center" wrap="wrap">
                       <Button
-                        size="compact-xs"
+                        size="compact-sm"
                         variant="subtle"
                         onClick={() =>
                           setRevealed((current) => ({
@@ -568,7 +568,7 @@ export default function RecitationsPage() {
                   )}
                   <Stack gap="xs">
                     <Button
-                      size="compact-xs"
+                      size="compact-sm"
                       variant="light"
                       w="fit-content"
                       onClick={() => toggleCard(entry.item.id)}
@@ -628,7 +628,7 @@ export default function RecitationsPage() {
               <Stack gap="sm">
                 <Group justify="space-between" align="center" wrap="wrap">
                   <Text fw={600}>家长维护</Text>
-                  <Text size="xs" c="dimmed">
+                  <Text size="sub" c="dimmed">
                     同科同条目唯一；停用后不再出现在今日卡片
                   </Text>
                 </Group>
@@ -714,7 +714,7 @@ export default function RecitationsPage() {
                   minRows={3}
                   maxRows={10}
                 />
-                <Text size="xs" c="dimmed">
+                <Text size="sub" c="dimmed">
                   只能导入 UTF-8 文本：Excel 请用“CSV UTF-8”导出，记事本另存为
                   UTF-8；GBK/ANSI 会乱码并被整批拒绝。
                 </Text>
@@ -855,7 +855,7 @@ export default function RecitationsPage() {
                         入库选中的 {selectedWords.length} 个词
                       </Button>
                     </Group>
-                    <Text size="xs" c="dimmed">
+                    <Text size="sub" c="dimmed">
                       候选词入库时释义留空（系统不翻译、不生成释义），
                       需要时可在下方条目表里手动补。
                     </Text>
@@ -939,7 +939,7 @@ export default function RecitationsPage() {
                             </Table.Td>
                             <Table.Td>
                               <Button
-                                size="compact-xs"
+                                size="compact-sm"
                                 variant="light"
                                 color={item.status === "active" ? "orange" : "teal"}
                                 onClick={() => void toggleStatus(item)}
@@ -965,7 +965,7 @@ export default function RecitationsPage() {
               <Stack gap="sm">
                 <Group justify="space-between" align="center" wrap="wrap">
                   <Text fw={600}>默写卷</Text>
-                  <Text size="xs" c="dimmed">
+                  <Text size="sub" c="dimmed">
                     生成卷面 → 打印 → 孩子默写 → 家长红笔批改 → 在这里勾选回录
                   </Text>
                 </Group>
@@ -1033,7 +1033,7 @@ export default function RecitationsPage() {
                       onChange={(value) => setSheetAudioRef(value ?? "")}
                     />
                     {audioTruncated && (
-                      <Text size="xs" c="dimmed">
+                      <Text size="sub" c="dimmed">
                         音频文件过多，仅列出前 500 个。
                       </Text>
                     )}
@@ -1063,7 +1063,7 @@ export default function RecitationsPage() {
                         {sheetSelection.length} 词）
                       </Button>
                     </Group>
-                    <Text size="xs" c="dimmed">
+                    <Text size="sub" c="dimmed">
                       一张卷只能含同一学科的条目；生成后自动跳转打印页。
                       听写音频由家长手动放入 data/audio/ 目录（mp3/m4a/wav）；
                       挂音频的卷面只印序号与空行，不印提示。
@@ -1109,7 +1109,7 @@ export default function RecitationsPage() {
                             <Table.Td>
                               <Group gap={4}>
                                 <Button
-                                  size="compact-xs"
+                                  size="compact-sm"
                                   variant="light"
                                   onClick={() =>
                                     navigate(
@@ -1120,7 +1120,7 @@ export default function RecitationsPage() {
                                   打印
                                 </Button>
                                 <Button
-                                  size="compact-xs"
+                                  size="compact-sm"
                                   onClick={() => void openRecording(sheet.id)}
                                 >
                                   回录
@@ -1153,13 +1153,13 @@ export default function RecitationsPage() {
                           取消回录
                         </Button>
                       </Group>
-                      <Text size="xs" c="dimmed">
+                      <Text size="sub" c="dimmed">
                         对照红笔批改结果逐词勾选；已停用条目会自动跳过。
                         同一天已有自评的词沿用既有结果，不重复计数。
                       </Text>
                       {recording.sheet.audio_ref && (
                         <Stack gap={4}>
-                          <Text size="xs" c="dimmed">
+                          <Text size="sub" c="dimmed">
                             听写音频：{recording.sheet.audio_ref}
                           </Text>
                           <audio
@@ -1184,7 +1184,7 @@ export default function RecitationsPage() {
                           {item.status === "active" && (
                             <Group gap={4}>
                               <Button
-                                size="compact-xs"
+                                size="compact-sm"
                                 color="teal"
                                 variant={
                                   verdicts[item.item_id] === "remembered"
@@ -1201,7 +1201,7 @@ export default function RecitationsPage() {
                                 对
                               </Button>
                               <Button
-                                size="compact-xs"
+                                size="compact-sm"
                                 color="orange"
                                 variant={
                                   verdicts[item.item_id] === "forgot"
@@ -1222,7 +1222,7 @@ export default function RecitationsPage() {
                         </Group>
                       ))}
                       {recording.missing_item_ids.length > 0 && (
-                        <Text size="xs" c="dimmed">
+                        <Text size="sub" c="dimmed">
                           {recording.missing_item_ids.length}{" "}
                           个条目已被删除，回录时自动跳过。
                         </Text>

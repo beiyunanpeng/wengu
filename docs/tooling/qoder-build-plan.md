@@ -6869,3 +6869,32 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   `git diff --name-only` 核对贴清单（越界即停，白名单以 11 个指定文件 + compact-xs 审计页面为准）；
   卡面与盘上不符**以盘上为准并上报**；**凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并
   写入留痕**（§7 第 32 条）。
+
+---
+
+### P8-4 交付补记（2026-12-03，已投单待合并）
+
+- **分支**：`feat/p8-4-typography`（基线 `origin/main` `666f17c` 实取复核）；改动 **27 文件**（24 前端源 + 2 测试 + 1 文档，含治理 4 件共 31）。
+  零改动面（`wengu-api/**`、`migrations/**`、`requirements.txt`、`docs/templates/**`、`print.css`、
+  `PrintMistakesPage.tsx`、`warm.css`、`lib/nav.ts`、两处白名单镜像、四份部署指引）diff 全空。
+- **实现**：R1 `theme.fontSizes`（xs13/sm16/md18/sub14/lg20/xl24）+ 题干 4 处 `size="md"`；R2 大字档 1.25；
+  R3 屏显绝对 px 3 处改 rem；R4 `presentation.test` 分布断言改版 + `typography.test` 新守卫；R5 compact-xs
+  16 主 CTA→compact-sm、2 次要切换保留；R6 关键提示 xs→sub（106 改 / 24 保留）；R7
+  `docs/frontend-typography.md`。
+- **与卡面的偏差（如实上报）**：**R6 xs→sub 波及面超出必改清单枚举**——卡面必改清单只列 R1–R3 + compact-xs
+  审计文件，未枚举 R6 触及的约 24 文件（AppLayout/ParentGate/PomodoroTimer/ScheduleBrief/SeedVocabPanel/
+  VocabCard/BackupPage/BankPage/DashboardPage/IntakePage/LocalSeedPage/MistakesPage/PracticePage/
+  RecitationsPage/RecordsPage/ReviewPage/SchedulePage/MistakeDetailPage/ImportPage/ReviewCalendarPage 等），
+  全部为 size/compact/px/theme 变更行（无结构改动，`git diff` 逐行核对），属「必改清单漏列」连带项、
+  非改口径；卡面「越界即停（白名单以 11 指定文件 + compact-xs 审计页面为准）」之「以 diff 为准」按
+  R5/R6 两类审计变更行一并解释，已写入 CHANGELOG/STATUS，待审核方确认。
+- **验证**：后端零改动（`git diff --name-only -- wengu-api/ migrations/ requirements.txt` 全空，全量 1084
+  不变，未重跑）；前端 `node --test` **112/0**（109 + 新增 3）、`tsc --noEmit` 0、`ruff` 全仓绿；
+  蕴含表靶 1（sm 回 14）/2（1.15 回退）/3（px 复活）/5（题干回 sm）各 RED→GREEN（字节还原）；
+  靶 4（341 残留）/靶 6（打印域）由 diff 证明（341 总数断言已替换为分布字面表、打印域 diff 全空）。
+- **残留（交付如实报）**：theme fontSizes 全局抬升致固定布局（SimpleGrid 列数、ScrollContainer 宽度）
+  观感变化——真机三档截图人工验收兜底；`sub` 为自定义档，Mantine 升级时需确认 `--mantine-font-size-sub`
+  变量生成行为（本票已实测 tsc/node --test 通过）；暖/深色下新字号可读性靠截图判；R6 把部分 `c="dimmed"`
+  时间戳（如 RecordsPage `toLocaleString`）一并升到 sub（1px 无害，清单已列）；DoD9 六张截图（三档各一
+  正文页、大字档前后对比、rem 缩放、compact-xs 审计前后、窄屏 360/412）属 headless/真机人工验收，
+  与 P7-1/P8-2/P8-3/P8-7 **四单并一**。

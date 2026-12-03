@@ -9,6 +9,24 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-4 排版规范表 + 基准字号 + 大字档 1.25 + 绝对 px 清零 + 普查守卫改版（纯前端；零迁移零后端改动）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-4-typography` 待审核方合并）：
+  全站此前无基准字号（Mantine 默认 xs12/sm14/md16），题干 14px 与背诵条目 20px 跨页不一致（T1/T2），
+  大字档 1.15 不足、绝对 px 不随档缩放、开关本身 compact-xs（T3）。本票按 D21=A 落地：R1
+  `theme.fontSizes` 设 `xs13/sm16/md18/sub14/lg20/xl24`（新增自定义档 `sub`，Mantine 自动生成
+  `--mantine-font-size-sub`），题干渲染处（ReviewPage 原题重做 / QuizQuestionCard / ExplanationSlot /
+  RecordsPage）显式 `size="md"`；R2 大字档 `resolveFontScale` 1.15→**1.25**；R3 屏显绝对 px 3 处改 rem
+  （ImportPage 12→0.75rem、ReviewCalendarPage 10×2→0.65rem），打印域豁免不动；R4 `presentation.test`
+  的「341 总数断言」改版为**各档分布字面表**，新增 `typography.test.ts`（fontSizes 字面 / 屏显 px 普查==0 /
+  题干 md）；R5 compact-xs 18 处审计：16 处主 CTA→`compact-sm`、2 处次要切换保留（VocabCard 展开释义、
+  RecitationsPage 取消回录）；R6 关键提示 `size="xs"`（说明/提示/警告）→`sub`，106 处改、24 处保留
+  （徽标/时间戳/序号/数字单元格）；R7 新文档 `docs/frontend-typography.md`（七档表 + 打印域豁免 +
+  绝对 px 禁令）。**连带项（必改清单枚举之外，均限 size/compact/px/theme 变更行，以 diff 为准）**：
+  R6 xs→sub 波及约 24 文件（AppLayout/ParentGate/PomodoroTimer/ScheduleBrief/SeedVocabPanel/VocabCard/
+  BankPage/DashboardPage/IntakePage/LocalSeedPage/MistakesPage/…）。验证：后端零改动（`wengu-api/**` diff
+  全空，全量 1084 不变）、前端 `node --test` **112/0**（109 + 3）、`tsc` 绿；蕴含表靶 1–5 各 RED→GREEN
+  （字节还原），靶 4（341 残留）/靶 6（打印域）由 diff 证明。残留：全局抬升字号致固定布局观感变化、
+  `sub` 自定义档依赖 Mantine 升级行为、暖/深色下可读性——均靠三档截图人工验收。
+
 - **P8-3 CategoryPicker 一次修全站：subject 透传 + 副标题消歧 + 收窄默认集（纯前端；零迁移零后端改动）**（2026-12-03，**PR #93 → main `03c3ffac`**（squash；交付 `88c836f` + 审核方折入 `66f73ab`；基线 `36ea40d`；CI 三 job 全绿 api 6m07s / web 22s / transcribe 9s）：
   核对页主考点此前不按草稿学科过滤、空输入整页化学（B1），下拉项信息不足（B2）。本票 R1 `CategoryPicker`
   增可选 `subject?: string` prop，透传 `searchTopics(query, limit, subject)`；R2 label 改为

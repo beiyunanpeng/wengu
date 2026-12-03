@@ -38,7 +38,7 @@ function NavSections({
     <Stack gap="lg">
       {groups.map((group) => (
         <Stack gap={4} key={group.key}>
-          <Text size="xs" fw={600} c="dimmed" px="xs">
+          <Text size="sub" fw={600} c="dimmed" px="xs">
             {group.title}
           </Text>
           {group.items.map((item) => {

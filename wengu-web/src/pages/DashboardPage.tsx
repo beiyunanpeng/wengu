@@ -44,14 +44,14 @@ function MetricCard({
   return (
     <Card withBorder padding="md">
       <Stack gap={2}>
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           {label}
         </Text>
         <Text size="xl" fw={700}>
           {value}
         </Text>
         {hint && (
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             {hint}
           </Text>
         )}
@@ -118,13 +118,13 @@ function MasteryCurve({ points }: { points: DashboardCurvePoint[] }) {
         <circle cx={last.x} cy={last.y} r={3.5} fill={chartTokens.point} />
       </svg>
       <Group justify="space-between">
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           {points[0].date}
         </Text>
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           当前 {percent(last.mastery)}
         </Text>
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           {last.date}
         </Text>
       </Group>
@@ -184,10 +184,10 @@ function StreakCalendar({ days }: { days: DashboardStreak["recent_days"] }) {
   return (
     <Stack gap={4}>
       <Group justify="space-between">
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           近 30 天
         </Text>
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           点亮 {doneCount} 天
         </Text>
       </Group>
@@ -233,7 +233,7 @@ function StreakCard({ streak }: { streak: DashboardStreak }) {
         </Group>
         <Group gap="xl">
           <Stack gap={0}>
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               连续
             </Text>
             <Text size="lg" fw={700}>
@@ -241,7 +241,7 @@ function StreakCard({ streak }: { streak: DashboardStreak }) {
             </Text>
           </Stack>
           <Stack gap={0}>
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               最长连续
             </Text>
             <Text size="lg" fw={700}>
@@ -249,7 +249,7 @@ function StreakCard({ streak }: { streak: DashboardStreak }) {
             </Text>
           </Stack>
           <Stack gap={0}>
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               累计学习
             </Text>
             <Text size="lg" fw={700}>
@@ -258,7 +258,7 @@ function StreakCard({ streak }: { streak: DashboardStreak }) {
           </Stack>
         </Group>
         <StreakCalendar days={streak.recent_days} />
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           当天做过任意一道题或背诵自评就算打卡（答错也算）；它只记录“来了”，不代表掌握程度。
         </Text>
       </Stack>
@@ -287,7 +287,7 @@ function SubjectEntryCard({
       <Stack gap="xs">
         <Group justify="space-between" wrap="nowrap">
           <Text fw={600}>{item.subject}</Text>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             未掌握 {item.active}
           </Text>
         </Group>
@@ -302,7 +302,7 @@ function SubjectEntryCard({
             {percent(ratio)}
           </Text>
         </Group>
-        <Text size="xs" c="dimmed">
+        <Text size="sub" c="dimmed">
           收录 {item.total} · 已掌握 {item.graduated}
         </Text>
       </Stack>
@@ -524,7 +524,7 @@ export default function DashboardPage() {
               </Text>
             </Group>
             <MasteryCurve points={data.mastery.curve} />
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               每个点 = 当日之前所有作答事实重算后，已确认知识点的平均掌握度。
             </Text>
           </Stack>
@@ -614,7 +614,7 @@ export default function DashboardPage() {
                           <Table.Td>
                             <Stack gap={0}>
                               <Text size="sm">{item.name ?? item.topic_id}</Text>
-                              <Text size="xs" c="dimmed">
+                              <Text size="sub" c="dimmed">
                                 {item.subject ?? item.topic_id}
                               </Text>
                             </Stack>
@@ -626,7 +626,7 @@ export default function DashboardPage() {
                     </Table.Tbody>
                   </Table>
                 </Table.ScrollContainer>
-                <Text size="xs" c="dimmed">
+                <Text size="sub" c="dimmed">
                   这些主考点在 seed 题库里 0 题，到期会退回原题重做；可通过教材包补题。
                 </Text>
               </>

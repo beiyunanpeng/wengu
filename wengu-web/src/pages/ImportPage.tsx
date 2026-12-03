@@ -223,7 +223,7 @@ export default function ImportPage() {
             maxRows={14}
             autosize
             spellCheck={false}
-            styles={{ input: { fontFamily: "monospace", fontSize: 12 } }}
+            styles={{ input: { fontFamily: "monospace", fontSize: "0.75rem" } }}
           />
           <Group gap="sm" wrap="wrap">
             <FileButton
@@ -380,7 +380,7 @@ export default function ImportPage() {
       <Card withBorder>
         <Stack gap="sm">
           <Text fw={600}>后手：家长手填一条</Text>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             没有外部 agent 时，手填最小字段也能生成草稿；正答取卷面订正后的答案。
           </Text>
           <Group grow align="flex-start" wrap="wrap">
@@ -452,7 +452,7 @@ export default function ImportPage() {
                   {result.errors.length} 条
                 </Text>
                 {result.errors.map((item) => (
-                  <Text key={`${item.index}-${item.field}`} size="xs" c="red">
+                  <Text key={`${item.index}-${item.field}`} size="sub" c="red">
                     第 {item.index + 1} 项 · {item.field}：{item.reason}
                   </Text>
                 ))}
@@ -477,7 +477,7 @@ export default function ImportPage() {
             >
               生成草稿
             </Button>
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               手填只生成草稿；确认入本在核对页完成。
             </Text>
           </Group>

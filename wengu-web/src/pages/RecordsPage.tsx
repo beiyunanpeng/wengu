@@ -242,11 +242,13 @@ export default function RecordsPage() {
                         </Badge>
                       )}
                     </Group>
-                    <Text size="xs" c="dimmed">
+                    <Text size="sub" c="dimmed">
                       {new Date(item.created_at).toLocaleString()}
                     </Text>
                   </Group>
-                  <MathText text={item.problem_text || "（题目文本缺失）"} />
+                  <Text size="md" component="div">
+                    <MathText text={item.problem_text || "（题目文本缺失）"} />
+                  </Text>
                   <Text size="sm" c="dimmed">
                     {item.answer_text
                       ? `孩子的作答：${item.answer_text}`
@@ -335,7 +337,7 @@ export default function RecordsPage() {
                       <Badge color="gray" variant="light">
                         seed {group.seed}
                       </Badge>
-                      <Text size="xs" c="dimmed">
+                      <Text size="sub" c="dimmed">
                         这一组 {group.items.length} 条
                       </Text>
                     </>
@@ -359,7 +361,7 @@ export default function RecordsPage() {
                           </Badge>
                           <CorrectnessBadge correct={item.is_correct} />
                         </Group>
-                        <Text size="xs" c="dimmed">
+                        <Text size="sub" c="dimmed">
                           {new Date(item.created_at).toLocaleString()}
                         </Text>
                       </Group>

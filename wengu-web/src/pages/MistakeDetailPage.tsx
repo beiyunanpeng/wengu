@@ -558,7 +558,7 @@ export default function MistakeDetailPage() {
               </Button>
             )
           ) : (
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               作废/撤销需先在右上角「家长区」输入 PIN
             </Text>
           )}
@@ -595,7 +595,7 @@ export default function MistakeDetailPage() {
               </Text>
               {detail.status === "active" && !notesEditing && (
                 <Button
-                  size="compact-xs"
+                  size="compact-sm"
                   variant="light"
                   onClick={() => {
                     setNotesDraft(detail.correction_notes ?? "");
@@ -617,7 +617,7 @@ export default function MistakeDetailPage() {
                   autosize
                   minRows={2}
                 />
-                <Text size="xs" c="dimmed">
+                <Text size="sub" c="dimmed">
                   只转录卷面手写笔记，系统不生成讲解；笔记不影响判分、复习与掌握度。
                 </Text>
                 {notesError && (
@@ -667,7 +667,7 @@ export default function MistakeDetailPage() {
                       radius="sm"
                     />
                     <Button
-                      size="compact-xs"
+                      size="compact-sm"
                       color="red"
                       variant="light"
                       disabled={imageBusy}
@@ -701,7 +701,7 @@ export default function MistakeDetailPage() {
                 )}
               </FileButton>
               {detail.problem_images.length >= 3 && (
-                <Text size="xs" c="dimmed">
+                <Text size="sub" c="dimmed">
                   已达 3 张上限，移除后才能再传
                 </Text>
               )}
@@ -711,7 +711,7 @@ export default function MistakeDetailPage() {
                 {imageError}
               </Alert>
             )}
-            <Text size="xs" c="dimmed" mt={4}>
+            <Text size="sub" c="dimmed" mt={4}>
               仅支持 JPEG/PNG/WebP，单张 ≤5MB；图片只作附件保存，不做识别。
             </Text>
           </div>
@@ -748,7 +748,7 @@ export default function MistakeDetailPage() {
               </Badge>
             )}
           </Group>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             建议值只作参考；一旦你保存确认值，后续建议不会覆盖。
           </Text>
           <Group>
@@ -770,7 +770,7 @@ export default function MistakeDetailPage() {
               {detail.primary_topic_subject}
             </Badge>
           </Group>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             主考点决定到期时按哪个知识点检索同类题考核：有题就考、系统判分；
             未挂考点只排原题重做自评。它不影响掌握度、复习间隔与打卡。
           </Text>
@@ -878,7 +878,7 @@ export default function MistakeDetailPage() {
               >
                 归并知识点
               </Button>
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 把重复建出的细标签并入同一粗粒度知识点；仅家长可见。
               </Text>
             </Group>
@@ -930,27 +930,27 @@ export default function MistakeDetailPage() {
               加练同类题
             </Button>
             {practiceChecking && (
-              <Text size="xs" c="dimmed">
+              <Text size="sub" c="dimmed">
                 正在检查同类题…
               </Text>
             )}
             {!practiceChecking &&
               practice &&
               practice.items.length === 0 && (
-                <Text size="xs" c="dimmed">
+                <Text size="sub" c="dimmed">
                   {practice.message ?? "该知识点暂无同类题"}
                 </Text>
               )}
             {!practiceChecking && practiceError && (
-              <Text size="xs" c="red">
+              <Text size="sub" c="red">
                 同类题检查失败：{practiceError}
               </Text>
             )}
           </Group>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             加练只写练习记录：不进错题本、不影响掌握度与复习排期。
           </Text>
-          <Text size="xs" c="dimmed">
+          <Text size="sub" c="dimmed">
             v2.5：批改与讲解在系统外完成（卷面红笔 + 拿不准找豆包/家长）；
             系统只记录与复习，不生成讲解。
           </Text>
@@ -1058,7 +1058,7 @@ export default function MistakeDetailPage() {
             </Alert>
           )}
           {mergePreviewLoading && (
-            <Text size="xs" c="dimmed">
+            <Text size="sub" c="dimmed">
               正在读取影响范围…
             </Text>
           )}
