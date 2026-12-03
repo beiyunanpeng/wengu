@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-1 学科清单单一真源·后端（读接口 + 受控校验 + 守卫；零迁移零新依赖零前端改动）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-1-subject-source` 待审核方合并）：
+- **P8-1 学科清单单一真源·后端（读接口 + 受控校验 + 守卫；零迁移零新依赖零前端改动）**（2026-12-03，**PR #90 → main `89db54f`**（squash；交付 `46c4fdd`；基线 `origin/main` `4c97890` 实取复核）：
   学科清单此前在 7 处各自写死/自由文本，且 TSV 9 科 vs seed 10 科。本票按 D01=A 立**单一真源**：
   R1 新增 `GET /api/subjects`（孩子可读免 PIN）返回 `{subjects:[{name,topic_count,in_scope_count,
   sources}],derived_at}`，`derive_subject_manifest()` 动态派生 = `knowledge_seed` 实际学科 ∪

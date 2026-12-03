@@ -6500,3 +6500,23 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   **明确不改**：`wengu-api/app/**`、`migrations/**`、`CategoryPicker.tsx`（归 P8-3）。
 【禁止】顺手改 CategoryPicker；顺手加副标题；TSV 转 LF；重跑覆盖含策展键文件。
 【投单纪律】同 P8-1（分支 `feat/p8-2-subject-frontend`）。
+
+### P8-1 合并留痕（2026-12-03，审核方执行）
+
+- **PR #90 → squash `89db54f`**（mergedAt 2026-12-03T07:49:05Z；交付 commit `46c4fdd`；基线
+  `4c97890`）。合并前逐 job 实查 CI 三 job 全绿（api 3m59s / web 26s / transcribe 9s）；
+  `gh pr view --json mergeCommit` 实查 SHA，未凭记忆填写。远端分支删除经 `ls-remote` 复核为
+  **真删**（本仓 `--delete-branch` 假删老坑本次未复发）；本地分支由 gh 同步删除；本地
+  remote-tracking 陈旧引用因沙箱网络受限留待下次宿主 prune（不影响 SHA 事实）。
+- **审核方独立复验（不采信自报）**：全量算术闭合 1073+6=1079（审核方 harness 1077+2 两败为
+  `WENGU_APP_CONFIG` 覆盖打破配置路径解析用例，已双向定位）；`ruff` 全仓绿；前端 92/0；EOL 6；
+  换靶三枚施工方未跑过的新靶各自见红、字节还原（只删日历事件学科校验→红；只删词表并入→红；
+  作用域尺去 cast→红）；`git diff 4c97890..89db54f` 白名单 14 文件核对。
+- **裁定追认与渠道纪律**：修 5 个既有测试补 seed 的裁定由决策人经施工方 AskUserQuestion 直接
+  做出、审核方未在环；内容经复验追认（全为插入、只补夹具、不弱化校验）。**新纪律：凡改变卡面
+  口径/白名单/DoD 的裁定必须回审核方确认入留痕**——详见 §7 第 32 条（含第 48/49/50 次卡面缺陷
+  三连与本机 `data/app-config.json` 污染留账）。
+- **格式偏差如实记**：施工方把「P8-1 交付补记」插在 P8-1 与 P8-2 投单块之间（文件中段）而非
+  末尾，与本文件"追加只在末尾"约定不符；内容无误，不返工，后续补记一律接文件末尾（本段即按此执行）。
+- **P8-2 前置已清**：契约 `GET /api/subjects` 已随 `89db54f` 进 main，待决策人授权即可投单。
+
