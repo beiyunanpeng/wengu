@@ -6714,3 +6714,56 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   「该日有无 exam」而非当年放宽结果（投影不重放）；`?date=` 越界值由后端 422 兜底；DoD8 四张截图（日历格
   考试徽标、未分科行、?date= 投影提示、leave 标灰 + 窄屏 360/412）属 headless/真机人工验收，本机未跑，
   与 P7-1 十三项、P8-2 DoD5 并单。
+
+---
+
+### P8-3 投单（2026-12-03 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-1/P8-2 已合并（`/api/subjects` 契约与 G6 真源在位；`searchTopics` 前端封装
+  **已支持 `subject` 参数**）。**明确不含**：QuizTopicPicker（组卷选考点，独立组件，
+  subject 过滤归 P8-17）；MistakesPage 页面级学科筛选（归 P8-17）；完整分页/通览（归 P8-26）；
+  显示名口径（归 P8-3 后续与 P8-26 对齐，见 R4）。
+【任务】A) 实现 R1–R4（组件 + 纯函数 + 7 处接线）；B) node 测试（纯函数 + prop 透传 mock）；
+  C) 治理留痕五件（`docs/STATUS.md` 交付区**新增本票条目含 PR→SHA 锚点** + 头部快照行 + 指针句、
+  `CHANGELOG.md` 条目、`TICKETS.md` 状态行、`docs/tooling/qoder-build-plan.md` 投单块与交付补记）。
+【DoD】1. 零改动面 diff 全空（R5 清单）；后端全量条数 1084 不变；head/表数不变。
+  2. 纯函数 `topicLabel`：`{name:"一元一次方程",subject:"数学",grade:"9"}` →
+     `一元一次方程 · 数学 · 9 年级`；`grade:"10"` → `… · 册10`；`grade:"七年级"` → 原样；
+     `grade:null` 省略段；`semester:"上册"` 附于 grade 后（靶：删 10–16 册后缀分支 → 红；
+     靶：grade 原样透传改为解释性文字 → 红）。
+  3. `subject` prop 透传：mock `searchTopics` 断言第三参收到组件 prop 值；未传 prop 时
+     第三参为 undefined（靶：组件忽略 prop 恒传 undefined → 红）。
+  4. 接线普查：4 文件 8 实例中恰 7 处调用带 `subject=`，`MistakesPage` 1 处**不带**且带
+     注释指回 P8-17（静态守卫：grep 断言 7/1 分布；靶：MistakesPage 也传了 → 红；
+     靶：某处漏传 → 红）。
+  5. limit 默认 50：组件默认调用 `searchTopics(query, 50, subject?)`（靶：仍 20 → 红）。
+  6. 空态文案双态（靶：删区分逻辑 → 红）。
+  7. 全量 `pytest -q` = **1084 不变**（后端零改动）；`ruff check --no-cache .` 全仓绿；
+     前端 `node --test` = 99 + 新增数（实取）；EOL 6、docs 守卫 13 不受牵连。
+  8. 改动文件 LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表各 RED→GREEN + 字节还原
+     SHA-256 一致 + 「审核方需复核的点」+ 真机/CDP 截图（核对页选数学草稿→下拉只出数学点；
+     BankPage 手填选英语→下拉只出英语点；副标题含"册10"样例；MistakesPage 未分科行为不变；
+     窄屏 360/412 各一张——并入人工验收三单并一清单）。
+【蕴含表】| # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 组件忽略 subject prop | 红 | R1 + DoD3 |
+  | 2 | 接线漏传/误传 | 红 | R1 + DoD4 |
+  | 3 | 副标题丢 grade 或 10–16 无册后缀 | 红 | R2 + DoD2 |
+  | 4 | limit 回 20 | 红 | R3 + DoD5 |
+  | 5 | 空态双态退化 | 红 | R4 + DoD6 |
+  | 6 | 顺手改 QuizTopicPicker / MistakesPage 加筛选 | 红 | 明确不含 + DoD4/零改动面 |
+  | 7 | 〔不列靶〕搜索型选择器是否够用（无分页） | — | ③ 兜底：P8-26 通览页另票 + 人工评审 |
+  | 8 | 〔不列靶〕副标题文案观感 | — | ③ 兜底：截图人工验收 |
+【必改清单】`wengu-web/src/components/CategoryPicker.tsx`、`wengu-web/src/lib/topicLabel.ts`（新）、
+  `wengu-web/tests/topicLabel.test.ts`（新）、`wengu-web/tests/categoryPicker.test.ts`（新）、
+  `wengu-web/src/pages/BankPage.tsx`、`wengu-web/src/pages/IntakePage.tsx`、
+  `wengu-web/src/pages/MistakeDetailPage.tsx`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、
+  `docs/tooling/qoder-build-plan.md`。**明确不改**：`wengu-api/**`、`migrations/**`、
+  `requirements.txt`、`docs/templates/**`、`QuizTopicPicker.tsx`、`MistakesPage.tsx`（除 CategoryPicker
+  调用处注释外零改动）、`MistakesPage` 页面级筛选（归 P8-17）、四份部署指引、其余测试文件。
+【禁止】另建学科映射或前端学科字面数组（守卫已有普查，违者红）；顺手改 QuizTopicPicker；
+  顺手给 MistakesPage 加学科筛选；"加载更多"分页（P8-26）；迁移；新依赖；`--skip`/`xfail`。
+【投单纪律】`git fetch origin; git switch -c feat/p8-3-category-picker origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件）；卡面与盘上不符**以盘上为准并上报**；
+  **凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并写入留痕**（§7 第 32 条）。

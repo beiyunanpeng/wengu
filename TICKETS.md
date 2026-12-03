@@ -5141,6 +5141,99 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
   不要硬凑；**凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认，不得只在施工方窗口裁定后落地**
   （§7 第 32 条）。
 
+### P8-3 CategoryPicker 一次修全站：subject 透传 + 副标题消歧 + 收窄默认集（纯前端；零迁移零后端改动）
+
+- **状态**：**已落盘待投**（2026-12-03 决策人过目后授权「落盘」；投单块见 `docs/tooling/qoder-build-plan.md` 末尾；对外投单仍待「推」后生成投单包）。
+- **需求出处**：B1（核对页主考点不按草稿学科过滤、空输入全化学）、B2（下拉项信息不足无分页）、
+  N2（知识点下拉内容不全）、N3（级联全站核查：修一个组件多处受益）、D03=A（副标题消歧）。
+- **依赖**：P8-1/P8-2 已合并（`/api/subjects` 契约与 G6 真源在位；`searchTopics` 前端封装
+  **已支持 `subject` 参数**）。**明确不含**：QuizTopicPicker（组卷选考点，独立组件，
+  subject 过滤归 P8-17）；MistakesPage 页面级学科筛选（归 P8-17）；完整分页/通览（归 P8-26）；
+  显示名口径（归 P8-3 后续与 P8-26 对齐，见 R4）。
+- **盘上实读（2026-12-03 审核方实取；投单时施工方须复取）**：
+  ① `components/CategoryPicker.tsx:53` 调 `searchTopics(query, 20)`——不传 subject、
+     limit 固定 20、无 offset；label 格式 `${name} · ${subject}`；空输入时后端按
+     `(subject, id)` 排序返回**化学**开头一批（B1 实测根因）。
+  ② 前端 `searchTopics(q, limit, subject?)` **已支持第三参**（`api/endpoints.ts:231-239`）——
+     组件只需加 prop 透传，封装层零改动。
+  ③ `TopicInfo` 已带 `grade / semester / chapter / domain`（`api/types.ts:60-70`）——
+     副标题数据零后端改动；`KnowledgeSeed.grade` 是 Text 列，盘上既有 `"9"` 也有 `"七年级"`
+     两种形态（test_calendar_projection 夹具与生产库 C6 双证）。
+  ④ 调用面实取 **4 文件 8 组件实例**：`BankPage.tsx` 4 处（筛选/手填/编辑/详情）、
+     `IntakePage.tsx` 1 处（核对主考点）、`MistakeDetailPage.tsx` 2 处（主考点/细标签）、
+     `MistakesPage.tsx` 1 处（筛选）——台账 N3 的"6 调用面"按功能点计，以实例数为准；
+     `MistakesPage` **无页面级学科筛选状态可传**（N3：筛选区漏接 subject，归 P8-17），
+     其 CategoryPicker 本票保持不传。
+  ⑤ 基线：后端全量 **1084**、前端 `node --test` **99/0**、ruff 绿、docs 守卫 13、EOL 6；
+     head `65b3157`、23 表。
+- **口径裁定（已确认，不要重开）**：
+  1. **R1 subject 透传**：`CategoryPicker` 增可选 `subject?: string` prop——传入则
+     `searchTopics(query, limit, subject)`；未传保持现状。**8 实例中 7 处接线**：
+     BankPage 4 处传（筛选传当前筛选学科、手填/编辑传表单所选学科）、IntakePage 传草稿学科、
+     MistakeDetailPage 2 处传错题当前学科；MistakesPage 1 处**显式不传**（页面无学科筛选，
+     归 P8-17，代码处加一行注释指回）。
+  2. **R2 副标题消歧（D03=A）**：label 改为 `名称 · 学科 · 年级/册`；grade 显示规则走
+     新纯函数 `lib/topicLabel.ts`：grade 原文透传（`"七年级"` 原样），**10–16 纯数字加"册"字
+     后缀**（`"10"` → `册10`，对应设计文档 §14 "grade 10–16 表示册"的已知语义坑），
+     1–9 纯数字显示 `N 年级`，空/None 省略段；semester 有值时附于 grade 后。
+     纯函数供 node 测试（不含 Mantine）。
+  3. **R3 收窄默认集**：`limit` prop 默认 20 → 50（空输入时前 50 条按后端排序，
+     副标题让"化学开头"可辨识）；关键词搜索命中不足时用户继续输入收窄——搜索型选择器
+     这是合理模式；**完整分页/通览归 P8-26**，本票不做"加载更多"。
+  4. **R4 空态与无匹配文案**：`nothingFoundMessage` 按"有无输入关键词"区分
+     （无输入+某学科下无点 → "该学科暂无知识点"；有关键词无命中 → "没有匹配的知识点"）。
+  5. **R5 零改动面**：`wengu-api/**`、`migrations/**`、`requirements.txt`、四份部署指引、
+     `QuizTopicPicker.tsx`、两处白名单镜像文件 diff 全空；后端全量条数 1084 不变。
+- **任务**：A) 实现 R1–R4（组件 + 纯函数 + 7 处接线）；B) node 测试（纯函数 + prop 透传 mock）；
+  C) 治理留痕五件（`docs/STATUS.md` 交付区**新增本票条目含 PR→SHA 锚点** + 头部快照行 + 指针句、
+  `CHANGELOG.md` 条目、`TICKETS.md` 状态行、`docs/tooling/qoder-build-plan.md` 投单块与交付补记）。
+- **DoD（运行态证据；每条都要有"因不 X 而红"的靶）**：
+  1. 零改动面 diff 全空（R5 清单）；后端全量条数 1084 不变；head/表数不变。
+  2. 纯函数 `topicLabel`：`{name:"一元一次方程",subject:"数学",grade:"9"}` →
+     `一元一次方程 · 数学 · 9 年级`；`grade:"10"` → `… · 册10`；`grade:"七年级"` → 原样；
+     `grade:null` 省略段；`semester:"上册"` 附于 grade 后（靶：删 10–16 册后缀分支 → 红；
+     靶：grade 原样透传改为解释性文字 → 红）。
+  3. `subject` prop 透传：mock `searchTopics` 断言第三参收到组件 prop 值；未传 prop 时
+     第三参为 undefined（靶：组件忽略 prop 恒传 undefined → 红）。
+  4. 接线普查：4 文件 8 实例中恰 7 处调用带 `subject=`，`MistakesPage` 1 处**不带**且带
+     注释指回 P8-17（静态守卫：grep 断言 7/1 分布；靶：MistakesPage 也传了 → 红；
+     靶：某处漏传 → 红）。
+  5. limit 默认 50：组件默认调用 `searchTopics(query, 50, subject?)`（靶：仍 20 → 红）。
+  6. 空态文案双态（靶：删区分逻辑 → 红）。
+  7. 全量 `pytest -q` = **1084 不变**（后端零改动）；`ruff check --no-cache .` 全仓绿；
+     前端 `node --test` = 99 + 新增数（实取）；EOL 6、docs 守卫 13 不受牵连。
+  8. 改动文件 LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表各 RED→GREEN + 字节还原
+     SHA-256 一致 + 「审核方需复核的点」+ 真机/CDP 截图（核对页选数学草稿→下拉只出数学点；
+     BankPage 手填选英语→下拉只出英语点；副标题含"册10"样例；MistakesPage 未分科行为不变；
+     窄屏 360/412 各一张——并入人工验收三单并一清单）。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 组件忽略 subject prop | 红 | R1 + DoD3 |
+  | 2 | 接线漏传/误传 | 红 | R1 + DoD4 |
+  | 3 | 副标题丢 grade 或 10–16 无册后缀 | 红 | R2 + DoD2 |
+  | 4 | limit 回 20 | 红 | R3 + DoD5 |
+  | 5 | 空态双态退化 | 红 | R4 + DoD6 |
+  | 6 | 顺手改 QuizTopicPicker / MistakesPage 加筛选 | 红 | 明确不含 + DoD4/零改动面 |
+  | 7 | 〔不列靶〕搜索型选择器是否够用（无分页） | — | ③ 兜底：P8-26 通览页另票 + 人工评审 |
+  | 8 | 〔不列靶〕副标题文案观感 | — | ③ 兜底：截图人工验收 |
+- **必改清单**：`wengu-web/src/components/CategoryPicker.tsx`、`wengu-web/src/lib/topicLabel.ts`（新）、
+  `wengu-web/tests/topicLabel.test.ts`（新）、`wengu-web/tests/categoryPicker.test.ts`（新）、
+  `wengu-web/src/pages/BankPage.tsx`、`wengu-web/src/pages/IntakePage.tsx`、
+  `wengu-web/src/pages/MistakeDetailPage.tsx`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、
+  `docs/tooling/qoder-build-plan.md`。**明确不改**：`wengu-api/**`、`migrations/**`、
+  `requirements.txt`、`docs/templates/**`、`QuizTopicPicker.tsx`、`MistakesPage.tsx`（除 CategoryPicker
+  调用处注释外零改动）、`MistakesPage` 页面级筛选（归 P8-17）、四份部署指引、其余测试文件。
+- **禁止**：另建学科映射或前端学科字面数组（守卫已有普查，违者红）；顺手改 QuizTopicPicker；
+  顺手给 MistakesPage 加学科筛选；"加载更多"分页（P8-26）；迁移；新依赖；`--skip`/`xfail`。
+- **残留风险（交付如实报）**：空输入默认集仍按后端 `(subject,id)` 排序——"化学开头"被副标题
+  可视化但顺序未改（通览归 P8-26）；搜索型选择器无分页，极端同名/大集场景靠关键词收窄
+  （③ 兜底人工评审）；BankPage 4 处的"当前筛选学科"在筛选清空时回退全学科（预期行为，记录）。
+- **投单纪律**：`git fetch origin; git switch -c feat/p8-3-category-picker origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件）；卡面与盘上不符**以盘上为准并上报**；
+  **凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并写入留痕**（§7 第 32 条）。
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。
