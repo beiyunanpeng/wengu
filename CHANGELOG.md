@@ -9,6 +9,22 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-5 破坏性端点门禁：三 DELETE 挂 require_parent + 删 /api/attempts 清空端点 + 守卫（后端为主；零迁移）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-5-gates` 待审核方合并）：
+  三个破坏性端点此前无 `require_parent`（孩子可直接清空加练/作答明细）。本票 D04=A：R1 `DELETE /api/practice`
+  与 `DELETE /api/practice-records` 挂 `require_parent`（未解锁 403）；R2 删 `DELETE /api/attempts` 端点 +
+  `AttemptClearResponse` 模型 + `clear_attempts` 函数（**不删 attempts 表与数据**，「被复习排期引用的行保留」
+  逻辑随端点退役消失，排期外键约束仍由 DB 层保护）；R3 前端 RecordsPage「清空练习记录」按钮与确认弹窗
+  引入 `useParentSession` 仅解锁渲染（P8-6 完整落位的过渡态）；R4 新守卫
+  `tests/unit/test_destructive_endpoints.py`（破坏性端点静态普查：未挂门禁 DELETE == 孩子区白名单
+  {原题图移除}；两端点 403 存在性；`/api/attempts` 405 不存在）。**盘上修正两处**：① 删端点后
+  `DELETE /api/attempts` 实际 **405**（GET /api/attempts 仍在，卡面写 404 是照「整条路径不存在」想的）；
+  ② 卡面「三测试文件解锁夹具连带」实为 test_mistakes_api 已默认解锁（零改动）、test_practice_api 补
+  `unlock=True`、test_reviews_api 的 `test_clear_attempts_keeps_review_bound_and_rebuilds_paper_rows` 随端点
+  退役删除（replayed/重建行为由 test_formula_fallback_api 覆盖）。验证：全量 `pytest -q` **1086**
+  （1084 − 1 删测试 + 3 新守卫）、`ruff` 全仓绿、前端 `node --test` **113/0**（112 + 1）、`tsc` 绿；
+  蕴含表靶 1/3/4/5 各 RED→GREEN（字节还原）、靶 2/6 diff/断言证明。残留：`/api/practice-records` 别名端点
+  挂门禁保留（防外部直接调用）；清空进 P8-6 家长页完整落位。
+
 - **P8-4 排版规范表 + 基准字号 + 大字档 1.25 + 绝对 px 清零 + 普查守卫改版（纯前端；零迁移零后端改动）**（2026-12-03，**PR #94 → main `366da20c`**（squash；交付 `956e2c5`；基线 `666f17c`；CI 三 job 全绿 api 5m0s / web 26s / transcribe 8s）：
   全站此前无基准字号（Mantine 默认 xs12/sm14/md16），题干 14px 与背诵条目 20px 跨页不一致（T1/T2），
   大字档 1.15 不足、绝对 px 不随档缩放、开关本身 compact-xs（T3）。本票按 D21=A 落地：R1

@@ -31,7 +31,7 @@ from app.models import (
     TimetableSlot,
 )
 from app.seed.bank import load_bank
-from app.services.bank import find_same_type, get_bank
+from app.services.bank import find_same_type
 from app.services.review import derive_review_state, quiz_seed
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
@@ -1287,72 +1287,3 @@ async def test_due_queue_self_eval_downgrade_for_figure_topic(tmp_path) -> None:
         assert result["mode"] == "self_eval"
         assert result["verdict"] == "correct"
         assert result["completion"]["source"] == "student_self"
-
-
-@pytest.mark.integration
-async def test_clear_attempts_keeps_review_bound_and_rebuilds_paper_rows(
-    tmp_path,
-) -> None:
-    """attempts 可整表清空；复习排期引用的行保留，事件仍可重建考核明细。"""
-
-    factory = _migrated(tmp_path)
-    await _seed_topic(factory)
-    await _seed_topic(factory, topic_id="cnm_001", name="有理数", subject="数学")
-
-    async with _client(factory) as client:
-        body = await _confirm_wrong(client)
-        mistake_id = body["mistake_id"]
-        await _set_primary_topic(factory, mistake_id, "cnm_001")
-        schedule = (await _schedules(factory, mistake_id))[0]
-
-        item = (await _due_items(client, schedule.due_date))[0]
-        answer = find_same_type("cnm_001", item["quiz"]["seed"]).question.answer
-        completed = await client.post(
-            f"/api/reviews/{mistake_id}/quiz",
-            json={
-                "schedule_id": schedule.id,
-                "question_id": item["quiz"]["question_id"],
-                "answer": answer,
-                "completed_on": schedule.due_date.isoformat(),
-            },
-        )
-        assert completed.status_code == 200, completed.text
-
-        paper = (
-            await client.get(
-                "/api/quizzes/paper",
-                params={"topic_id": "cnm_001", "count": 1, "seed": 7},
-            )
-        ).json()
-        question = paper["items"][0]
-        bank_question = get_bank().question(question["question_id"])
-        assert bank_question is not None
-        submit = {
-            "topic_id": "cnm_001",
-            "seed": 7,
-            "count": 1,
-            "answers": [
-                {
-                    "question_id": question["question_id"],
-                    "answer": bank_question.answer,
-                }
-            ],
-        }
-        graded = await client.post("/api/quizzes/paper/submit", json=submit)
-        assert graded.status_code == 200, graded.text
-        assert graded.json()["items"][0]["status"] == "correct"
-
-        cleared = await client.delete("/api/attempts")
-        assert cleared.status_code == 200, cleared.text
-        assert cleared.json() == {"deleted": 1, "kept": 1}
-
-        remaining = await client.get("/api/attempts")
-        assert remaining.json()["total"] == 1
-        assert remaining.json()["items"][0]["mistake_id"] == mistake_id
-
-        # 事件仍是事实源：重新交同一张卷补回派生 attempts 行
-        rebuilt = await client.post("/api/quizzes/paper/submit", json=submit)
-        assert rebuilt.status_code == 200, rebuilt.text
-        assert rebuilt.json()["items"][0]["replayed"] is True
-        assert rebuilt.json()["items"][0]["attempt_id"] is not None
-        assert (await client.get("/api/attempts")).json()["total"] == 2

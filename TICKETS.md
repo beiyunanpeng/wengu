@@ -5330,7 +5330,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-5 破坏性端点门禁：三 DELETE 挂 require_parent + 删 /api/attempts 清空端点 + 守卫（后端为主；零迁移）
 
-- **状态**：**已落盘待投**（2026-12-03 决策人过目后授权「落盘」；投单块见 `docs/tooling/qoder-build-plan.md` 末尾；对外投单仍待「推」后生成投单包）。
+- **状态**：**已投单**（2026-12-03 决策人授权「投」；交付分支 `feat/p8-5-gates` 待审核方合并；投单块见 `docs/tooling/qoder-build-plan.md` 末尾。**连带/盘上修正两处**：① `/api/attempts` 删端点后实际 405（非卡面 404，因 GET /api/attempts 仍在）；② 卡面「三测试文件解锁夹具连带」实为 test_mistakes_api 已默认解锁、test_practice_api 需补解锁、test_reviews_api 端点测试删除，详见交付补记）。
 - **需求出处**：S1（三个 DELETE 无 `require_parent`、清空按钮不受 `unlocked` 门控、
   `/api/attempts` 清空"有端点没入口"）、D04=A 全收（破坏性端点统一收家长区 + 删端点 + 守卫）。
 - **依赖**：无（P8-6 家长页是"按钮移家长区"的完整落位，本票先做门禁与前端门控，见 R3）。

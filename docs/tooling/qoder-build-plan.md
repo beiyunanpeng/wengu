@@ -6955,3 +6955,41 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
   `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件）；卡面与盘上不符**以盘上为准并上报**；
   **凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并写入留痕**（§7 第 32 条）。
+
+---
+
+### P8-5 交付补记（2026-12-03，已投单待合并）
+
+- **分支**：`feat/p8-5-gates`（基线 `origin/main` `09ca9a4` 实取复核）；改动 **11 文件**：
+  `wengu-api/app/api/practice.py`（两 DELETE 挂门禁）、`wengu-api/app/api/attempts.py`（删端点+模型+函数）、
+  `wengu-api/tests/unit/test_destructive_endpoints.py`（新守卫）、
+  `wengu-api/tests/integration/test_practice_api.py`（补 unlock）、
+  `wengu-api/tests/integration/test_reviews_api.py`（删端点测试）、
+  `wengu-web/src/pages/RecordsPage.tsx`（前端门控）、`wengu-web/tests/recordsPage.test.ts`（新，连带）、
+  `docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、本文件。
+  零改动面（`migrations/**`、`requirements.txt`、`docs/templates/**`、四份部署指引、两处白名单镜像、
+  `attempts` 表与数据、`QuizTopicPicker`）diff 全空。
+- **实现**：R1 两 DELETE 挂 `require_parent`；R2 删 `DELETE /api/attempts`（端点 + `AttemptClearResponse` +
+  `clear_attempts`，不删表/数据）；R3 RecordsPage `useParentSession` 门控清空按钮/弹窗（P8-6 过渡态）；R4
+  新守卫 `test_destructive_endpoints.py`（静态普查：未挂门禁 DELETE == 白名单 {原题图移除}；两端点 403；
+  `/api/attempts` 405）。
+- **与卡面的偏差（如实上报，纯事实修正非改口径）**：
+  ① **`/api/attempts` 删端点后实为 405 非 404**——GET /api/attempts 仍在，FastAPI 对「路径在、方法不在」返回
+  405 Method Not Allowed；卡面 R4c「调它 → 404」是照「整条路径不存在」想的，守卫按盘上断 405。
+  ② **卡面⑤「三测试文件解锁夹具连带」实取不符**——`test_mistakes_api.py` 的 `_client` 默认 `unlock=True`
+  （零改动）；`test_practice_api.py` 的 `_client` 刻意不解锁（补 `unlock=True`）；`test_reviews_api.py` 的
+  `test_clear_attempts_keeps_review_bound_and_rebuilds_paper_rows` 随端点退役**删除**（其「replayed/事件重建」
+  行为由 `test_formula_fallback_api.py` 覆盖），连带删除 `get_bank` 未用 import。
+  ③ **前端守卫文件未列必改清单**——DoD4「node 断言 RecordsPage 含 unlocked 门控」需新增
+  `wengu-web/tests/recordsPage.test.ts`（连带项）。
+  ④ **白名单「孩子区 DELETE」盘上存在**——`DELETE /api/mistakes/{mistake_id}/images/{index}`（孩子区移除原题图）
+  未挂门禁，按卡面 R4a「先上报再定」补进白名单，**待审核方定**是否也应收家长区（D04=A「破坏性端点统一
+  收家长区」口径下，移除原题图是否算破坏性）。
+- **验证**：全量 `pytest -q` = **1086**（1084 − 1 删测试 + 3 新守卫，实取）、`ruff check --no-cache .` 全仓绿、
+  前端 `node --test` **113/0**（112 + 1）、`tsc --noEmit` 0、EOL 6 / docs 守卫 13 不受牵连；
+  蕴含表靶 1（删门禁）/3（前端门控删除）/4（伪造无门禁 DELETE）/5（不补解锁夹具）各 RED→GREEN（字节还原）；
+  靶 2（端点残留）/靶 6（静默保留 attempts 表）由 R4c 405 断言 + 零改动面 diff 证明。
+- **残留（交付如实报）**：`DELETE /api/practice-records` 是前端零调用的别名端点，挂门禁保留（防外部直接
+  调用）；「清空练习记录」进 P8-6 家长页完整落位未做（本票只做过渡态门控）；白名单「原题图移除」是否
+  收家长区待审核方定；DoD8 三张截图（未解锁无按钮、解锁后有按钮、403 文案）属 headless/真机人工验收，
+  与 P7-1/P8-2/P8-3/P8-4/P8-7 **五单并一**。

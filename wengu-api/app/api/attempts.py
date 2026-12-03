@@ -14,11 +14,11 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
-from app.models import Attempt, LearningEvent, MistakeVersion, ProblemBankItem, ReviewSchedule
+from app.models import Attempt, LearningEvent, MistakeVersion, ProblemBankItem
 from app.services.bank import get_runtime_bank
 
 router = APIRouter(tags=["attempts"])
@@ -43,11 +43,6 @@ class AttemptListResponse(BaseModel):
     total: int
     limit: int
     offset: int
-
-
-class AttemptClearResponse(BaseModel):
-    deleted: int
-    kept: int
 
 
 def _naive_utc(value: datetime) -> datetime:
@@ -182,27 +177,3 @@ async def list_attempts(
         offset=offset,
     )
 
-
-@router.delete("/api/attempts", response_model=AttemptClearResponse)
-async def clear_attempts(
-    session: AsyncSession = Depends(get_session),
-) -> AttemptClearResponse:
-    """整表清空派生作答明细；被复习排期引用的行保留（外键约束）。"""
-
-    async with session.begin():
-        referenced = select(ReviewSchedule.completed_attempt_id).where(
-            ReviewSchedule.completed_attempt_id.is_not(None)
-        )
-        kept = int(
-            await session.scalar(
-                select(func.count())
-                .select_from(Attempt)
-                .where(Attempt.id.in_(referenced))
-            )
-            or 0
-        )
-        result = await session.execute(
-            delete(Attempt).where(Attempt.id.not_in(referenced))
-        )
-        deleted = result.rowcount or 0
-    return AttemptClearResponse(deleted=deleted, kept=kept)
