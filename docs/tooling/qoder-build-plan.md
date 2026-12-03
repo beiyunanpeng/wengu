@@ -6630,6 +6630,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **对施工方的核验结论**：交付 13 文件与白名单核对一致；三处连带全部如实上报且非口径变更，
   渠道纪律（§7 第 32 条）执行到位，予以记录肯定。
 
+### P8-4 合并留痕（2026-12-03，审核方执行）
+
+- **PR #94 → squash `366da20c`**（mergedAt 2026-12-03T16:30:07Z；交付 `956e2c5`；基线 `666f17c`）。合并前逐 job 实查 CI 三 job 全绿（api 5m0s / web 26s / transcribe 8s）；`gh pr view --json mergeCommit` 实查 SHA。远端分支经 `gh api -X DELETE` 删除，`ls-remote` 复核只剩 main。本地 main 同步：`switch main` 时工作区携带 P8-4 改动 + 两新增文件 untracked、reset 的 AUTO_MERGE 清理被安全删除钩子拦（过程性、无损失）——经「工作区 diff origin/main 仅差两新增文件、`git show origin/main:…` 与磁盘逐字一致」证明后无损 `reset --hard origin/main`，实后 HEAD/工作区均就位。
+- **审核方独立复验**：前端 112/0、tsc 0、ruff 绿、后端 diff 0、CR 普查 branch tree 385/0；换靶两枚新靶（theme xs 13→12 / VocabCard sub→sm 分布漂移）各自见红后字节还原；R6 波及行抽验均纯排版变更、无逻辑改动。
+- **留痕双写清单（本提交）**：STATUS 快照/基线/全量三行 + 交付区 P8-4 条目头翻已合并 + 当前待审指针句翻「无」并顺手去重历史括注重复段（格式治理，如实记）；CHANGELOG P8-4 条目 PR→SHA；TICKETS P8-4 状态行翻已合并；本块。
+- **下一张候选**：第 1 批剩余 P8-5（门禁）/ P8-6（导航与家长页），待决策人定；合并后需 `deploy-local.ps1 -Rebuild`（纯前端，dist 需重建才能在试用环境看到新字号）。
+
+
 ### P8-7 合并留痕（2026-12-03，审核方执行）
 
 - **PR #92 → squash `65b3157`**（mergedAt 2026-12-03T13:32:39Z；交付 `d847bed` + 折入 `5cd8295`；

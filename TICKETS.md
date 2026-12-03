@@ -5236,7 +5236,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-4 排版规范表 + 基准字号 + 大字档 1.25 + 绝对 px 清零 + 普查守卫改版（纯前端；零迁移零后端改动）
 
-- **状态**：**已投单**（2026-12-03 决策人授权「投」；交付分支 `feat/p8-4-typography` 待审核方合并；投单块见 `docs/tooling/qoder-build-plan.md` 末尾。**连带项**：R6 关键提示 xs→sub 波及面超出必改清单枚举（约 24 文件，均限 size/compact/px/theme 变更行，以 diff 为准），见交付补记）。
+- **状态**：**已合并**（2026-12-03 出卡落盘、通道故障后补推并投单、交付后审核方折入并合并：**PR #94 → main `366da20c`**，squash；交付 `956e2c5`；基线 `666f17c`；CI 三 job 全绿 api 5m0s / web 26s / transcribe 8s；远端分支经 API 删除并 ls-remote 复核。**审核方独立复验**：前端 112/0、tsc 0、ruff 绿、后端 diff 0、CR 普查 branch tree 385/0、零改动面 diff 0；换靶两枚新靶（theme xs 13→12 / VocabCard sub→sm 分布漂移）各自见红后字节还原；R6 波及行抽验均为 size/compact/题干包裹行、无逻辑改动。**第 54 次审核方卡面缺陷**（R6 波及约 24 文件超必改清单枚举——第五次复发）与 compact-xs 审计 16 改 2 保留、sub 档 Mantine 依赖追认登 §7 第 35 条；**留账**：DoD9 六张截图并入人工验收五单并一；`frontend-typography.md` 为全站字号唯一真源。投单块见 `docs/tooling/qoder-build-plan.md`。）
 - **需求出处**：T1（全站无基准字号）、T2（题干 14px vs 背诵条目 18px 的跨页不一致）、
   T3（大字档 1.15 不足 + 绝对 px 不随档缩放 + 开关本身 compact-xs）、D21=A 全收（六条口径）、
   P8-7 折入新增第三处绝对 px。
