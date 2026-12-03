@@ -61,8 +61,12 @@ def _migrated(tmp_path: Path) -> async_sessionmaker:
 
 
 @asynccontextmanager
-async def _client(factory: async_sessionmaker) -> AsyncIterator[AsyncClient]:
-    """刻意不解锁家长区：练习端点对孩子完全开放。"""
+async def _client(
+    factory: async_sessionmaker,
+    *,
+    unlock: bool = False,
+) -> AsyncIterator[AsyncClient]:
+    """默认不解锁家长区：练习端点对孩子完全开放；清空端点挂门禁的用例显式解锁。"""
 
     app = create_app()
 
@@ -74,6 +78,17 @@ async def _client(factory: async_sessionmaker) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
+        if unlock:
+            status = await client.get("/api/session/status")
+            if status.json()["pin_set"]:
+                response = await client.post(
+                    "/api/session/unlock", json={"pin": "2468"}
+                )
+            else:
+                response = await client.post(
+                    "/api/session/pin/set", json={"pin": "2468"}
+                )
+            assert response.status_code == 200, response.text
         yield client
 
 
@@ -306,7 +321,7 @@ async def test_practice_submit_writes_only_practice_records_and_clears(
     factory = _migrated(tmp_path)
     await _seed_topic(factory)
 
-    async with _client(factory) as client:
+    async with _client(factory, unlock=True) as client:
         mistake_id = await _create_mistake(client)
         facts_before = await _facts(factory)
         dashboard_before = await _dashboard(client)

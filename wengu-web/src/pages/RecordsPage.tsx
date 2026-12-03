@@ -24,6 +24,7 @@ import {
 } from "../api/endpoints";
 import type { AttemptInfo, PracticeRecordInfo } from "../api/types";
 import MathText from "../components/MathText";
+import { useParentSession } from "../parent/ParentSession";
 
 const PAGE_SIZE = 20;
 const PRACTICE_KIND_LABELS: Record<string, string> = {
@@ -78,6 +79,7 @@ function CorrectnessBadge({ correct }: { correct: boolean | null }) {
 
 export default function RecordsPage() {
   const navigate = useNavigate();
+  const { unlocked } = useParentSession();
   const [tab, setTab] = useState<string | null>("quiz");
 
   const [attempts, setAttempts] = useState<AttemptInfo[]>([]);
@@ -300,15 +302,17 @@ export default function RecordsPage() {
                     { value: "extra", label: "加练" },
                   ]}
                 />
-                <Button
-                  size="xs"
-                  color="red"
-                  variant="light"
-                  onClick={() => setClearOpen(true)}
-                  disabled={practiceTotal === 0}
-                >
-                  清空练习记录
-                </Button>
+                {unlocked && (
+                  <Button
+                    size="xs"
+                    color="red"
+                    variant="light"
+                    onClick={() => setClearOpen(true)}
+                    disabled={practiceTotal === 0}
+                  >
+                    清空练习记录
+                  </Button>
+                )}
               </Group>
             </Group>
             {practiceLoading && (
@@ -402,35 +406,37 @@ export default function RecordsPage() {
         </Tabs.Panel>
       </Tabs>
 
-      <Modal
-        opened={clearOpen}
-        onClose={() => setClearOpen(false)}
-        title="清空练习记录"
-      >
-        <Stack gap="sm">
-          <Text size="sm">
-            将删除全部变式/加练记录（含历史），此操作不可撤销。错题本、掌握度、
-            复习排期与打卡不受影响。
-          </Text>
-          {clearError && (
-            <Alert color="red" variant="light">
-              {clearError}
-            </Alert>
-          )}
-          <Group justify="flex-end">
-            <Button variant="subtle" onClick={() => setClearOpen(false)}>
-              取消
-            </Button>
-            <Button
-              color="red"
-              onClick={() => void handleClearPractice()}
-              loading={clearing}
-            >
-              确认清空
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      {unlocked && (
+        <Modal
+          opened={clearOpen}
+          onClose={() => setClearOpen(false)}
+          title="清空练习记录"
+        >
+          <Stack gap="sm">
+            <Text size="sm">
+              将删除全部变式/加练记录（含历史），此操作不可撤销。错题本、掌握度、
+              复习排期与打卡不受影响。
+            </Text>
+            {clearError && (
+              <Alert color="red" variant="light">
+                {clearError}
+              </Alert>
+            )}
+            <Group justify="flex-end">
+              <Button variant="subtle" onClick={() => setClearOpen(false)}>
+                取消
+              </Button>
+              <Button
+                color="red"
+                onClick={() => void handleClearPractice()}
+                loading={clearing}
+              >
+                确认清空
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+      )}
     </Stack>
   );
 }

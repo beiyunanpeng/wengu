@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.session import require_parent
 from app.core.database import get_session
 from app.models import Mistake, PracticeRecord, ProblemBankItem
 from app.schemas.quiz import QuizQuestionView, quiz_view
@@ -243,7 +244,11 @@ async def list_practice_records(
     )
 
 
-@router.delete("/api/practice-records", response_model=PracticeClearResponse)
+@router.delete(
+    "/api/practice-records",
+    response_model=PracticeClearResponse,
+    dependencies=[Depends(require_parent)],
+)
 async def clear_practice_records(
     session: AsyncSession = Depends(get_session),
 ) -> PracticeClearResponse:
@@ -368,11 +373,15 @@ async def list_practice(
     )
 
 
-@router.delete("/api/practice", response_model=PracticeClearResponse)
+@router.delete(
+    "/api/practice",
+    response_model=PracticeClearResponse,
+    dependencies=[Depends(require_parent)],
+)
 async def clear_practice(
     session: AsyncSession = Depends(get_session),
 ) -> PracticeClearResponse:
-    """整表清空加练记录；不触碰错题、事件、掌握度与复习排期。"""
+    """整表清空加练记录；不触碰错题、事件、掌握度与复习排期（家长区）。"""
 
     async with session.begin():
         result = await session.execute(delete(PracticeRecord))
