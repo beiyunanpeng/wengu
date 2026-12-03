@@ -48,6 +48,20 @@ const DONE_LABELS: Record<string, string> = {
   mistake_primary_topic_set: "设主考点",
 };
 
+const EVENT_KIND_COLORS: Record<string, string> = {
+  exam: "red",
+  competition: "yellow",
+  leave: "gray",
+  other: "blue",
+};
+
+const EVENT_KIND_LABELS: Record<string, string> = {
+  exam: "考试",
+  competition: "竞赛",
+  leave: "请假",
+  other: "事件",
+};
+
 function firstOfMonth(value: Date): Date {
   return new Date(value.getFullYear(), value.getMonth(), 1);
 }
@@ -198,6 +212,8 @@ export default function ReviewCalendarPage() {
               const plannedCount = planned.length;
               const overdueCount = planned.filter((p) => p.overdue).length;
               const doneCount = day?.done.length ?? 0;
+              const events = day?.events ?? [];
+              const hasLeave = events.some((event) => event.kind === "leave");
               const inMonth = date.getMonth() === anchor.getMonth();
               const isToday = iso === (data?.today ?? todayISO);
               const isSelected = iso === selected;
@@ -237,11 +253,41 @@ export default function ReviewCalendarPage() {
                     >
                       {date.getDate()}
                     </Text>
+                    {events.length > 0 && (
+                      <Group
+                        gap={2}
+                        justify="center"
+                        wrap="wrap"
+                        style={{ marginTop: 2 }}
+                      >
+                        {events.slice(0, 2).map((event, index) => (
+                          <Badge
+                            key={`${event.kind}-${event.title}-${index}`}
+                            size="xs"
+                            variant="light"
+                            color={EVENT_KIND_COLORS[event.kind] ?? "gray"}
+                          >
+                            {EVENT_KIND_LABELS[event.kind] ?? event.kind}
+                          </Badge>
+                        ))}
+                        {events.length > 2 && (
+                          <Text size="xs" c="dimmed" style={{ fontSize: 10 }}>
+                            +{events.length - 2}
+                          </Text>
+                        )}
+                      </Group>
+                    )}
                     {plannedCount > 0 && (
                       <Badge
                         size="xs"
                         variant="light"
-                        color={overdueCount > 0 ? "red" : "blue"}
+                        color={
+                          hasLeave
+                            ? "gray"
+                            : overdueCount > 0
+                              ? "red"
+                              : "blue"
+                        }
                         title={`${plannedCount} 道计划`}
                         style={{
                           display: "block",
@@ -284,7 +330,7 @@ export default function ReviewCalendarPage() {
                   </Group>
                   <Button
                     size="compact-sm"
-                    onClick={() => navigate("/review")}
+                    onClick={() => navigate(`/review?date=${selectedDay.date}`)}
                   >
                     去复习
                   </Button>
@@ -297,41 +343,88 @@ export default function ReviewCalendarPage() {
                 ) : (
                   <Stack gap={6}>
                     {selectedDay.planned.map((item) => (
-                      <Group
+                      <Stack
                         key={`${item.mistake_id}-${item.due_date}`}
-                        gap="xs"
-                        wrap="wrap"
+                        gap={4}
                       >
-                        <Badge
-                          variant="light"
-                          color={KIND_COLORS[item.kind]}
-                          size="sm"
-                        >
-                          {KIND_LABELS[item.kind]}
-                        </Badge>
-                        {item.overdue && (
-                          <Badge variant="light" color="red" size="sm">
-                            逾期
+                        <Group gap="xs" wrap="wrap">
+                          <Badge
+                            variant="light"
+                            color={KIND_COLORS[item.kind]}
+                            size="sm"
+                          >
+                            {KIND_LABELS[item.kind]}
                           </Badge>
+                          {item.overdue && (
+                            <Badge variant="light" color="red" size="sm">
+                              逾期
+                            </Badge>
+                          )}
+                          {item.completed && (
+                            <Badge variant="light" color="teal" size="sm">
+                              已完成
+                            </Badge>
+                          )}
+                          {item.subject ? (
+                            <Badge variant="outline" size="sm">
+                              {item.subject}
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" color="gray" size="sm">
+                              未分科
+                            </Badge>
+                          )}
+                          <Anchor
+                            component={Link}
+                            to={`/mistakes/${item.mistake_id}`}
+                            size="sm"
+                          >
+                            错题 #{item.mistake_id}
+                          </Anchor>
+                          <Text size="xs" c="dimmed">
+                            到期 {item.due_date}
+                          </Text>
+                        </Group>
+                        {item.problem_text && (
+                          <Text size="xs" c="dimmed">
+                            {item.problem_text}
+                          </Text>
                         )}
-                        {item.completed && (
-                          <Badge variant="light" color="teal" size="sm">
-                            已完成
-                          </Badge>
-                        )}
-                        <Anchor
-                          component={Link}
-                          to={`/mistakes/${item.mistake_id}`}
-                          size="sm"
-                        >
-                          错题 #{item.mistake_id}
-                        </Anchor>
-                        <Text size="xs" c="dimmed">
-                          到期 {item.due_date}
-                        </Text>
-                      </Group>
+                      </Stack>
                     ))}
                   </Stack>
+                )}
+
+                {selectedDay.events.length > 0 && (
+                  <>
+                    <Divider />
+                    <Text fw={600} size="sm">
+                      当日事件
+                    </Text>
+                    <Stack gap={6}>
+                      {selectedDay.events.map((event, index) => (
+                        <Group
+                          key={`${event.kind}-${event.title}-${index}`}
+                          gap="xs"
+                          wrap="wrap"
+                        >
+                          <Badge
+                            variant="light"
+                            color={EVENT_KIND_COLORS[event.kind] ?? "gray"}
+                            size="sm"
+                          >
+                            {EVENT_KIND_LABELS[event.kind] ?? event.kind}
+                          </Badge>
+                          <Text size="sm">{event.title}</Text>
+                          {event.subject && (
+                            <Text size="xs" c="dimmed">
+                              · {event.subject}
+                            </Text>
+                          )}
+                        </Group>
+                      ))}
+                    </Stack>
+                  </>
                 )}
 
                 <Divider />

@@ -6594,6 +6594,26 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **下一步候选**：P8-3（CategoryPicker 一次修全站）或 P8-4（排版基准）——待决策人定；
   P8-2 DoD5 真机截图与 P7-1 十三项人工验收并单待试用窗口执行。
 
+### P8-7 审核方折入块（2026-12-03，随交付分支追加提交；验收结论 = 通过）
+
+- **审核方独立复验（不采信自报）**：全量 **1084** 分块实跑闭合（unit 742 + integration/e2e 342；
+  3 红 = 2 个 eol git-subprocess 环境性假红 + 1 个 harness 已知用例，覆盖外补跑均绿；
+  CR 普查 branch tree **380 文件违规 0**）；ruff 全仓绿；前端 `node --test` **99/0**；守卫文件 5/5；
+  `test_docs_current_state` 13 passed。白名单 13 文件核对一致；`endpoints.ts` 实取 diff **0 行**
+  （卡面白列，已折入修订）。
+- **换靶三枚新靶（施工方未跑过）各自见红、字节还原（git status 归零）**：删 UNASSIGNED→None
+  转换 → 未分科红；去截断标记（`text[:60]` 无省略号）→ 边界单测 + 截断集成双红；
+  空日 events 字段缺失 → 存在性红。note 隐私断言强于卡面：全响应 JSON 扫描。
+- **追认三条**：① 截断标记"前 59 字 + U+2026 = 总长恰 60"批准（定长利于行高）；
+  ② "未挂考点/未分科"文案并存批准现状、统一口径登记待拍欠账；③ 三处连带 = **第 52 次卡面缺陷**
+  （第 28/33/48 次第四次复发），卡面必改清单已就地修订（去 endpoints.ts、加 types.ts /
+  presentation.test.ts），详细记录 = §7 第 34 条。
+- **留账两条**：日历格 `fontSize:10` 第三处绝对 px → P8-4 清零清单；人工验收欠账**三单并一**
+  （P7-1 十三项 + P8-2 DoD5 + P8-7 四张 + 窄屏），合并后一次并单执行。
+- **对施工方的核验结论**：交付 13 文件与白名单核对一致；三处连带全部如实上报且非口径变更，
+  渠道纪律（§7 第 32 条）执行到位，予以记录肯定。
+
+
 ---
 
 ### P8-7 投单（2026-12-03 落盘；完整卡见 TICKETS.md Phase 8）
@@ -6644,3 +6664,36 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   `git diff --name-only` 核对贴清单（越界即停，白名单 12 文件）；卡面与盘上不符**以盘上为准并上报**，
   不要硬凑；**凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认，不得只在施工方窗口裁定后落地**
   （§7 第 32 条）。
+
+---
+
+### P8-7 交付补记（2026-12-03，已投单待合并）
+
+- **分支**：`feat/p8-7-calendar-events`（基线 `origin/main` `cc14eb1` 实取复核）；改动 **13 文件**：
+  `wengu-api/app/services/calendar.py`、`wengu-api/app/api/reviews.py`、
+  `wengu-api/tests/unit/test_calendar_projection.py`（新）、`wengu-web/src/api/types.ts`（连带）、
+  `wengu-web/src/lib/reviewDate.ts`（新）、`wengu-web/src/pages/ReviewCalendarPage.tsx`、
+  `wengu-web/src/pages/ReviewPage.tsx`、`wengu-web/tests/reviewDate.test.ts`（新）、
+  `wengu-web/tests/presentation.test.ts`（连带）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、本文件。
+  零改动面（`migrations/**`、`requirements.txt`、`docs/templates/**`、`CategoryPicker.tsx`、课表页、
+  `services/review.py`、`services/subjects.py`、四份部署指引）diff 全空。
+- **实现**：R1 `build_calendar` 增 `calendar_events` 投影（`CalendarDay.events`，`{title,kind,subject}` 不含
+  note）；R2 `CalendarPlanned` 增 `subject`/`problem_text`（复用 `subject_for_topic`+`load_topics`，
+  UNASSIGNED→None；题干 outerjoin 当前版本 `MistakeVersion`，`truncate_problem_text` ≤60 字）；R3 前端日历格
+  事件徽标 + leave 标灰 + 选中日事件卡 + 计划行学科/题干；R4 `reviewDate.ts` 纯函数 + `ReviewPage` 读
+  `?date=` 透传 + 投影提示 + 日历「去复习」带 date。
+- **与卡面的偏差（如实上报）**：
+  ① **`types.ts` 未列必改清单**（连带项：响应模型新增 subject/problem_text/events 必须同步前端类型）；
+  ② **`presentation.test.ts` 未列必改清单**（连带项：新增 size= 声明使 P7-1 普查 332→341 机械漂移，
+  纯事实修正非改口径）；
+  ③ **`endpoints.ts` 卡面写「due 调用透传 today」实为已支持**——`getDueReviews`/`getDueRecitations` 均已有
+  `today` 参数（盘上实读），本票零改动，白名单该项作废。
+- **验证**：全量 `pytest -q` = **1084 passed**（1079 + 5）、`ruff check --no-cache .` 全仓绿、前端
+  `node --test` **99/0**（94 + 5）、`tsc --noEmit` 绿、`test_repo_eol.py` 6 passed、docs 守卫 13；
+  蕴含表靶 1–7 各 RED→GREEN（字节还原）：删事件投影 / note 泄漏进 title / 映射不到丢行 / 截断阈值 60→59 /
+  calendar 另建映射 dict / getDueReviews 不传 reviewDate / 去复习回裸 navigate，逐靶单独见红。
+  本机 `data/app-config.json` 污染按 §7 第 32 条口径：临时移开后全量验证并 sha256 前后一致（`4e5eafbd…`）。
+- **残留（交付如实报）**：done 侧仍全量扫 9 类事件（R1 台账慢点，不修）；历史日期 `exam_today` 反映
+  「该日有无 exam」而非当年放宽结果（投影不重放）；`?date=` 越界值由后端 422 兜底；DoD8 四张截图（日历格
+  考试徽标、未分科行、?date= 投影提示、leave 标灰 + 窄屏 360/412）属 headless/真机人工验收，本机未跑，
+  与 P7-1 十三项、P8-2 DoD5 并单。

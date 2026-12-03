@@ -210,6 +210,14 @@ class CalendarPlannedItem(BaseModel):
     kind: Literal["quiz", "self_eval", "redo"]
     overdue: bool
     completed: bool
+    subject: str | None
+    problem_text: str | None
+
+
+class CalendarEventItemView(BaseModel):
+    title: str
+    kind: Literal["exam", "competition", "leave", "other"]
+    subject: str | None
 
 
 class CalendarDoneItem(BaseModel):
@@ -222,6 +230,7 @@ class CalendarDayView(BaseModel):
     date: date
     planned: list[CalendarPlannedItem]
     done: list[CalendarDoneItem]
+    events: list[CalendarEventItemView]
 
 
 class CalendarResponse(BaseModel):
@@ -261,6 +270,8 @@ async def review_calendar(
                             kind=p.kind,
                             overdue=p.overdue,
                             completed=p.completed,
+                            subject=p.subject,
+                            problem_text=p.problem_text,
                         )
                         for p in item.planned
                     ],
@@ -269,6 +280,12 @@ async def review_calendar(
                             date=d.date, type=d.type, mistake_id=d.mistake_id
                         )
                         for d in item.done
+                    ],
+                    events=[
+                        CalendarEventItemView(
+                            title=e.title, kind=e.kind, subject=e.subject
+                        )
+                        for e in item.events
                     ],
                 )
                 for item in days

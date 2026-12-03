@@ -18,10 +18,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import LearningEvent, Mistake, ReviewSchedule
+from app.models import CalendarEvent, LearningEvent, Mistake, MistakeVersion, ReviewSchedule
 from app.models.mistakes import MISTAKE_ACTIVE
 from app.services.bank import get_runtime_bank
 from app.services.mistakes import (
@@ -39,6 +39,7 @@ from app.services.recompute import (
 )
 from app.services.review import REVIEW_SCHEDULED, task_kind, task_pick
 from app.services.streak import _fallback_day, _payload
+from app.services.subjects import UNASSIGNED_SUBJECT, load_topics, subject_for_topic
 
 # 展示白名单：逐条对齐真实写入的 9 个 type（分散在 6 个 services 文件），不臆造、
 # 不含盘上不存在的 mistake_confirmed。用常量引用而非字面串，改名即编译期暴露。
@@ -60,9 +61,28 @@ DEFAULT_PAST_DAYS = 7
 DEFAULT_FUTURE_DAYS = 30
 MAX_SPAN_DAYS = 92
 
+# 计划行下发题干的最大字符数（控制响应体）；超出取前 59 字 + 截断标记（共 60 字）。
+PROBLEM_TEXT_MAX = 60
+TRUNCATION_MARKER = "…"
+
 
 class CalendarRangeError(ValueError):
     """from/to 非法（倒置或超跨度）；API 层映射 422。"""
+
+
+def truncate_problem_text(text: str) -> str:
+    """题干截断：≤60 字原样；>60 字取前 59 字 + 截断标记（仍 60 字）。"""
+
+    if len(text) <= PROBLEM_TEXT_MAX:
+        return text
+    return text[: PROBLEM_TEXT_MAX - 1] + TRUNCATION_MARKER
+
+
+@dataclass(frozen=True)
+class CalendarEventItem:
+    title: str
+    kind: str
+    subject: str | None
 
 
 @dataclass(frozen=True)
@@ -72,6 +92,8 @@ class CalendarPlanned:
     kind: str
     overdue: bool
     completed: bool
+    subject: str | None
+    problem_text: str | None
 
 
 @dataclass(frozen=True)
@@ -86,6 +108,7 @@ class CalendarDay:
     date: date
     planned: tuple[CalendarPlanned, ...]
     done: tuple[CalendarDone, ...]
+    events: tuple[CalendarEventItem, ...]
 
 
 def _calendar_day(event: Event) -> date | None:
@@ -130,8 +153,15 @@ async def build_calendar(
 
     rows = (
         await session.execute(
-            select(ReviewSchedule, Mistake)
+            select(ReviewSchedule, Mistake, MistakeVersion)
             .join(Mistake, Mistake.id == ReviewSchedule.mistake_id)
+            .outerjoin(
+                MistakeVersion,
+                and_(
+                    MistakeVersion.mistake_id == Mistake.id,
+                    MistakeVersion.version == Mistake.current_version,
+                ),
+            )
             .where(
                 ReviewSchedule.due_date >= lo,
                 ReviewSchedule.due_date <= hi,
@@ -141,9 +171,13 @@ async def build_calendar(
         )
     ).all()
     bank = await get_runtime_bank(session)
+    topics = await load_topics(session, [mistake.primary_topic_id for _, mistake, _ in rows])
     planned_by_day: dict[date, list[CalendarPlanned]] = {}
-    for schedule, mistake in rows:
+    for schedule, mistake, version in rows:
         completed = schedule.completed_at is not None
+        subject = subject_for_topic(mistake.primary_topic_id, topics)
+        if subject == UNASSIGNED_SUBJECT:
+            subject = None
         planned_by_day.setdefault(schedule.due_date, []).append(
             CalendarPlanned(
                 mistake_id=mistake.id,
@@ -151,6 +185,12 @@ async def build_calendar(
                 kind=task_kind(task_pick(mistake, schedule, bank)),
                 overdue=(not completed) and schedule.due_date < today,
                 completed=completed,
+                subject=subject,
+                problem_text=(
+                    truncate_problem_text(version.problem_text)
+                    if version is not None and version.problem_text is not None
+                    else None
+                ),
             )
         )
 
@@ -179,11 +219,26 @@ async def build_calendar(
             CalendarDone(date=day, type=row.type, mistake_id=row.mistake_id)
         )
 
+    # 硬事件投影（R1）：只读、只取 title/kind/subject，绝不带 note（备注可含个人信息）。
+    hard_events = (
+        await session.scalars(
+            select(CalendarEvent)
+            .where(CalendarEvent.date >= lo, CalendarEvent.date <= hi)
+            .order_by(CalendarEvent.date, CalendarEvent.id)
+        )
+    ).all()
+    events_by_day: dict[date, list[CalendarEventItem]] = {}
+    for row in hard_events:
+        events_by_day.setdefault(row.date, []).append(
+            CalendarEventItem(title=row.title, kind=row.kind, subject=row.subject)
+        )
+
     return tuple(
         CalendarDay(
             date=lo + timedelta(days=offset),
             planned=tuple(planned_by_day.get(lo + timedelta(days=offset), ())),
             done=tuple(done_by_day.get(lo + timedelta(days=offset), ())),
+            events=tuple(events_by_day.get(lo + timedelta(days=offset), ())),
         )
         for offset in range((hi - lo).days + 1)
     )

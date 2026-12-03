@@ -39,7 +39,7 @@ test("断点表四档 + 相邻边界两侧（字面钉死，不写 BREAK-1 反�
   assert.equal(resolveContainerSize(2560), "xl");
 });
 
-test("全站 size= 声明处数仍为 332（禁止为放大字号逐处改声明）", () => {
+test("全站 size= 声明处数仍为 341（禁止为放大字号逐处改声明）", () => {
   let count = 0;
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -53,7 +53,7 @@ test("全站 size= 声明处数仍为 332（禁止为放大字号逐处改声明
     }
   };
   walk(join(WEB_ROOT, "src"));
-  assert.equal(count, 332);
+  assert.equal(count, 341);
 });
 
 test("warm.css 覆盖变量集合恰为三变量，前两值逐字钉死，无语义色板覆盖", () => {
