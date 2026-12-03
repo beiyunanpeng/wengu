@@ -9,6 +9,22 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-1 学科清单单一真源·后端（读接口 + 受控校验 + 守卫；零迁移零新依赖零前端改动）**（2026-12-03，**PR #待定 → main `待合并`**；交付分支 `feat/p8-1-subject-source` 待审核方合并）：
+  学科清单此前在 7 处各自写死/自由文本，且 TSV 9 科 vs seed 10 科。本票按 D01=A 立**单一真源**：
+  R1 新增 `GET /api/subjects`（孩子可读免 PIN）返回 `{subjects:[{name,topic_count,in_scope_count,
+  sources}],derived_at}`，`derive_subject_manifest()` 动态派生 = `knowledge_seed` 实际学科 ∪
+  `source='local'` 自建 ∪ 词表覆盖「英语」，`name` 字典序、`sources ⊆ {seed,local,vocab}`、
+  作用域计数复用从 `api/seed.py` 抽取的 `grade_scope_condition()`（同一把尺，仅抽取不改语义）。
+  R2 受控校验：`create_item`（背诵）与课表/日历事件 `subject` 写入必须 ∈ 真源集合，否则 422
+  `subject_not_in_source`（校验集合与 R1 同一函数派生，禁止第二份清单）；历史行不回填不归一。
+  R3 新守卫 `tests/unit/test_subject_source.py`：三源并集 + 存在性（防空集恒真）、插第 11 科立即出现
+  （证明无硬编码）、写入拒绝、历史自由文本行不动、作用域边界字面 9/16、前端 4 处学科字面数组登记
+  （P8-2 合并后翻转为零命中）。零迁移（head `0026_recitation_source`、23 表）、零新依赖、
+  `wengu-web/**` / `migrations/**` / `requirements.txt` diff 全空。验证：全量 `pytest -q`
+  **1079 passed in 649.55s**（1073 + 6）、`ruff check --no-cache .` 全仓绿、前端 `node --test` **92/0**、
+  `test_repo_eol.py` 6 passed。残留：真源含 vocab 覆盖 ⇒ 英语恒在（D01 并集口径必然结果，记录不修）；
+  `sources` 字段供 UI 标注自建/词表来源。
+
 - **P5-23 部署指引禁令扫描面扩到 agent-ops.md 与 DEPLOY.md（纯守卫；零生产代码、零迁移、零新依赖、零前端改动、零部署指引正文改动）**（2026-12-02，**PR #89 → main `1890a4f`**，squash；交付 `89957c3` + 审核方 R2 空档自证折入 `84042e7`）：
   新增 `GUIDANCE_SCOPE_DOCS = (*MANAGED_DEPLOY_DOCS, "docs/deploy/agent-ops.md", "DEPLOY.md")`（四份部署
   指引的超集），把"旧指引值必须等于派生现行版本"与"未来式锁标签句禁令"两条检查从

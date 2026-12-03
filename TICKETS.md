@@ -4902,7 +4902,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-1 学科清单单一真源·后端（读接口 + 受控校验 + 守卫；零迁移零新依赖）
 
-- **状态**：**已落盘待投**（2026-12-03 决策人过目后落盘；投单块见 `docs/tooling/qoder-build-plan.md` 末尾；对外投单仍待决策人「推/投」）。
+- **状态**：**已投单**（2026-12-03 决策人授权「投」；交付分支 `feat/p8-1-subject-source` 待审核方合并；投单块见 `docs/tooling/qoder-build-plan.md` 末尾）。
 - **需求出处**：12-02 试用 G3/G6/I1/L5/L4 + Q附1 + P7：学科清单在 7 处各自写死或自由文本
   （ImportPage / SetupPage / LocalSeedPage / BankPage / 背诵页手填 / 课表 / 日历事件），
   且 `docs/templates/topics_junior.tsv` 9 科 vs `knowledge_seed` 10 科。

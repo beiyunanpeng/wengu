@@ -32,6 +32,7 @@ from app.api.reviews import router as reviews_router
 from app.api.schedule import router as schedule_router
 from app.api.seed import router as seed_router
 from app.api.session import router as session_router
+from app.api.subjects import router as subjects_router
 from app.core.config import get_settings
 from app.core.database import get_session_factory
 from app.seed.loader import classify_seed_error, load_seed
@@ -89,6 +90,7 @@ def create_app() -> FastAPI:
     application = FastAPI(title="wengu · 温故", version=__version__, lifespan=_lifespan)
     application.include_router(health_router)
     application.include_router(seed_router)
+    application.include_router(subjects_router)
     application.include_router(local_seed_router)
     application.include_router(mistakes_router)
     application.include_router(concepts_router)

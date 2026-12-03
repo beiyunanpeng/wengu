@@ -24,6 +24,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.subjects import valid_subject_names
 from app.core.runtime_config import daily_recitation_limit
 from app.models import (
     KnowledgeSeed,
@@ -87,6 +88,10 @@ class RecitationDuplicate(RecitationError):
 
 class RecitationInvalid(RecitationError, ValueError):
     pass
+
+
+class SubjectNotInSource(RecitationInvalid):
+    """subject 不在学科真源集合（P8-1 R2）。"""
 
 
 @dataclass(frozen=True)
@@ -344,6 +349,8 @@ async def create_item(
     now: datetime | None = None,
 ) -> RecitationItem:
     subject = _normalize_text(subject, "subject")
+    if subject not in await valid_subject_names(session):
+        raise SubjectNotInSource("学科不在学科清单中")
     prompt = _normalize_text(prompt, "prompt")
     cleaned_answer = answer.strip() if isinstance(answer, str) else None
     cleaned_unit = unit.strip() if isinstance(unit, str) else None

@@ -25,6 +25,7 @@ from app.core.database import create_sqlite_engine, get_session
 from app.main import create_app
 from app.models import (
     Attempt,
+    KnowledgeSeed,
     LearningEvent,
     Mistake,
     MistakeVersion,
@@ -172,6 +173,16 @@ async def test_writes_require_parent_but_reads_are_child_area(tmp_path) -> None:
 
 async def test_create_list_duplicate_and_validation(tmp_path) -> None:
     factory = _migrated(tmp_path)
+    async with factory() as session, session.begin():
+        session.add(
+            KnowledgeSeed(
+                id="p8s_yuwen",
+                subject="语文",
+                name="语文",
+                unaudited=True,
+                blind_verified=False,
+            )
+        )
 
     async with _client(factory) as client:
         first = await _create(

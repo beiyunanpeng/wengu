@@ -6441,6 +6441,46 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
   `git diff --name-only` 核对贴清单（越界即停）；卡面与盘上不符以盘上为准并上报。
 
+### P8-1 交付补记（2026-12-03，已投单待合并）
+
+- **分支**：`feat/p8-1-subject-source`（基线 `origin/main` `4c97890` 实取复核）；改动 **14 文件**：
+  `wengu-api/app/api/subjects.py`（新）/ `wengu-api/app/main.py`（注册路由）/
+  `wengu-api/app/api/seed.py`（复用尺）/ `wengu-api/app/services/recitation.py`（create_item 受控）/
+  `wengu-api/app/api/schedule.py`（课表/事件受控）/ `wengu-api/app/api/recitations.py`（422 码）/
+  `wengu-api/tests/unit/test_subject_source.py`（新）/ `wengu-api/tests/integration/test_schedule_api.py`、
+  `test_dictation_api.py`、`test_recitations_api.py`（补 seed，见偏差②）/
+  `docs/STATUS.md` / `CHANGELOG.md` / `TICKETS.md` / 本文件。零改动面（`wengu-web/**` /
+  `migrations/**` / `requirements.txt` / `docs/templates/**` / 四份部署指引）diff 全空。
+- **实现**：R1 `GET /api/subjects` 由 `derive_subject_manifest()` 动态派生
+  （knowledge_seed distinct ∪ source='local' ∪ 词表覆盖「英语」），`name` 字典序、
+  `sources ⊆ {seed,local,vocab}`、`topic_count`/`in_scope_count` 复用 `grade_scope_condition()`
+  （从 `api/seed.py` 抽取，同一把尺）；R2 校验集合 = `valid_subject_names()`（与 R1 同一函数派生），
+  `create_item` 抛 `SubjectNotInSource`（`RecitationInvalid` 子类，`import_items` 沿 `except
+  RecitationInvalid` 兜住不改行为），课表/日历事件 `_require_subject` 直抛 422
+  `subject_not_in_source`；R3 新守卫 `test_subject_source.py`（并集+三源存在性 / 第 11 科 /
+  写入拒绝 / 历史行不动 / 字面 9·16 / 前端 4 处数组登记）。
+- **验证**：守卫文件 **6 passed**；全量 `pytest -q` = **1079 passed in 649.55s**（1073 + 6，实取）；
+  `ruff check --no-cache .` 全仓绿；前端零改动 `node --test` **92/0**；
+  `test_repo_eol.py` 6 passed 不受牵连；蕴含表 1–6 靶各自 RED→GREEN（见交付报告）。
+- **与卡面的偏差（如实上报）**：
+  ① **`app/main.py` 未列必改清单**：新增端点必须注册路由，属必要越界，白名单已含。
+  ② **R2 严格校验 vs「明确不改其余测试文件」冲突**：空库真源只有「英语」，5 个既有测试
+  （`test_schedule_api` 3 条 + `test_dictation_api` 1 条 + `test_recitations_api` 1 条）在空库写
+  「数学/语文/化学/物理」会 422。经决策人裁定（AskUserQuestion 选「修这 5 个测试补 seed」），
+  这三文件各补 `KnowledgeSeed` 行，测试条数不变、仅 setup 改动。
+  ③ **DoD3「写入第 11 科 → 201」与盘上不符**：`POST /api/recitations` 返回 **200**（无
+  `status_code=201`），课表/日历事件返回 201。守卫按盘上：背诵 200、课表/事件 201。
+  ④ **R3c「现有 7 处命中」与盘上不符**：`wengu-web/src` 学科字面数组实为 **4 处**
+  （ImportPage/SetupPage/LocalSeedPage/RecitationsPage）；卡面「7 处」把手填/科目 TextInput 等
+  自由文本点也计入了（非数组），自由文本入口由后端 R2 受控校验兜底。守卫按「学科字面数组」
+  口径登记 4 处。
+  ⑤ **本地 `data/app-config.json`（gitignore）污染**：`daily_recitation_limit=15` /
+  `seed_grade_ceiling=9`（12-02 试用残留）使 `test_dashboard_and_streak_include_recitation` 等
+  读默认配置的测试在盘上恒红（与本票无关，`WENGU_APP_CONFIG` 指干净路径即绿）。全量验证以
+  `WENGU_APP_CONFIG=/nonexistent/…` 复现审核方干净基线；此污染非本票引入，仅如实记录。
+
+---
+
 ### P8-2 投单（2026-12-03 登记；完整卡见 TICKETS.md Phase 8）
 
 【依赖】**P8-1 已合并**（契约 `GET /api/subjects` 存在）；未合并不得投本票。
