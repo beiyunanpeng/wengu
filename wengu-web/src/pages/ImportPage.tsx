@@ -24,8 +24,7 @@ import {
   importTranscribe,
 } from "../api/endpoints";
 import type { ImportItemError, ImportResult, InboxInfo } from "../api/types";
-
-const SUBJECTS = ["数学", "英语", "物理", "语文", "化学"];
+import { useSubjects } from "../lib/useSubjects";
 
 const EXAMPLE = `{
   "channel": "agent_transcribe_v1",
@@ -82,6 +81,7 @@ function importFailure(cause: unknown): {
 
 export default function ImportPage() {
   const navigate = useNavigate();
+  const subjects = useSubjects();
   const [inbox, setInbox] = useState<InboxInfo | null>(null);
   const [inboxError, setInboxError] = useState<string | null>(null);
 
@@ -386,7 +386,7 @@ export default function ImportPage() {
           <Group grow align="flex-start" wrap="wrap">
             <Select
               label="学科"
-              data={SUBJECTS}
+              data={subjects}
               value={subject}
               onChange={setSubject}
               clearable

@@ -28,6 +28,7 @@ import {
 import type { CalendarEvent, CalendarKind, TimetableSlot } from "../api/types";
 import { KIND_LABELS } from "../components/ScheduleBrief";
 import { toISODate } from "../lib/dates";
+import { useSubjects } from "../lib/useSubjects";
 import { useParentSession } from "../parent/ParentSession";
 
 const WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
@@ -50,6 +51,7 @@ const KIND_COLORS: Record<CalendarKind, string> = {
 
 export default function SchedulePage() {
   const { unlocked } = useParentSession();
+  const subjects = useSubjects();
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -286,11 +288,14 @@ export default function SchedulePage() {
                       max={12}
                       w={100}
                     />
-                    <TextInput
+                    <Select
                       label="科目"
-                      value={subject}
-                      onChange={(event) => setSubject(event.currentTarget.value)}
-                      placeholder="数学"
+                      data={subjects}
+                      value={subject || null}
+                      onChange={(value) => setSubject(value ?? "")}
+                      clearable
+                      searchable
+                      placeholder="选择科目"
                       w={160}
                     />
                     <TextInput
@@ -397,12 +402,14 @@ export default function SchedulePage() {
                       placeholder="月考"
                       w={180}
                     />
-                    <TextInput
+                    <Select
                       label="学科（可选）"
-                      value={eventSubject}
-                      onChange={(event) =>
-                        setEventSubject(event.currentTarget.value)
-                      }
+                      data={subjects}
+                      value={eventSubject || null}
+                      onChange={(value) => setEventSubject(value ?? "")}
+                      clearable
+                      searchable
+                      placeholder="选择学科"
                       w={140}
                     />
                     <TextInput

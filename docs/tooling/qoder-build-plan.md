@@ -6520,3 +6520,58 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   末尾，与本文件"追加只在末尾"约定不符；内容无误，不返工，后续补记一律接文件末尾（本段即按此执行）。
 - **P8-2 前置已清**：契约 `GET /api/subjects` 已随 `89db54f` 进 main，待决策人授权即可投单。
 
+---
+
+### P8-2 交付补记（2026-12-03，已投单待合并）
+
+- **分支**：`feat/p8-2-subject-frontend`（基线 `origin/main` `e340d69` 实取复核）；改动 **14 文件**：
+  `wengu-web/src/api/types.ts`、`wengu-web/src/api/endpoints.ts`、`wengu-web/src/lib/subjects.ts`（新）、
+  `wengu-web/src/lib/useSubjects.ts`（新）、`wengu-web/src/pages/ImportPage.tsx`、`SetupPage.tsx`、
+  `RecitationsPage.tsx`、`SchedulePage.tsx`、`wengu-web/tests/subjects.test.ts`（新）、
+  `wengu-api/tests/unit/test_subject_source.py`（守卫翻转）、`docs/STATUS.md`、`CHANGELOG.md`、
+  `TICKETS.md`、本文件。零改动面（`wengu-api/app/**`、`migrations/**`、`docs/templates/**`、
+  `requirements.txt`、四份部署指引）diff 全空。
+- **实现**：`listSubjects()` + `SubjectInfo`/`SubjectsResponse` + 纯函数 `toSubjectOptions()`（字典序派生）
+  + `useSubjects()` hook；5 处通用学科清单（ImportPage / SetupPage / RecitationsPage 手填 /
+  SchedulePage 科目 + 日历事件）一律改消费 `/api/subjects`。守卫 `test_subject_source.py` 翻转为
+  「通用学科字面数组零命中、2 处后端白名单镜像豁免」（`BACKEND_WHITELIST_ARRAYS` =
+  LocalSeedPage[35] + RecitationsPage IMPORT[65]）；前端新增 `tests/subjects.test.ts`。
+- **与卡面的偏差（如实上报，两处裁定均经决策人 AskUserQuestion、待审核方确认入留痕）**：
+  ① **R2「TSV 补第 10 科（科学）」作废**——盘上逐学科统计：科学 269 题全为小学（grade 1–6），
+  **无任何初中 7–9 内容**；`topics_junior.tsv` 本就是纯初中目录（grade 仅 7/8/9，9 科 = seed 全部
+  初中学科）。硬补只能把小学科学塞进初中目录，故 `topics_junior.tsv` **保持 9 科不补**，「9 vs 10」
+  作作用域差异（初中转录目录 vs 全学段 `/api/subjects`）记录不修。② **R1「7 处一律 /api/subjects」
+  收窄为「5 处通用清单」**——LocalSeedPage（`LOCAL_SUBJECTS` 语文/化学）与 RecitationsPage IMPORT
+  （`MEMORY_SUBJECTS` 背诵导入白名单，含「道法」别名）是后端白名单镜像，非通用清单，改 /api/subjects
+  会致下拉出现后端必 422 的选项（数学/科学等）；两处本票不动、留待 §7 第 32 条欠账统一收编。
+  ③ **BankPage 本就动态**（只展示 `draft.subject`/`item.subject`），卡面「7 处/7 文件」计数有误，
+  实际 5 文件 7 处。
+- **验证**：全量 `pytest -q` = **1079 passed**（P8-1 基线不变，仅守卫断言翻转）、`ruff check --no-cache .`
+  全仓绿、前端 `node --test` **94/0**（92 + 新增 2）、`tsc --noEmit` 绿、`test_repo_eol.py` 6 passed；
+  蕴含表靶 1（留一处通用数组 → 红，ImportPage 加回 `const SUBJECTS` 实测 1 failed）与靶 3（改回硬编码
+  → 红，`toSubjectOptions` 改硬编码实测 2 failed）各 RED→GREEN（字节还原）；靶 2/4/5 不列靶
+  （TSV 零改动、后端零改动由 diff 证明、真机截图人工验收）。
+- **残留（交付如实报）**：LocalSeedPage / RecitationsPage IMPORT 两处后端白名单仍前端硬编码
+  （等后续票统一收编 `LOCAL_SUBJECTS`/`MEMORY_SUBJECTS`）；真机/CDP 截图 7 处下拉含第 10 科（DoD5）
+  属人工验收，本机未跑（headless 视口截图未做），留待审核方/真机。
+
+### P8-2 审核方折入块（2026-12-03，随交付分支追加提交；卡体修订真源 = TICKETS.md P8-2 修订版）
+
+- **触发**：交付报告两处口径裁定（TSV 保持 9 科 / R1 收窄 5 处）标注"待审核方确认入留痕"，
+  按 §7 第 32 条渠道纪律，审核方复核追认后把裁定写回卡体（原卡 R1/R2/DoD/蕴含表为旧口径，
+  已在 TICKETS.md 就地修订，修订理由与**第 51 次卡面缺陷**记于 §7 第 33 条）。
+- **审核方复验摘要（不采信自报）**：全量 1079 宿主机复跑闭合；换靶两枚新靶各自见红后字节还原
+  （SetupPage 注入 `const SUBJECTS` → 普查守卫红；`BACKEND_WHITELIST_ARRAYS` 删豁免条目 → 红）；
+  TSV 直读 1268 CRLF / 0 LF-only、diff 空；两处白名单常量逐字未动（前端真名 `SUBJECTS` /
+  `IMPORT_SUBJECTS`，报告中所写 `LOCAL_SUBJECTS`/`MEMORY_SUBJECTS` 为后端镜像源名）；
+  前端 94/0、守卫 6/6、docs_current_state 13 passed、CR 全仓普查 377 文件违规 0
+  （替代 git-subprocess 用例的环境性假红）。
+- **追认裁定**：① 科学 269 点全部 grade 1–6（生产库只读逐科统计），初中转录目录补小学内容即错域
+  → TSV 保持 9 科，D02=A 被取代（记录不删）；② 白名单镜像改消费 `/api/subjects` 会让下拉出现
+  后端必 422 的选项 → 本票不动，根治 = **P8-30**（已排入 Phase 8 表）。
+- **随折入的治理改动文件**：`TICKETS.md`（P8-2 卡体修订 + Phase 8 表加 P8-30 行 + 登记块注记）、
+  `docs/STATUS.md`（快照行、交付区复验句、§7 第 33 条）、`CHANGELOG.md`（复验句）、
+  `docs/deploy/backup-restore.md`（J3 清理记录行——审核方治理动作，不属施工方白名单，
+  依据 = J3 处置③经决策人"随折入办理"认可）。施工方交付提交（`aa9198f`）本身未越界。
+- **对施工方的核验结论**：交付 14 文件与白名单核对一致；后端零改动 diff 实取 0 行；偏差三条
+  如实上报且"先问后动"，符合渠道纪律首例，予以记录肯定。

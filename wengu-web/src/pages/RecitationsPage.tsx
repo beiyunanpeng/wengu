@@ -58,6 +58,7 @@ import type {
 import SeedVocabPanel from "../components/SeedVocabPanel";
 import VocabCard from "../components/VocabCard";
 import { toISODate } from "../lib/dates";
+import { useSubjects } from "../lib/useSubjects";
 import { collectPagePrompts } from "../lib/vocabCard";
 import { useParentSession } from "../parent/ParentSession";
 
@@ -74,6 +75,7 @@ const IMPORT_SUBJECTS = [
 export default function RecitationsPage() {
   const { unlocked } = useParentSession();
   const navigate = useNavigate();
+  const subjects = useSubjects();
   const [due, setDue] = useState<RecitationDueResponse | null>(null);
   const [items, setItems] = useState<RecitationListResponse | null>(null);
   const [progress, setProgress] = useState<{ today: number; limit: number } | null>(
@@ -631,11 +633,14 @@ export default function RecitationsPage() {
                   </Text>
                 </Group>
                 <SimpleGrid cols={{ base: 1, sm: 2, md: 4, lg: 4, xl: 4 }}>
-                  <TextInput
+                  <Select
                     label="学科"
+                    data={subjects}
                     value={subject}
-                    onChange={(event) => setSubject(event.currentTarget.value)}
-                    placeholder="英语"
+                    onChange={(value) => setSubject(value ?? "英语")}
+                    allowDeselect={false}
+                    searchable
+                    placeholder="选择学科"
                   />
                   <TextInput
                     label="背诵条目"

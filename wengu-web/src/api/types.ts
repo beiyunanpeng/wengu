@@ -1032,6 +1032,18 @@ export interface SeedSummary {
   mappings: SeedMappingInfo[];
 }
 
+export interface SubjectInfo {
+  name: string;
+  topic_count: number;
+  in_scope_count: number;
+  sources: string[];
+}
+
+export interface SubjectsResponse {
+  subjects: SubjectInfo[];
+  derived_at: string;
+}
+
 export interface AppConfigValues {
   daily_review_limit: number;
   daily_recitation_limit: number;

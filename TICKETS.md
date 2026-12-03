@@ -4894,11 +4894,16 @@ seeds/vocab/
 | P8-27 | **U4 申诉改判入口**：端点调既有 `append_user_decision(action="appealed")` + 错题详情按钮 + 不重复计数断言（机制/枚举/看板计数已在，只缺入口；盘上实读：全仓无 API 传 `appealed`） | 2026-12-03 决策人确认随批；§6"申诉改判不重复计数" | P8-21 同口径族（自评分列） | 零 | 3 |
 | P8-28 | **U2 掌握度归因**：已确认 concept 写入事实，mastery 不再恒 0.0（无 concept 时间隔只取基础档的现状随之改善） | 2026-12-03 决策人确认随批；STATUS §6 缺口行 | P8-1/2/3（主考点易选对）；P8-21 消费 | 零 | 3 |
 | P8-29 | **U12 便宜半**：备份包只读校验 + 恢复步骤链接化 + J1 文案（写清不含 PIN/音频/退役缓存）；**热恢复/加密云备份仍缓做** | 2026-12-03 决策人确认随批；原另线 J1/J2 转正占号 | 无 | 零 | 2 |
+| P8-30 | **白名单入 API**：`/api/subjects` 加 `local_seed_eligible` / `vocab_import_eligible` 标记（或等价端点），收编 LocalSeedPage `SUBJECTS` 与 RecitationsPage `IMPORT_SUBJECTS` 两处前端镜像 + 后端 `MEMORY_SUBJECTS` 与真源不一致欠账（含"道法"别名、缺"科学"） | P8-2 裁定②派生（2026-12-03 折入登记） | P8-1/2 | 零 | 2 |
 
 另线小票（不占 P8 号，随批插队）：I3 自建知识点批量导入。
 J3 退役缓存清理属**运维动作**（只读清单→批准→可回收删除），不出工单卡。
 （2026-12-03 追加登记留痕：J1/J2 转正为 P8-29、I4 并入 P8-26，故另线只剩 I3；
 U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能，完整卡仍逐批出。）
+（2026-12-03 P8-2 折入追加：③ J3 运维动作已结案——只读清单 + 三目录 104 文件
+`host_safe_delete` 进回收站（deletionId 见工作区台账 J3 结案补记），处置③的文档登记
+随本折入写入 `docs/deploy/backup-restore.md` 与 §7 第 32 条；④ 新增 P8-30（白名单入 API），
+行已排入上表 P8-29 之后。）
 
 ### P8-1 学科清单单一真源·后端（读接口 + 受控校验 + 守卫；零迁移零新依赖）
 
@@ -4984,42 +4989,54 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
   一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
   `git diff --name-only` 核对贴清单（越界即停）；卡面与盘上不符以盘上为准并上报。
 
-### P8-2 前端学科收编 7 处 + 转录模板补第 10 科（消费 P8-1 契约；零迁移）
+### P8-2 前端学科收编 5 处通用清单（消费 P8-1 契约；零迁移；2026-12-03 审核方折入修订）
 
-- **状态**：**已落盘、前置已清**（2026-12-03 落盘；P8-1 已合并 PR #90 → `89db54f`，契约
-  `GET /api/subjects` 已在 main；待决策人授权即可投单；投单块见 `docs/tooling/qoder-build-plan.md`）。
-- **需求出处**：G3/L5/I1（前端写死）、L4（TSV 9 vs 10）、D02=A。
+- **状态**：**已投单、审核方折入完成**（2026-12-03 决策人授权「投」；交付分支 `feat/p8-2-subject-frontend` 待审核方合并。**两处口径裁定经审核方复核追认**：① R2「TSV 补第 10 科（科学）」作废——科学 269 点盘上逐科统计证实**全部 grade 1–6、无初中 7–9**，`topics_junior.tsv` 是纯初中转录目录，保持 9 科不补，「9 vs 10」作作用域差异记录不修；② R1「7 处一律 /api/subjects」收窄为「5 处通用清单」，LocalSeedPage（前端 `SUBJECTS = ["语文","化学"]`，镜像后端 `LOCAL_SUBJECTS`）与 RecitationsPage `IMPORT_SUBJECTS`（镜像后端 `MEMORY_SUBJECTS`）两处后端白名单镜像本票不动、留待 P8-30 统一收编。两处裁定由决策人经施工方 AskUserQuestion 做出、审核方验收时确认入留痕（§7 第 32 条渠道纪律首例实践）。**第 51 次审核方卡面缺陷**：原卡 R1「7 处一律」把"通用清单/后端白名单镜像"两种语义混写、并把本就动态的 BankPage 计入写死点（实为 5 文件 7 处、其中 2 处白名单）——第 44/50 次"代理指标与意图不同构"同族第三次复发，缺陷记审核方，卡体按裁定就地修订如下）。
+- **需求出处**：G3/L5/I1（前端写死）、L4（TSV 9 vs 10——裁定后作作用域差异结案）、D02=A（被裁定①取代，原文不删）。
 - **依赖**：**P8-1 已合并**（契约 `GET /api/subjects` 存在）。
-- **盘上实读（投单时复取）**：7 处写死/自由文本点 =
-  `pages/ImportPage.tsx`、`pages/SetupPage.tsx`、`pages/LocalSeedPage.tsx`、`pages/BankPage.tsx`、
-  `pages/RecitationsPage.tsx`（手填学科 TextInput）、`pages/SchedulePage.tsx`（科目 TextInput）、
-  日历事件学科 TextInput（同文件）；`docs/templates/topics_junior.tsv` 现 9 科、
-  **仓库唯一 CRLF 豁免文件**（`.gitattributes` 实读）。
-- **口径裁定**：
-  1. **R1** 7 处一律改消费 `GET /api/subjects`（下拉/Select），**禁止任何学科字面数组**；
-     手填 TextInput 改 Select（受控值），课表/事件同学科源。
-  2. **R2** TSV 补第 10 科行（与 `knowledge_seed` 第 10 科逐字同名），**保持 CRLF**；
-     补行内容 = 该科章级点目录（从 seed 派生生成，不手抄）；生成脚本落 `scripts/`（若已有
-     生成脚本则复用，**含人工策展键的文件只 renormalize 不重跑覆盖**——AGENTS §8 第 27 次纪律）。
-  3. **R3** P8-1 的普查守卫**翻转为零命中**（白名单仅测试夹具/i18n）；翻转断言本票自带
-     "因不 X 而红"靶：留一处字面数组 → 红。
+- **盘上实读（审核方 2026-12-03 折入时复取）**：通用清单 5 处 = `ImportPage.tsx` 数组、
+  `SetupPage.tsx` 数组、`RecitationsPage.tsx` 手填学科 TextInput、`SchedulePage.tsx` 科目
+  TextInput 与日历事件学科 TextInput（同文件两处）；白名单镜像 2 处 = `LocalSeedPage.tsx:35`
+  与 `RecitationsPage.tsx:65`（`IMPORT_SUBJECTS`），**BankPage 本就动态展示 draft/item 学科，
+  不属写死点**；`docs/templates/topics_junior.tsv` 保持 9 科、1268 行全 CRLF、0 行 LF-only
+  （审核方直读证实零改动）。
+- **口径裁定（折入后定稿）**：
+  1. **R1（修订）** 5 处通用清单一律消费 `GET /api/subjects`（经 `lib/subjects.ts`
+     `toSubjectOptions()` 纯函数 + `lib/useSubjects.ts` hook），手填/科目/事件 TextInput 改
+     Select（受控值）；**两处后端白名单镜像保持原语义不动**——把它们改成通用清单会让下拉
+     出现后端必 422 的选项，属 UX 退化（裁定①②的技术依据均经盘上验证）。
+  2. **R2（作废）** TSV 不补第 10 科；科学为小学内容，初中转录目录塞入即错域。
+     「9 科 = seed 全部初中学科」由守卫逐科统计断言钉住。
+  3. **R3** 普查守卫翻转为「**通用学科字面数组零命中 + 2 处白名单豁免**
+     （`BACKEND_WHITELIST_ARRAYS`）」；豁免表本身有牙：删豁免条目→红、白名单点被改成
+     `/api/subjects` 消费→登记项对不上→红。
   4. **R4** 学科下拉显示名与副标题口径归 P8-3，本票只做"源收编"，不预支副标题。
-- **任务**：A) 7 处收编；B) TSV 补行 + 行尾守卫；C) 守卫翻转；D) 治理留痕五件（同 P8-1 格式，
-  STATUS 交付区新增条目含 PR→SHA）。
-- **DoD**：
-  1. 7 处 grep 学科字面数组零命中（靶：任一处留字面 → 红）。
-  2. TSV 10 科且与 seed 第 10 科同名（靶：改错名 → 红）；行尾 CRLF 保持
-     （靶：转 LF → `test_repo_eol.py` 红）。
-  3. 前端 `node --test` 新增断言：Select 数据源 = mock `/api/subjects`（靶：改回硬编码 → 红）。
-  4. 后端全量条数 = P8-1 合并后基线（本票零后端改动，diff 证明 `wengu-api/app/**` 空）。
-  5. 真机/CDP 截图：7 处下拉均出现第 10 科（人工验收清单，含窄屏 360/412）。
-  6. 治理留痕五件齐；LF/UTF-8/无 BOM（TSV 豁免除外）。
-- **蕴含自检**：靶 1/2/3 各 RED→GREEN；靶 4 为"零改动面"不列靶（③ 兜底 diff 证明）；
+- **任务**：A) 5 处收编；B) ~~TSV 补行~~（裁定作废，改为 TSV 零改动断言）；C) 守卫翻转；
+  D) 治理留痕五件（同 P8-1 格式，STATUS 交付区新增条目含 PR→SHA）。
+- **DoD（修订）**：
+  1. 通用学科字面数组零命中、豁免恰 2 处（靶：SetupPage 重新注入 `const SUBJECTS` → 红，
+     审核方换靶实测；删豁免条目 → 红，审核方换靶实测）。
+  2. TSV 逐字未动（`git diff docs/templates/` 空）；行尾 1268 CRLF / 0 LF-only 直读复核。
+  3. 前端 `node --test` 新增 `tests/subjects.test.ts`：`toSubjectOptions` 从 mock 响应派生
+     且空响应返回空数组（不注入硬编码兜底）；94/0（92 + 2）。
+  4. 后端零改动：`wengu-api/app/**` diff 空（审核方实取 0 行）；全量 `pytest -q` **1079**
+     （审核方宿主机复跑）；守卫 6/6；docs_current_state 13 passed。
+  5. 真机/CDP 截图 5 处下拉出现"科学"（10 科全量，`/api/subjects` 含小学段学科）——
+     **headless 未跑，转人工验收**（与 P7-1 十三项并单执行）。
+  6. 治理留痕五件齐；改动文件 LF/UTF-8/无 BOM；全仓 CR 普查 377 文件违规 0（审核方替代取证）。
+- **蕴含自检（修订）**：靶 1（注入通用数组/删豁免，双亚型各红——审核方换靶两枚新靶实测）、
+  靶 3（改回硬编码→红）各 RED→GREEN；靶 2/4 为"零改动面"不列靶（③ 兜底 diff 证明）；
   靶 5 人工不列靶（③ 兜底）。
-- **必改清单**：7 个前端文件 + `docs/templates/topics_junior.tsv` + 生成脚本（若复用则不改）+
-  `tests/unit/test_subject_source.py`（翻转）+ 前端测试文件 + 治理五件。
-  **明确不改**：`wengu-api/app/**`、`migrations/**`、`CategoryPicker.tsx`（归 P8-3）。
-- **禁止**：顺手改 CategoryPicker；顺手加副标题；TSV 转 LF；重跑覆盖含策展键文件。
+- **必改清单（修订）**：前端 8 文件（4 页 + `api/endpoints.ts` + `api/types.ts` +
+  `lib/subjects.ts` 新 + `lib/useSubjects.ts` 新）+ `tests/subjects.test.ts`（新）+
+  `tests/unit/test_subject_source.py`（翻转）+ 治理五件。**明确不改**：`wengu-api/app/**`、
+  `migrations/**`、`docs/templates/**`（裁定后零触碰）、`CategoryPicker.tsx`（归 P8-3）、
+  两处白名单镜像文件中的白名单常量本身。
+- **禁止**：顺手改 CategoryPicker；顺手加副标题；把两处白名单镜像改成 `/api/subjects` 消费；
+  重跑覆盖含策展键文件。
+- **残留（审核方登记）**：`useSubjects` 加载失败静默空列表（无错误 UI，单家庭低风险，
+  后补）；白名单镜像与后端常量同名性靠注释维系（P8-30 根治）；前端 10 科 vs TSV 9 科
+  并存属作用域差异，显示口径归 P8-3。
 - **投单纪律**：同 P8-1（分支 `feat/p8-2-subject-frontend`）。
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
