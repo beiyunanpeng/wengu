@@ -31,6 +31,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.session import require_parent
+from app.api.subjects import SUBJECT_NOT_IN_SOURCE
 from app.core.config import Settings, get_settings
 from app.core.database import get_session
 from app.core.runtime_config import MAX_DAILY_RECITATION_LIMIT, seed_grade_ceiling
@@ -61,6 +62,7 @@ from app.services.recitation import (
     RecitationInvalid,
     RecitationNotFound,
     ReviewOutcome,
+    SubjectNotInSource,
     candidate_words,
     create_item,
     due_items,
@@ -909,6 +911,11 @@ async def create_recitation(
             )
         except RecitationDuplicate as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
+        except SubjectNotInSource as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"message": str(exc), "code": SUBJECT_NOT_IN_SOURCE},
+            ) from None
         except RecitationInvalid as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
     return _item_view(item)

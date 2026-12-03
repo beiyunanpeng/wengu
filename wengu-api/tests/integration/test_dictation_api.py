@@ -31,6 +31,7 @@ from app.core.database import create_sqlite_engine, get_session
 from app.main import create_app
 from app.models import (
     Attempt,
+    KnowledgeSeed,
     Mistake,
     MistakeVersion,
     RecitationItem,
@@ -230,6 +231,16 @@ async def test_sheet_write_endpoints_require_parent(tmp_path) -> None:
 
 async def test_sheet_create_validation(tmp_path) -> None:
     factory = _migrated(tmp_path)
+    async with factory() as session, session.begin():
+        session.add(
+            KnowledgeSeed(
+                id="p8s_chem",
+                subject="化学",
+                name="化学",
+                unaudited=True,
+                blind_verified=False,
+            )
+        )
     async with _client(factory) as client:
         alpha = await _create(client, "alpha")
         chemistry = await _create(client, "化学词", subject="化学")

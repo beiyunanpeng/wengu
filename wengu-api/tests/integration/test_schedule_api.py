@@ -18,6 +18,7 @@ from alembic import command
 from alembic.config import Config
 from app.core.database import create_sqlite_engine, get_session
 from app.main import create_app
+from app.models import KnowledgeSeed
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -33,6 +34,22 @@ def _migrated(tmp_path: Path) -> async_sessionmaker:
     command.upgrade(config, "head")
     engine = create_sqlite_engine(db_path)
     return async_sessionmaker(engine, expire_on_commit=False)
+
+
+async def _seed_subjects(factory: async_sessionmaker, subjects: list[str]) -> None:
+    """P8-1：受控校验要求 subject ∈ 学科真源；本票前这些测试在空库里直接写自由文本。"""
+
+    async with factory() as session, session.begin():
+        for index, subject in enumerate(subjects):
+            session.add(
+                KnowledgeSeed(
+                    id=f"p8s_{index}",
+                    subject=subject,
+                    name=subject,
+                    unaudited=True,
+                    blind_verified=False,
+                )
+            )
 
 
 @asynccontextmanager
@@ -62,6 +79,7 @@ async def _unlock(client: AsyncClient) -> None:
 @pytest.mark.integration
 async def test_child_reads_are_open_and_writes_need_parent(tmp_path) -> None:
     factory = _migrated(tmp_path)
+    await _seed_subjects(factory, ["数学", "英语", "语文", "物理"])
     async with _client(factory) as client:
         for path in ("/api/timetable", "/api/calendar/events"):
             response = await client.get(path)
@@ -97,6 +115,7 @@ async def test_child_reads_are_open_and_writes_need_parent(tmp_path) -> None:
 @pytest.mark.integration
 async def test_timetable_slot_crud_validation_and_ordering(tmp_path) -> None:
     factory = _migrated(tmp_path)
+    await _seed_subjects(factory, ["数学", "英语", "语文", "物理"])
     async with _client(factory) as client:
         await _unlock(client)
 
@@ -163,6 +182,7 @@ async def test_timetable_slot_crud_validation_and_ordering(tmp_path) -> None:
 @pytest.mark.integration
 async def test_calendar_event_crud_window_and_ordering(tmp_path) -> None:
     factory = _migrated(tmp_path)
+    await _seed_subjects(factory, ["数学"])
     today = date.today()
     async with _client(factory) as client:
         await _unlock(client)

@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.session import require_parent
+from app.api.subjects import SUBJECT_NOT_IN_SOURCE, valid_subject_names
 from app.core.database import get_session
 from app.models import CalendarEvent, TimetableSlot
 
@@ -79,6 +80,17 @@ class CalendarEventsResponse(BaseModel):
     items: list[CalendarEventView]
 
 
+async def _require_subject(session: AsyncSession, subject: str | None) -> None:
+    """P8-1 R2：subject 写入时必须 ∈ 学科真源集合，否则 422 稳定错误码。"""
+
+    if subject is None or subject in await valid_subject_names(session):
+        return
+    raise HTTPException(
+        status_code=422,
+        detail={"message": "学科不在学科清单中", "code": SUBJECT_NOT_IN_SOURCE},
+    )
+
+
 def _slot_view(row: TimetableSlot) -> TimetableSlotView:
     return TimetableSlotView(
         id=row.id,
@@ -129,6 +141,7 @@ async def create_timetable_slot(
 ) -> TimetableSlotView:
     try:
         async with session.begin():
+            await _require_subject(session, payload.subject)
             row = TimetableSlot(
                 weekday=payload.weekday,
                 period=payload.period,
@@ -196,6 +209,7 @@ async def create_calendar_event(
     session: AsyncSession = Depends(get_session),
 ) -> CalendarEventView:
     async with session.begin():
+        await _require_subject(session, payload.subject)
         row = CalendarEvent(
             date=payload.date,
             title=payload.title,
