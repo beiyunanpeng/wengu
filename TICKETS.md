@@ -5041,7 +5041,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-7 日历硬事件投影 + 计划行学科/题干 + /review?date= 参数面（消费 P8-1 口径；零迁移）
 
-- **状态**：**已投单**（2026-12-03 决策人授权「投」；交付分支 `feat/p8-7-calendar-events` 待审核方合并；投单块见 `docs/tooling/qoder-build-plan.md` 末尾）。
+- **状态**：**已交付、审核方折入完成**（2026-12-03 决策人授权「投」；交付分支 `feat/p8-7-calendar-events` 交付 commit `d847bed`，审核方折入随本分支追加提交。**验收结论：通过**。审核方独立复验：全量 **1084** 分块实跑闭合（unit 742 + integration/e2e 342；3 红 = 2 个 eol git-subprocess 环境性假红 + 1 个 harness 已知用例，覆盖外补跑均绿，CR 普查 branch tree 380 文件违规 0）；ruff 全仓绿；前端 `node --test` **99/0**（94+5）；**换靶三枚新靶**各自见红后字节还原（删 UNASSIGNED→None 转换→未分科红；去截断标记→边界双红；空日 events 缺失→存在性红）；note 隐私断言强于卡面（全响应 JSON 扫描）；白名单 13 文件核对一致。**审核方追认三条**：① 截断标记取"59 字+U+2026=总长恰 60"——批准（定长利于行高）；② "未挂考点"（错题本）与"未分科"（日历）文案并存——批准现状、统一口径登记待拍欠账（随 P8-17/P8-30）；③ 三处连带（types.ts / presentation.test.ts 计数漂移 / endpoints.ts 白列）= **第 52 次审核方卡面缺陷**（第 28/33/48 次必改清单漏连带第四次复发），卡面必改清单已折入修订。**新增留账**：日历格 `fontSize:10` 为第三处绝对 px，加进 P8-4 清零清单；**DoD8 四张截图未跑，人工验收欠账三单并一**（P7-1 十三项 + P8-2 DoD5 + 本票四项），合并后一次并单执行。投单块见 `docs/tooling/qoder-build-plan.md`。）tooling/qoder-build-plan.md` 末尾）。
 - **需求出处**：R4（考试日实际放宽复习上限却在日历上不可见——"看不见的因果"）、
   R2（计划行只有"错题 #id"，跳转前看不出是什么）、D25=B（"去复习"应到那天的队列）。
 - **依赖**：P8-1 已合并（学科口径）。**明确不含**：日历/复习页的学科筛选控件（归 P8-17）、
@@ -5119,10 +5119,14 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
   | 7 | "去复习"回裸 navigate | 红 | R4 + DoD5 |
   | 8 | 〔不列靶〕徽标颜色语义、留假语义 | — | ③ 兜底：截图人工验收 |
   | 9 | 〔不列靶〕真机窄屏 | — | ③ 兜底：CDP/真机截图人工判 |
-- **必改清单**：`wengu-api/app/services/calendar.py`、`wengu-api/app/api/reviews.py`（响应模型）、
+- **必改清单（2026-12-03 审核方折入修订——第 52 次卡面缺陷）**：`wengu-api/app/services/calendar.py`、`wengu-api/app/api/reviews.py`（响应模型）、
   `wengu-api/tests/unit/test_calendar_projection.py`（新）、`wengu-web/src/lib/reviewDate.ts`（新）、
   `wengu-web/tests/reviewDate.test.ts`（新）、`wengu-web/src/pages/ReviewCalendarPage.tsx`、
-  `wengu-web/src/pages/ReviewPage.tsx`、`wengu-web/src/api/endpoints.ts`（due 调用透传 today）、
+  `wengu-web/src/pages/ReviewPage.tsx`、**`wengu-web/src/api/types.ts`（响应模型新增
+  subject/problem_text/events 的连带同步）、`wengu-web/tests/presentation.test.ts`
+  （新增 size= 声明使 P7-1 计数 332→341 的连带漂移）**——原清单把 `endpoints.ts`
+  列为必改（实取 diff 0 行、该项作废），却漏列上述两处连带项：第 28/33/48 次"必改清单
+  漏连带项"第四次复发（本票三处连带全部由施工方如实上报，记审核方）、
   `docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
   **明确不改**：`migrations/**`、`requirements.txt`、`CategoryPicker.tsx`、课表页、
   `services/review.py`（放宽逻辑）、`services/subjects.py`、四份部署指引、其余测试文件。

@@ -28,6 +28,11 @@
   前端 `node --test` **99/0**（94 + 5）、`tsc --noEmit` 绿、`test_repo_eol.py` 6 passed、docs 守卫 13；
   蕴含表靶 1–7 各 RED→GREEN（字节还原）。残留：done 侧仍全量扫 9 类事件；历史日期 `exam_today` 反映
   「该日有无 exam」而非当年放宽结果（投影不重放）；`?date=` 越界由后端 422 兜底。
+  **审核方折入（2026-12-03）**：三处连带项确认 = **第 52 次卡面缺陷**（必改清单漏连带第四次复发，
+  §7 第 34 条），卡面必改清单已修订（去 endpoints.ts、加 types.ts / presentation.test.ts）；
+  截断标记"59+U+2026=总长 60"与"未挂考点/未分科"文案并存均批准追认（§7 第 34 条）；
+  `fontSize:10` 第三处绝对 px 加进 P8-4 清零清单；换靶三枚新靶各自见红后字节还原；
+  DoD8 四张截图与 P7-1 十三项、P8-2 DoD5 三单并一人工验收。
 
 - **P8-2 前端学科收编（消费 P8-1 契约；零迁移零后端改动）**（2026-12-03，**PR #91 → main `a6c8106`**（squash；交付 `aa9198f` + 审核方折入 `a3d7427`；基线 `e340d69`；CI 三 job 全绿 api 5m49s / web 19s / transcribe 9s）：
   前端学科清单此前 5 处写死/自由文本（ImportPage / SetupPage 数组、RecitationsPage 手填 TextInput、
