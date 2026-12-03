@@ -5330,7 +5330,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-5 破坏性端点门禁：三 DELETE 挂 require_parent + 删 /api/attempts 清空端点 + 守卫（后端为主；零迁移）
 
-- **状态**：**已投单**（2026-12-03 决策人授权「投」；交付分支 `feat/p8-5-gates` 待审核方合并；投单块见 `docs/tooling/qoder-build-plan.md` 末尾。**连带/盘上修正两处**：① `/api/attempts` 删端点后实际 405（非卡面 404，因 GET /api/attempts 仍在）；② 卡面「三测试文件解锁夹具连带」实为 test_mistakes_api 已默认解锁、test_practice_api 需补解锁、test_reviews_api 端点测试删除，详见交付补记）。
+- **状态**：**已交付、审核方折入完成**（2026-12-03 决策人授权「投」；交付分支 `feat/p8-5-gates` 待审核方合并；投单块见 `docs/tooling/qoder-build-plan.md` 末尾。**连带/盘上修正两处**：① `/api/attempts` 删端点后实际 405（非卡面 404，因 GET /api/attempts 仍在）；② 卡面「三测试文件解锁夹具连带」实为 test_mistakes_api 已默认解锁、test_practice_api 需补解锁、test_reviews_api 端点测试删除，详见交付补记）。。**验收结论：通过（审核方 2026-12-03 折入）**：全量 1086 分块实跑闭合（3 红均已知定性，覆盖外补跑绿）、ruff 绿、前端 113/0、tsc 0、CR 普查 387/0、attempts 表与数据 diff 0；换靶四枚——摘门禁双红 / 405→404 红 / 白名单去 image 红 / **门控反转发现断言漏口**（`indexOf(a) < indexOf(b)` 在 a 缺失时恒真），审核方已折入补强 recordsPage.test.ts（存在性 + 反反转断言，补强后反转→红）。**第 55 次审核方卡面缺陷**（§7 第 36 条）：R4c「调它 → 404」未实读 FastAPI 方法不在的 405 行为；卡面⑤连带判定失准（test_mistakes_api 实为零改动、漏列 recordsPage.test.ts 新增）。**image 删除端点裁定：批准留孩子区不挂家长门禁**（实读语义：孩子移除本票自传图、uploads 内路径断言先行、版本追加可追溯——符合 §6 孩子管自己派生内容）。别名端点保留与 test_reviews_api 用例删除均接受（replayed 行为由 formula_fallback 6 处断言覆盖）。
 - **需求出处**：S1（三个 DELETE 无 `require_parent`、清空按钮不受 `unlocked` 门控、
   `/api/attempts` 清空"有端点没入口"）、D04=A 全收（破坏性端点统一收家长区 + 删端点 + 守卫）。
 - **依赖**：无（P8-6 家长页是"按钮移家长区"的完整落位，本票先做门禁与前端门控，见 R3）。
