@@ -5039,6 +5039,104 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
   并存属作用域差异，显示口径归 P8-3。
 - **投单纪律**：同 P8-1（分支 `feat/p8-2-subject-frontend`）。
 
+### P8-7 日历硬事件投影 + 计划行学科/题干 + /review?date= 参数面（消费 P8-1 口径；零迁移）
+
+- **状态**：**已落盘待投**（2026-12-03 决策人过目后授权「落盘」，同日已定先投本票；投单块见 `docs/tooling/qoder-build-plan.md` 末尾；对外投单仍待「推」后生成投单包）。
+- **需求出处**：R4（考试日实际放宽复习上限却在日历上不可见——"看不见的因果"）、
+  R2（计划行只有"错题 #id"，跳转前看不出是什么）、D25=B（"去复习"应到那天的队列）。
+- **依赖**：P8-1 已合并（学科口径）。**明确不含**：日历/复习页的学科筛选控件（归 P8-17）、
+  计划行整行改表格（归 P8-9…12 列表化）、整天顺延（归 P8-23）。
+- **盘上实读（2026-12-03 审核方实取；投单时施工方须复取）**：
+  ① `GET /api/reviews/calendar` 响应 `CalendarDayView = {date, planned[], done[]}`，
+     `CalendarPlannedItem = {mistake_id, due_date, kind, overdue, completed}` —— **无学科、无题干**
+     （`api/reviews.py:215-275`）。
+  ② `build_calendar` 的 planned 查询已 JOIN `Mistake`（`services/calendar.py:131-155`），
+     但**不取题面、不映射学科**；题面真源 = `MistakeVersion.problem_text` 且须
+     `version == Mistake.current_version`（与 `due_queue` 同口径）。
+  ③ 学科唯一口径已有现成函数：`services/subjects.subject_for_topic(primary_topic_id, topics)`
+     （`api/mistakes.py:51,256-263` 在用，注释原话"前端禁止另建映射"）；
+     `primary_topic_id` 为 NULL 的错题 → 返回 None → 显示"未分科"（D18=A 口径）。
+  ④ 硬事件源：`calendar_events`（`models/schedule.py:42-58`，`kind IN ('exam','competition',
+     'leave','other')`，含可空 `subject`）；`GET /api/calendar/events` 已支持 from/to。
+     考试日放宽在 `services/review.py:950-968`：今天有 `kind='exam'` → 上限 ×
+     `exam_day_limit_factor`（默认 1.5，仍受 200 收口）并标 `exam_today`。
+  ⑤ `GET /api/reviews/due` **已接受 `today` 参数**（`api/reviews.py:160-166`）——R3 后端零改动。
+  ⑥ 前端：`ReviewCalendarPage.tsx` 计划行仅 `Badge(kind)+逾期+已完成+错题#id+到期日`（`:299-333`），
+     "去复习"是裸 `navigate("/review")`（`:285-290`）；`ReviewPage.tsx` 全文 grep
+     `useSearchParams|searchParams|location.search` **0 命中**——不读任何 URL 参数。
+  ⑦ 基线：后端全量 **1079 passed**、守卫 `test_subject_source.py` 6、docs 守卫 13、
+     前端 `node --test` **94/0**、EOL 6；head `0026_recitation_source`、23 表。
+- **口径裁定（已确认，不要重开）**：
+  1. **R1 硬事件投影（后端）**：`build_calendar` 增查 `calendar_events`（区间内、逐日归属），
+     `CalendarDay` 增 `events: tuple[CalendarEventItem, ...]`（`{title, kind, subject}`，
+     **不含 note**——备注可含个人信息，日历格不需要）；`CalendarDayView` 同步增 `events` 字段。
+     只读投影，不改任何放宽逻辑；`exam_today` 语义一字不动。
+  2. **R2 计划行学科 + 题干（后端）**：`CalendarPlannedItem` 增 `subject: str | None` 与
+     `problem_text: str | None`（题干取当前版本、**服务端截断 ≤60 字符**再下发，控制响应体）；
+     学科映射**必须复用 `subject_for_topic` + `load_topics`**（③ 的现成函数），
+     映射不到 → `subject=None`，前端显示"未分科"徽标（D18=A，禁止静默丢弃）。
+  3. **R3 前端呈现**：日历格加事件徽标（exam=红 / competition=黄 / leave=灰 / other=中性），
+     有 leave 的日期把"N 道"徽标标灰（提示不强、事实呈现）；选中日详情卡列当日事件
+     （标题+学科，无 note）；计划行显示 学科徽标 + 题干截断（保留"错题 #id"链接）。
+  4. **R4 /review?date= 参数面（D25=B）**：`ReviewPage` 经 `useSearchParams` 读 `date`
+     （**新增纯函数 `lib/reviewDate.ts`：解析+校验 ISO 日期，非法/缺省回今天**，供 node 测试），
+     把合法值传给 `getDueRecitations`/`/api/reviews/due?today=`（后端已支持，⑤）；
+     非今日时在页头显示"正在查看 <日期> 的队列（投影日期，非今天）"；
+     日历"去复习"改 `navigate(/review?date=<选中日>)`。日期上限沿用后端既有校验，前端不复制区间逻辑。
+  5. **R5 空集与边界三件**：守卫必须含存在性断言（夹具至少造 1 个 exam 事件、1 个无主考点错题、
+     1 个超 60 字题干）；截断断言两侧字面（60 与 61 字符各一条）；`events` 为空数组时字段必须存在。
+  6. **R6 零改动面**：`migrations/**`、`requirements.txt`、`docs/templates/**`、四份部署指引、
+     `CategoryPicker`、课表页 diff 全空；`/api/reviews/due` 与 `/api/calendar/events` 契约不动。
+- **任务**：A) 实现 R1/R2（后端）；B) 实现 R3/R4（前端 + 纯函数）；C) 守卫与测试 R5；
+  D) 治理留痕五件（`docs/STATUS.md` 交付区**新增本票条目含 PR→SHA 锚点** + 头部快照行 + 指针句、
+  `CHANGELOG.md` 条目、`TICKETS.md` 状态行、`docs/tooling/qoder-build-plan.md` 投单块与交付补记）。
+- **DoD（运行态证据；每条都要有"因不 X 而红"的靶；不写会漂的行号与计数）**：
+  1. 零改动面 diff 全空（R6 清单）；head `0026_recitation_source`、23 表不变。
+  2. 夹具造 exam 事件 → `/api/reviews/calendar` 该日 `events` 含之（靶：删投影 → 红）；
+     事件 note 内容**不得出现**在响应任何字段（靶：把 note 塞进 title → 红）。
+  3. 计划行：无主考点错题 → `subject=None` 且响应含"未分科"渲染路径测试（靶：映射不到就丢行 → 红）；
+     61 字题干 → 下发恰 60 字 + 截断标记，60 字题干原样（靶：把 60 改 59 → 红）。
+  4. 学科映射来源唯一：守卫断言 `calendar.py` 内 import 的是 `services.subjects` 的
+     `subject_for_topic`（靶：calendar 里新写一份映射 dict → 红）。
+  5. `reviewDate.ts` 纯函数：合法 ISO → 原值；非法串/空/越界年 → 今天；日历"去复习"URL 含
+     `date=<选中日>`（node 测试各靶：改回裸 navigate → 红）。
+  6. `ReviewPage` 带 `?date=` 打开时实调 `today=<该日>`（集成断言：mock 响应可辨；
+     靶：参数被忽略恒传今天 → 红）；页头投影提示仅非今日出现（靶：删条件 → 红）。
+  7. 全量 `pytest -q` = 基线 1079 + 新增数（实取）；`ruff check --no-cache .` 全仓绿；
+     前端 `node --test` = 94 + 新增数；EOL 6、docs 守卫 13 不受牵连。
+  8. 改动文件 LF/UTF-8/无 BOM；交付贴十条 DoD 输出 + 蕴含表各 RED→GREEN + 字节还原
+     SHA-256 一致 + 「审核方需复核的点」+ 真机/CDP 截图（日历格考试徽标、未分科行、
+     ?date= 投影提示、leave 标灰；窄屏 360/412 各一张）。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 删事件投影 | 红 | R1 + DoD2 |
+  | 2 | note 泄漏进响应 | 红 | R1 + DoD2 |
+  | 3 | 映射不到丢行 | 红 | R2/D18=A + DoD3 |
+  | 4 | 截断阈值单侧断言 | 红 | R5 两侧字面 + DoD3 |
+  | 5 | calendar 另建学科映射 | 红 | R2 唯一口径 + DoD4 |
+  | 6 | ?date= 被忽略 | 红 | R4 + DoD6 |
+  | 7 | "去复习"回裸 navigate | 红 | R4 + DoD5 |
+  | 8 | 〔不列靶〕徽标颜色语义、留假语义 | — | ③ 兜底：截图人工验收 |
+  | 9 | 〔不列靶〕真机窄屏 | — | ③ 兜底：CDP/真机截图人工判 |
+- **必改清单**：`wengu-api/app/services/calendar.py`、`wengu-api/app/api/reviews.py`（响应模型）、
+  `wengu-api/tests/unit/test_calendar_projection.py`（新）、`wengu-web/src/lib/reviewDate.ts`（新）、
+  `wengu-web/tests/reviewDate.test.ts`（新）、`wengu-web/src/pages/ReviewCalendarPage.tsx`、
+  `wengu-web/src/pages/ReviewPage.tsx`、`wengu-web/src/api/endpoints.ts`（due 调用透传 today）、
+  `docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`migrations/**`、`requirements.txt`、`CategoryPicker.tsx`、课表页、
+  `services/review.py`（放宽逻辑）、`services/subjects.py`、四份部署指引、其余测试文件。
+- **禁止**：另建学科映射；把 note 带上日历响应；顺手做学科筛选（P8-17）；顺手改列表形态
+  （P8-9…12）；前端复制后端日期区间校验；`--skip`/`xfail`；迁移；新依赖。
+- **残留风险（交付如实报）**：done 侧仍是全量扫 9 类事件（R1 台账记录的慢点，本票不修）；
+  历史日期的 `exam_today` 反映的是"该日有无 exam"而非当年实际放宽结果（放宽只作用于当日真实队列，
+  投影不重放）——记录不修；`?date=` 越界值由后端 422 兜底，前端只做形状校验。
+- **投单纪律**：`git fetch origin; git switch -c feat/p8-7-calendar-events origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对贴清单（越界即停，白名单 12 文件）；卡面与盘上不符**以盘上为准并上报**，
+  不要硬凑；**凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认，不得只在施工方窗口裁定后落地**
+  （§7 第 32 条）。
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。

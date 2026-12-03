@@ -6594,3 +6594,53 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **下一步候选**：P8-3（CategoryPicker 一次修全站）或 P8-4（排版基准）——待决策人定；
   P8-2 DoD5 真机截图与 P7-1 十三项人工验收并单待试用窗口执行。
 
+---
+
+### P8-7 投单（2026-12-03 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-1 已合并（学科口径）。**明确不含**：日历/复习页的学科筛选控件（归 P8-17）、
+  计划行整行改表格（归 P8-9…12 列表化）、整天顺延（归 P8-23）。
+【任务】A) 实现 R1/R2（后端）；B) 实现 R3/R4（前端 + 纯函数）；C) 守卫与测试 R5；
+  D) 治理留痕五件（`docs/STATUS.md` 交付区**新增本票条目含 PR→SHA 锚点** + 头部快照行 + 指针句、
+  `CHANGELOG.md` 条目、`TICKETS.md` 状态行、`docs/tooling/qoder-build-plan.md` 投单块与交付补记）。
+【DoD】1. 零改动面 diff 全空（R6 清单）；head `0026_recitation_source`、23 表不变。
+  2. 夹具造 exam 事件 → `/api/reviews/calendar` 该日 `events` 含之（靶：删投影 → 红）；
+     事件 note 内容**不得出现**在响应任何字段（靶：把 note 塞进 title → 红）。
+  3. 计划行：无主考点错题 → `subject=None` 且响应含"未分科"渲染路径测试（靶：映射不到就丢行 → 红）；
+     61 字题干 → 下发恰 60 字 + 截断标记，60 字题干原样（靶：把 60 改 59 → 红）。
+  4. 学科映射来源唯一：守卫断言 `calendar.py` 内 import 的是 `services.subjects` 的
+     `subject_for_topic`（靶：calendar 里新写一份映射 dict → 红）。
+  5. `reviewDate.ts` 纯函数：合法 ISO → 原值；非法串/空/越界年 → 今天；日历"去复习"URL 含
+     `date=<选中日>`（node 测试各靶：改回裸 navigate → 红）。
+  6. `ReviewPage` 带 `?date=` 打开时实调 `today=<该日>`（集成断言：mock 响应可辨；
+     靶：参数被忽略恒传今天 → 红）；页头投影提示仅非今日出现（靶：删条件 → 红）。
+  7. 全量 `pytest -q` = 基线 1079 + 新增数（实取）；`ruff check --no-cache .` 全仓绿；
+     前端 `node --test` = 94 + 新增数；EOL 6、docs 守卫 13 不受牵连。
+  8. 改动文件 LF/UTF-8/无 BOM；交付贴十条 DoD 输出 + 蕴含表各 RED→GREEN + 字节还原
+     SHA-256 一致 + 「审核方需复核的点」+ 真机/CDP 截图（日历格考试徽标、未分科行、
+     ?date= 投影提示、leave 标灰；窄屏 360/412 各一张）。
+【蕴含表】| # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 删事件投影 | 红 | R1 + DoD2 |
+  | 2 | note 泄漏进响应 | 红 | R1 + DoD2 |
+  | 3 | 映射不到丢行 | 红 | R2/D18=A + DoD3 |
+  | 4 | 截断阈值单侧断言 | 红 | R5 两侧字面 + DoD3 |
+  | 5 | calendar 另建学科映射 | 红 | R2 唯一口径 + DoD4 |
+  | 6 | ?date= 被忽略 | 红 | R4 + DoD6 |
+  | 7 | "去复习"回裸 navigate | 红 | R4 + DoD5 |
+  | 8 | 〔不列靶〕徽标颜色语义、留假语义 | — | ③ 兜底：截图人工验收 |
+  | 9 | 〔不列靶〕真机窄屏 | — | ③ 兜底：CDP/真机截图人工判 |
+【必改清单】`wengu-api/app/services/calendar.py`、`wengu-api/app/api/reviews.py`（响应模型）、
+  `wengu-api/tests/unit/test_calendar_projection.py`（新）、`wengu-web/src/lib/reviewDate.ts`（新）、
+  `wengu-web/tests/reviewDate.test.ts`（新）、`wengu-web/src/pages/ReviewCalendarPage.tsx`、
+  `wengu-web/src/pages/ReviewPage.tsx`、`wengu-web/src/api/endpoints.ts`（due 调用透传 today）、
+  `docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`migrations/**`、`requirements.txt`、`CategoryPicker.tsx`、课表页、
+  `services/review.py`（放宽逻辑）、`services/subjects.py`、四份部署指引、其余测试文件。
+【禁止】另建学科映射；把 note 带上日历响应；顺手做学科筛选（P8-17）；顺手改列表形态
+  （P8-9…12）；前端复制后端日期区间校验；`--skip`/`xfail`；迁移；新依赖。
+【投单纪律】`git fetch origin; git switch -c feat/p8-7-calendar-events origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对贴清单（越界即停，白名单 12 文件）；卡面与盘上不符**以盘上为准并上报**，
+  不要硬凑；**凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认，不得只在施工方窗口裁定后落地**
+  （§7 第 32 条）。
