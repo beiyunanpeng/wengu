@@ -7095,3 +7095,4 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 六点裁定：三元式门控接受；测试保名接受；disabled 空态消失+已清空条数反馈接受（记录数显示缺口归 P8-13）；
   分布表核实；headless 截图接受（真机项并入六单并一）；第 56 次卡面缺陷与施工方交付报告数字精度缺陷三处登 §7 第 38 条。
 - 折入：`1e2e4ca` recordsPage.test.ts 末行换行（前端 116/0 与守卫 25 复跑无回归）。
+- 结案 §7 第 37 条遗留：旧 dist/assets 经回收站删除（deletionId 58721918）后 vite build 一次成功（6.28s），在线服务已吐新 bundle `index-CcgBhlY7.js`（200，含需家长解锁/错题入库核对/清空练习记录三标记）；进程 7:19 起载点 `2250df2` 与 HEAD 后端 diff 实取 0 行，代码版本双查通过，全程未对在线服务发任何写方法请求。
