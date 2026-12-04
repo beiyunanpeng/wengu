@@ -9,6 +9,23 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-10 核对列表（M2/IntakePage）落地 + 后端补 subject/q（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-10-intake-list-subject-q`，基线 `2da5610`；**PR→SHA 锚点待合并后回填**）：
+  核对页此前是 50 条封顶卡片流（无 Pagination、无学科/关键词筛选）。按 `docs/frontend-list-spec.md`
+  §六 P8-10 + 决策人裁定 **A 双层**落地：R1 后端 `list_intake_drafts`+`list_drafts` 加 `subject`
+  （normalized.subject 等值）与 `q`（normalized.problem_text ilike、通配符转义；`json_extract` 只读查询，
+  **不改 normalized 存储**）+ 集成用例（subject/q 命中、大小写、`%`/`_` 字面、subject+q、q+status 组合）；
+  R2 前端 `IntakeDraftFilters.subject/q` + 学科 Select + 关键词搜索框（与 CategoryPicker 考点筛选并存）；
+  R3 表格队列 + 五列头（草稿/学科/题目（卷面原文）/出处/操作），点行展开 **保留 题目｜错答｜正答
+  三列并排回显** 与完整确认表单（核对功能零丢失）；R4 `PAGE_SIZE=20` 字面 + **补 Pagination**；
+  R5 空态双态（「没有匹配的草稿」/「还没有待核对草稿」）；R6 不做导出（M2 不在 D08 三页）；R7 规范 §2.5
+  IntakePage 行纠正为「20/页，有 Pagination」。**白名单 11→12 裁定**：`presentation.test.ts` 分布表机械
+  连带（sm 145→148、xs 27→28、compact-sm 60→63、其余六档不变、零删显示内容），经决策人 AskUserQuestion
+  裁定、待审核方确认入留痕（§7 第 32 条）。**盘上备注**：卡面⑤「无 *intake* 测试文件」失实——既有
+  `tests/integration/test_intake_api.py`（新用例并入）与 `test_imports_api.py`。验证：后端全量
+  `pytest -q` **1088**（1087+1）、前端 `node --test` **126/0**（121+5）、`tsc` 0、`ruff` 全仓绿、守卫 25；
+  蕴含表靶 1–7 各单独见红后字节还原；DoD9 五张 headless CDP 截图（scratch 隔离实例）并入人工验收
+  六单并一。残留：展开内容较高（全表单）观感人工验收；`q` 仅题干全文。
+
 - **P8-9 题库列表（H1/BankPage）落地 + 后端补 q 关键词（含后端改动；零迁移）**（2026-12-04，交付分支 `feat/p8-9-bank-list-q`，基线 `21191cc`；**PR #99 → main `7434396`**（squash；交付 `ccb633b`；CI 三 job 全绿 api 5m55s / web 28s / transcribe 8s，日志实取 api **1087 passed in 329.06s**、web **121/0**））：
   题库页此前是 200 条封顶卡片流（无列头/分页/关键词搜索/导出）。按 `docs/frontend-list-spec.md` §六
   P8-9 落地：R1 后端 `GET /api/bank/items` 加 `q`（`problem_text` ilike、`%`/`_` 转义按字面、与 status/

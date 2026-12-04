@@ -7258,3 +7258,27 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单】wengu-api/app/api/imports.py、wengu-api/app/services/intake.py、intake后端测试、wengu-web/src/api/endpoints.ts、wengu-web/src/pages/IntakePage.tsx、wengu-web/tests/intakePage.test.ts、docs/frontend-list-spec.md、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（presentation.test.ts 若连带按裁定追加）。明确不改：migrations/requirements/print.css/typography/normalized存储/CategoryPicker语义/导出(M2不在三页)。
 【禁止】表格化毁三列并排回显；q替换考点筛选；limit50残留；PAGE_SIZE反算；改normalized存储/加迁移；越界导出；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-10-intake-list-subject-q origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件，presentation 若连带追加）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
+
+### P8-10 交付补记（2026-12-05，施工方）
+
+- 分支 `feat/p8-10-intake-list-subject-q`（基线 `2da5610` 实取复核），含后端改动零迁移；白名单 11→12。
+- 实现：R1 后端 `list_drafts` 加 subject（normalized 等值）/q（problem_text ilike、通配符转义），json_extract
+  只读查询不动存储；R2 filters + 学科 Select + 关键词搜索；R3 A 双层（表格队列 5 列 + 点行展开保留
+  题目｜错答｜正答 三列并排回显与完整确认表单）；R4 PAGE_SIZE=20 + 补 Pagination；R5 空态双态；R6 无导出；
+  R7 规范 §2.5 IntakePage 行纠正。
+- **白名单 11→12 裁定（§7 第 32 条渠道纪律）**：列表化带动分布表；`presentation.test.ts` 机械计数连更
+  （sm 145→148、xs 27→28、compact-sm 60→63、其余六档不变、零删显示），经决策人 AskUserQuestion 确认后更新，
+  标注"待审核方确认入留痕"。
+- 盘上备注：卡面⑤「find 无 *intake*/*import* 命名测试文件」失实——既有 `tests/integration/test_intake_api.py`
+  与 `test_imports_api.py`；q/subject 用例并入前者（第 16 个用例）。
+- 实跑：后端全量 `pytest -q` **1088 passed**（1087+1；config 移开后立即字节还原，sha256 `4e5eafbd…` 前后一致）；
+  前端 `node --test` **126/0**（121+5 intakePage 静态守卫）；`tsc` 0；`ruff` 全仓绿；守卫 25（EOL 6+docs 13+
+  subject 6）。
+- 蕴含靶：1（删后端 subject/q）/2（q 不转义）/3（前端不传 subject/q，函数体内断言）/4（删错答列回显）/
+  5（PAGE_SIZE 留 50）/6（无 Pagination）/7（列头集合缺项）各单独见红后字节还原（sha256 一致）复绿。
+- DoD9 截图：五张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8100 + vite 5174，未触在线服务）：
+  队列 5 列头/20 行/分页（待确认 24 条）、展开三列回显与确认表单、学科=数学+关键词筛选命中 12 条、筛选未命中
+  空态（没有匹配的草稿）、空库无筛选空态（还没有待核对草稿）；存工作区外 `.scratch-p810/shots/`；真机观感
+  并入人工验收六单并一。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；白名单
+  11→12 的裁定请一并入留痕。

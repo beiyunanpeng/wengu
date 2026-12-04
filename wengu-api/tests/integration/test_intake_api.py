@@ -720,3 +720,98 @@ async def test_confirm_correction_notes_overlong_422_no_write(tmp_path) -> None:
         assert (
             await session.execute(select(func.count()).select_from(MistakeVersion))
         ).scalar_one() == 0
+
+
+@pytest.mark.integration
+async def test_pending_drafts_filter_by_subject_and_keyword(tmp_path) -> None:
+    """P8-10：核对队列 subject（normalized 等值）与 q（problem_text ilike，通配符按字面）过滤。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topics(factory)
+    english = _item(
+        subject="英语",
+        problem_text="Solve 2x=8",
+        student_answer="x=5",
+        standard_answer="x=4",
+    )
+    english.pop("suggested_topic_id")
+    async with _client(factory) as client:
+        draft_ids = await _import_drafts(
+            client,
+            [
+                _item(problem_text="解方程 2x=4"),
+                _item(
+                    problem_text="计算 3+4",
+                    student_answer="8",
+                    standard_answer="7",
+                ),
+                english,
+                _item(
+                    problem_text="命中率 50% 是多少",
+                    student_answer="40%",
+                    standard_answer="50%",
+                ),
+            ],
+        )
+
+        # subject 等值
+        math_only = await client.get(
+            "/api/imports/drafts", params={"subject": "数学"}
+        )
+        assert math_only.json()["total"] == 3
+        english_only = await client.get(
+            "/api/imports/drafts", params={"subject": "英语"}
+        )
+        assert english_only.json()["total"] == 1
+        assert english_only.json()["items"][0]["problem_text"] == "Solve 2x=8"
+
+        # q 命中 / 大小写不敏感 / 不命中
+        assert (
+            await client.get("/api/imports/drafts", params={"q": "计算"})
+        ).json()["total"] == 1
+        assert (
+            await client.get("/api/imports/drafts", params={"q": "解方程"})
+        ).json()["total"] == 1
+        assert (
+            await client.get("/api/imports/drafts", params={"q": "solve"})
+        ).json()["total"] == 1
+        miss = await client.get("/api/imports/drafts", params={"q": "不存在的关键词"})
+        assert miss.json()["total"] == 0
+        assert miss.json()["items"] == []
+
+        # 通配符按字面：% 只命中含字面百分号的题干；_ 无命中
+        percent = await client.get("/api/imports/drafts", params={"q": "%"})
+        assert percent.json()["total"] == 1
+        assert percent.json()["items"][0]["problem_text"] == "命中率 50% 是多少"
+        underscore = await client.get("/api/imports/drafts", params={"q": "_"})
+        assert underscore.json()["total"] == 0
+
+        # subject + q 组合
+        combo = await client.get(
+            "/api/imports/drafts", params={"subject": "数学", "q": "计算"}
+        )
+        assert combo.json()["total"] == 1
+        none = await client.get(
+            "/api/imports/drafts", params={"subject": "英语", "q": "计算"}
+        )
+        assert none.json()["total"] == 0
+
+        # q + status 组合：转正后 status=draft 不再命中，status=all/promoted 命中
+        promoted = await client.post(
+            f"/api/imports/drafts/{draft_ids[0]}/confirm",
+            json={"primary_topic_id": "cnm_001", "actor": "parent"},
+        )
+        assert promoted.status_code == 200, promoted.text
+        draft_view = await client.get(
+            "/api/imports/drafts",
+            params={"q": "解方程", "status": "draft"},
+        )
+        assert draft_view.json()["total"] == 0
+        all_view = await client.get(
+            "/api/imports/drafts", params={"q": "解方程", "status": "all"}
+        )
+        assert all_view.json()["total"] == 1
+        promoted_view = await client.get(
+            "/api/imports/drafts", params={"q": "解方程", "status": "promoted"}
+        )
+        assert promoted_view.json()["total"] == 1

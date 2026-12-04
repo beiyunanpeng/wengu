@@ -7,14 +7,16 @@ import {
   Group,
   Loader,
   MultiSelect,
+  Pagination,
   Select,
   Stack,
+  Table,
   Text,
   Textarea,
   TextInput,
   Title,
 } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
@@ -33,9 +35,13 @@ import type {
 } from "../api/types";
 import CategoryPicker from "../components/CategoryPicker";
 import MathText from "../components/MathText";
+import { useSubjects } from "../lib/useSubjects";
 
 const PLACEHOLDER = "〔?〕";
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 20;
+// 队列列头唯一真源：表头与行单元格都由 LIST_COLUMNS 派生（intakePage.test 静态断言两侧一致）。
+// 排序键：草稿 id 倒序（后端 ORDER BY id DESC）；列头不提供点击排序。
+const LIST_COLUMNS = ["草稿", "学科", "题目（卷面原文）", "出处", "操作"] as const;
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -382,12 +388,18 @@ function DraftCard({
 }
 
 export default function IntakePage() {
+  const subjects = useSubjects();
   const [drafts, setDrafts] = useState<IntakeDraft[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [errorCauses, setErrorCauses] = useState<ErrorCauseOption[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [subject, setSubject] = useState<string | null>(null);
+  const [qInput, setQInput] = useState("");
+  const [q, setQ] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -408,7 +420,13 @@ export default function IntakePage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    listIntakeDrafts({ status: "draft", limit: PAGE_SIZE })
+    listIntakeDrafts({
+      status: "draft",
+      subject: subject ?? undefined,
+      q: q || undefined,
+      limit: PAGE_SIZE,
+      offset,
+    })
       .then((response) => {
         if (!active) {
           return;
@@ -430,7 +448,14 @@ export default function IntakePage() {
     return () => {
       active = false;
     };
-  }, [refreshKey]);
+  }, [refreshKey, subject, q, offset]);
+
+  const applySearch = () => {
+    setQ(qInput.trim());
+    setOffset(0);
+  };
+
+  const hasFilter = Boolean(subject || q);
 
   return (
     <Stack gap="md">
@@ -455,6 +480,49 @@ export default function IntakePage() {
         「待确认」计数会即时递减。题目/错答含占位符的草稿需要重新拍照转录。
       </Alert>
 
+      <Group align="flex-end" gap="xs" wrap="wrap">
+        <Select
+          label="学科"
+          data={subjects.map((name) => ({ value: name, label: name }))}
+          value={subject}
+          onChange={(value) => {
+            setSubject(value);
+            setOffset(0);
+          }}
+          clearable
+          placeholder="全部学科"
+          w={150}
+        />
+        <TextInput
+          label="题目关键词"
+          placeholder="按题干全文搜索"
+          value={qInput}
+          onChange={(event) => setQInput(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              applySearch();
+            }
+          }}
+          w={280}
+        />
+        <Button size="compact-sm" variant="light" onClick={applySearch}>
+          搜索
+        </Button>
+        {q && (
+          <Button
+            size="compact-sm"
+            variant="subtle"
+            onClick={() => {
+              setQInput("");
+              setQ("");
+              setOffset(0);
+            }}
+          >
+            清除搜索
+          </Button>
+        )}
+      </Group>
+
       {loading && (
         <Group justify="center" py="xl">
           <Loader />
@@ -467,24 +535,113 @@ export default function IntakePage() {
       )}
 
       {!loading && !error && drafts.length === 0 && (
-        <Alert color="gray" variant="light" title="没有待确认草稿">
-          把外部 agent 转录好的 JSON 放进 inbox 监听目录（或到导入页手填），
-          生成草稿后会出现在这里。
-        </Alert>
+        hasFilter ? (
+          <Alert color="gray" variant="light" title="没有匹配的草稿">
+            换个学科/关键词或清除筛选后再看；清除后显示全部待核对草稿。
+          </Alert>
+        ) : (
+          <Alert color="gray" variant="light" title="还没有待核对草稿">
+            把外部 agent 转录好的 JSON 放进 inbox 监听目录（或到导入页手填），
+            生成草稿后会出现在这里。
+          </Alert>
+        )
       )}
 
-      {drafts.map((draft) => (
-        <DraftCard
-          key={draft.id}
-          draft={draft}
-          errorCauses={errorCauses}
-          onConfirmed={(alreadyPromoted) => {
-            if (!alreadyPromoted) {
-              setTotal((value) => Math.max(0, value - 1));
-            }
-          }}
-        />
-      ))}
+      {drafts.length > 0 && (
+        <Table striped highlightOnHover verticalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              {LIST_COLUMNS.map((column) => (
+                <Table.Th key={column}>{column}</Table.Th>
+              ))}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {drafts.map((draft) => {
+              const expanded = expandedId === draft.id;
+              return (
+                <Fragment key={draft.id}>
+                  <Table.Tr
+                    style={{ cursor: "pointer" }}
+                    onClick={() => setExpandedId(expanded ? null : draft.id)}
+                  >
+                    <Table.Td>
+                      <Group gap={6} wrap="wrap">
+                        <Text size="sm" fw={600}>
+                          #{draft.id}
+                        </Text>
+                        {draft.has_placeholder && (
+                          <Badge color="red" variant="light">
+                            含占位符
+                          </Badge>
+                        )}
+                        {draft.is_incomplete && (
+                          <Badge color="orange" variant="light">
+                            字段残缺
+                          </Badge>
+                        )}
+                      </Group>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{draft.subject || "—"}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <MathText text={draft.problem_text || "（空）"} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">
+                        {draft.source_ref || draft.filename || "出处未知"}
+                      </Text>
+                      {draft.captured_at && (
+                        <Text size="xs" c="dimmed">
+                          {draft.captured_at}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Button
+                        size="compact-sm"
+                        variant="light"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setExpandedId(expanded ? null : draft.id);
+                        }}
+                      >
+                        {expanded ? "收起核对" : "展开核对"}
+                      </Button>
+                    </Table.Td>
+                  </Table.Tr>
+                  {expanded && (
+                    <Table.Tr>
+                      <Table.Td colSpan={LIST_COLUMNS.length}>
+                        <DraftCard
+                          draft={draft}
+                          errorCauses={errorCauses}
+                          onConfirmed={(alreadyPromoted) => {
+                            if (!alreadyPromoted) {
+                              setTotal((value) => Math.max(0, value - 1));
+                            }
+                          }}
+                        />
+                      </Table.Td>
+                    </Table.Tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      )}
+
+      {total > PAGE_SIZE && (
+        <Group justify="center">
+          <Pagination
+            total={Math.ceil(total / PAGE_SIZE)}
+            value={Math.floor(offset / PAGE_SIZE) + 1}
+            onChange={(page) => setOffset((page - 1) * PAGE_SIZE)}
+          />
+        </Group>
+      )}
     </Stack>
   );
 }
