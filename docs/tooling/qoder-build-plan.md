@@ -7201,3 +7201,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 审核方独立复验（不采信自报）：范围恰 5 文件白名单、后端/迁移/依赖/src/print.css/typography 零碰；规范文档七维度齐（§2.1–2.7 每维含应然值+现状实读+落地验法）、两坑显式、D07=A 一份统一、D08=C 20/页+三页导出 PII 同 BackupPage 口径、六页清单实读、行高引 typography 不另立、落地票 6 张建议；现状实读准确性抽查（分页表 Intake50/Mistakes20/Records20/Bank200/Recit200/Print200、未判态 RecordsPage `CorrectnessBadge correct:boolean|null`+「未判」、空态文案逐字）一致；node --test 116/0、tsc 0、ruff 全仓绿、守卫 docs+EOL+subject 25 passed（均复跑）；后端 1086 不变由零后端改动 diff 证。
 - **第 58 次审核方缺陷登记 §7 第 40 条**：规划 G5「六处里五处后端参数已在」失实——实读 bank.py:571 H1 缺 q、M2 缺 subject/q，实为四处齐两处缺关键词参数。施工方在规范文档 §五如实纠正并归入落地票 P8-9/P8-10，缺陷在规划口径、记审核方。
 - 环境记录：沙箱 `git merge --ff-only` 被 SAFE_DELETE 钩子半中断（AUTO_MERGE 拦截），本地 main 同步改走宿主 `git reset --hard origin/main` 对齐 `c8438c2`；gh push/PR/merge 走宿主。
+
+
+### P8-9 投单（2026-12-04 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-1/P8-4/P8-8 已合并。零迁移。
+【任务】A) 后端 list_bank_items 加 q（problem_text ilike）+ test_bank_api q 用例；B) 前端 endpoints BankItemFilters.q + BankPage 列表化（列头/20分页/q搜索框/导出+PII/空态双态）；C) 治理留痕四件。
+【DoD】1. 后端仅 bank.py+test_bank_api.py 变、migrations/requirements 零碰、后端 1086+新增；2. q 命中/不命中/组合用例（删q→红）；3. 前端 q 贯通（不传→红）；4. PAGE_SIZE=20 字面+Pagination（改200/删→红）；5. LIST_COLUMNS 与渲染一致；6. 导出+PII Alert 同 BackupPage:125；7. 空态双态；8. 前端 116+新增、tsc 0、ruff 绿、守卫25不受牵连；9. LF/UTF-8/无BOM + 截图。
+【蕴含表】删q/不传q/PAGE_SIZE改200/删Pagination/删PII/列头不符 → 各自红；观感不列靶人工验收。
+【必改清单】wengu-api/app/api/bank.py、wengu-api/tests/integration/test_bank_api.py、wengu-web/src/api/endpoints.ts、wengu-web/src/pages/BankPage.tsx、wengu-web/tests/bankPage.test.ts、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（白名单 9 文件）。明确不改：migrations/requirements/print.css/typography/list-spec/CategoryPicker语义/subject(P8-17)/sticky(P8-14)。
+【禁止】q 替换考点筛选；limit200残留；PAGE_SIZE反算；导出无PII提醒；越界sticky/学科筛选；迁移；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-9-bank-list-q origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 9 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。

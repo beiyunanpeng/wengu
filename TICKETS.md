@@ -5587,6 +5587,53 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **禁止**：本票落地任何页面代码（落地归 6 张后续票）；另立字号/行高真源（绑 P8-4）；改后端参数（核对页 subject/q 补参数归落地票）；迁移；新依赖。
 
 
+### P8-9 题库列表（H1/BankPage）落地 + 后端补 q 关键词（含后端改动；零迁移；批次 2）
+
+- **状态**：待落盘出卡（2026-12-04）。
+- **需求出处**：票表 `P8-9…12`（六页列表落地）第一张；规范 `docs/frontend-list-spec.md` §六 P8-9 行 + §2.1/2.4/2.5/§四；§五 H1 现状（缺 q）。
+- **依赖**：P8-1（学科真源）、P8-4（字号/行高）、P8-8（列表规范）。**迁移：零**（加查询参数）。
+- **盘上实读（2026-12-04 审核方实取；投单时施工方须复取）**：
+  ① 后端 `list_bank_items`（`wengu-api/app/api/bank.py:571`）参数 status/topic_id/subject/limit/offset，**无 q**；题目全文字段 = `ProblemBankItem.problem_text`（`models/grading.py:43`，Text NOT NULL）。
+  ② 后端测试落点 = `wengu-api/tests/integration/test_bank_api.py`（现无 q 用例）。
+  ③ 前端 `BankItemFilters`（`api/endpoints.ts:632`）有 status/limit/offset/topic_id/subject，**无 q**；`listBankItems`（640）params 不含 q。
+  ④ `BankPage.tsx` `BankItemsBoard`（802）：limit 200 取数（824）、`BankItemCard` 卡片流（934）、状态 Select、`CategoryPicker` 按考点筛选（topic_id，非题目 q）、空态 Alert「当前筛选下没有已入库题目」（929）、**无 Pagination、无导出、无题目全文搜索**。
+  ⑤ 导出先例：`MistakesPage`/`BackupPage`/`RecitationsPage` 已有 Blob/download；PII 提醒句式锚 `BackupPage.tsx:125`「备份含全部错题，请勿上传到任何外部服务」。
+  ⑥ 前端 BankPage 无专测（仅 `categoryPicker.test.ts` 间接）。基线：后端 1086、前端 116/0、tsc 0、ruff 绿、守卫 25、main `e693f3b`。
+- **口径裁定（按规范 §六，不重开 D07/D08）**：
+  R1 后端 `list_bank_items` 加 `q: str | None`，对 `problem_text` 做大小写不敏感包含匹配（ilike），与 status/topic_id/subject 过滤 **AND 并存**；零迁移。
+  R2 前端 `BankItemFilters` 加 `q?`，`listBankItems` 非空时 `params.set("q", ...)`；BankPage 加**题目关键词搜索框**（TextInput），与 CategoryPicker 考点筛选并存、互不替换。
+  R3 列表形态按规范 §2.1：`BankItemCard` 卡片流 → 表格行 + 列头（`LIST_COLUMNS` 字面集合 + 排序键声明，默认 id 倒序）。
+  R4 分页按 §2.5：`PAGE_SIZE = 20` 字面（禁从常量反算）+ `Pagination` + limit/offset；移除 limit 200 一次性取数。
+  R5 导出按 §四：加「导出当前筛选全部」按钮，导出内容与当前筛选(含 q)一致、CSV(UTF-8 BOM/CRLF)，旁置 PII 提醒 Alert 复用 `BackupPage.tsx:125` 句式。
+  R6 空态按 §2.4 双态：有筛选/搜索 →「没有匹配的题目」；无 →「还没有题目」。
+  R7 操作列（编辑/作废）置于行尾；**sticky 仅操作区归 P8-14**，本票不做 sticky。
+- **任务**：A) 后端 R1 + test_bank_api q 用例；B) 前端 R2–R6（endpoints + BankPage 列表化/分页/搜索/导出/空态）；C) 治理留痕（STATUS 交付区新增 + 快照/基线/指针句、CHANGELOG、TICKETS 状态行、build-plan 投单块）。
+- **DoD（运行态证据；每条附「因不 X 而红」靶）**：
+  1. 零改动面：`wengu-api/**` 仅 `app/api/bank.py` + `tests/integration/test_bank_api.py` 变，`migrations/**`/`requirements.txt`/其余后端零碰；`print.css`/`frontend-typography.md`/`frontend-list-spec.md` 零碰；后端全量 = 1086 + 新增 q 用例数（实取）。
+  2. 后端 q：`list_bank_items` 含 `q` 参数 + `problem_text` ilike；test 覆盖 q 命中、q 不命中返空、q 与 status/topic_id 组合（靶：删 q 参数 → 用例红；q 未进 conditions → 不命中用例红）。
+  3. 前端 q 贯通：`BankItemFilters.q` + `listBankItems` 传 q + BankPage 搜索框绑定 q（靶：前端不传 q → 搜索断言红；后端不接 q → 集成红）。
+  4. 分页 20：`PAGE_SIZE = 20` 字面 + `Pagination` 存在 + offset 翻页（靶：改回 200 → 断言红；删 Pagination → 红）。
+  5. 列头：`LIST_COLUMNS` 字面集合存在且与渲染列一致 + 排序键注释（靶：列头集合缺项/与渲染不符 → 红）。
+  6. 导出+PII：导出按钮存在 + PII Alert 文案含「请勿上传到任何外部服务」（靶：删 PII 提醒 → 红）。
+  7. 空态双态：有/无筛选两文案分支存在（靶：合并成单态 → 红）。
+  8. 前端 node --test = 116 + 新增数（实取逐条解释）、tsc 0、ruff 全仓绿、守卫 docs+EOL+subject 25 不受牵连。
+  9. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 「审核方需复核的点」+ CDP/真机截图（表格列头/分页/搜索命中/导出PII提醒/空态双态）。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 删后端 q 参数 | 红 | R1 + DoD2 |
+  | 2 | q 不进 conditions | 红 | R1 + DoD2（不命中用例） |
+  | 3 | 前端不传 q | 红 | R2 + DoD3 |
+  | 4 | PAGE_SIZE 改 200 | 红 | R4 + DoD4 |
+  | 5 | 删 Pagination | 红 | R4 + DoD4 |
+  | 6 | 删 PII 提醒 | 红 | R5 + DoD6 |
+  | 7 | 列头集合与渲染不符 | 红 | R3 + DoD5 |
+  | 8 | 〔不列靶〕表格观感/大字档叠加 | — | ③ 兜底：截图人工验收 |
+- **必改清单（含连带）**：`wengu-api/app/api/bank.py`、`wengu-api/tests/integration/test_bank_api.py`、`wengu-web/src/api/endpoints.ts`、`wengu-web/src/pages/BankPage.tsx`、`wengu-web/tests/bankPage.test.ts`（新）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`migrations/**`、`requirements.txt`、`print.css`、`frontend-typography.md`、`frontend-list-spec.md`、`CategoryPicker` 考点筛选语义、subject 筛选（归 P8-17）、`sticky` 操作区（归 P8-14）。
+- **禁止**：用 q 替换考点筛选（二者并存）；limit 200 一次性取数残留；PAGE_SIZE 从常量反算；导出无 PII 提醒；把 sticky/学科筛选塞进本票（越界 P8-14/P8-17）；迁移；新依赖；skip/xfail。
+
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。
