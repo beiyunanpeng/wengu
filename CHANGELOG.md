@@ -9,6 +9,23 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-9 题库列表（H1/BankPage）落地 + 后端补 q 关键词（含后端改动；零迁移）**（2026-12-04，交付分支 `feat/p8-9-bank-list-q`，基线 `21191cc`；**PR→SHA 锚点待合并后回填**）：
+  题库页此前是 200 条封顶卡片流（无列头/分页/关键词搜索/导出）。按 `docs/frontend-list-spec.md` §六
+  P8-9 落地：R1 后端 `GET /api/bank/items` 加 `q`（`problem_text` ilike、`%`/`_` 转义按字面、与 status/
+  topic_id/subject AND 并存）＋集成用例（命中/不命中/大小写/与 status·topic_id 组合/通配符按字面）；
+  R2 前端 `BankItemFilters.q` + `listBankItems` 传参 + 题目关键词搜索框（Enter/搜索提交，与考点筛选
+  并存不替换）；R3 卡片流 → 表格行 + 七列头（`LIST_COLUMNS` 字面集合、表头与单元格同源、列宽提示、
+  排序键 id 倒序注释），题干/选项/标准答案/verify 徽标/状态/行尾编辑·作废全保留；R4 `PAGE_SIZE=20`
+  字面 + Pagination + limit/offset（移除一次性 limit 200）；R5「导出当前筛选全部」按当前筛选（含 q）
+  分页拉全量 → CSV（UTF-8 BOM/CRLF）客户端下载，旁置 PII Alert「导出含全部题目与作答全文，请勿上传到
+  任何外部服务。」与 `BackupPage.tsx:125` 同口径；R6 空态双态（有筛选/搜索「没有匹配的题目」/ 无
+  「还没有题目」）。**白名单 9→10 裁定**：`presentation.test.ts` 分布表机械连带（sm 141→145、sub 106→103、
+  xs 24→27、compact-sm 57→60、其余五档不变、零删显示内容），经决策人 AskUserQuestion 裁定、待审核方
+  确认入留痕（§7 第 32 条）。验证：后端全量 `pytest -q` **1087**（1086+1 新用例）、前端 `node --test`
+  **121/0**（116+5）、`tsc` 0、`ruff` 全仓绿、守卫 25（EOL 6+docs 13+subject 6）；蕴含表靶 1–7 各单独
+  见红后字节还原；DoD9 四张 headless CDP 截图（scratch 隔离实例）并入人工验收六单并一。残留：列宽为
+  百分比启发式、长题干行高较高；`q` 只查题干全文（考点名走 CategoryPicker）。
+
 - **P8-8 列表规范设计票：新增 `docs/frontend-list-spec.md`（G5 规范票；纯文档；零代码零迁移零后端改动）**（2026-12-04，交付分支 `feat/p8-8-list-spec`，基线 `790cc6c`；**PR #98 → main `c8438c2`**（squash；交付 `b4fa84d`；CI 三 job 全绿 api 6m0s / web 21s / transcribe 6s，日志实取 api **1086 passed in 329.24s**、web **116/0**））：
   六页列表（H1 题库 / M2 核对 / N1 错题本 / P1 背诵 / P8 默写卷 / S3 练习记录）形态不统一、分页散落
   （50/20/200/无分页并存）、无空态/未判态口径（G5）。按 D07=A 一次定规范：新文档

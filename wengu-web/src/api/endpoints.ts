@@ -633,6 +633,7 @@ export interface BankItemFilters {
   status?: "active" | "voided" | "all";
   topic_id?: string;
   subject?: string;
+  q?: string;
   limit?: number;
   offset?: number;
 }
@@ -649,6 +650,9 @@ export function listBankItems(
   }
   if (filters.subject) {
     params.set("subject", filters.subject);
+  }
+  if (filters.q) {
+    params.set("q", filters.q);
   }
   return apiRequest<BankItemListResponse>(
     `/api/bank/items?${params.toString()}`,
