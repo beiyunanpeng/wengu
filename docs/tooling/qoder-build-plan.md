@@ -7121,3 +7121,22 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   **明确不改**：`wengu-api/**`、`migrations/**`、`requirements.txt`、`print.css`、`PrintMistakesPage.tsx`、`warm.css`、`lib/colorScheme.ts`（resolveFontScale 1.25）、`presentation.test.ts`（除非实测受牵连）。
 【禁止】改倍率 1.25；写成不验运行时的 rem/calc（第 57 次教训）；动后端；迁移；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-31-fontscale-fontsize origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 7 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
+
+### P8-31 交付补记（2026-12-04，施工方）
+
+- 分支 `feat/p8-31-fontscale-fontsize`（基线 `e29d8a6` 实取复核），纯前端零迁移零后端改动；白名单 7 文件实取。
+- 实现：`theme.fontSizes` 六档 `"calc(<px> * var(--mantine-scale))"`（未选 rem 形态——calc 以 px 锚定，
+  正常档不受根字号影响）；`lib/colorScheme.ts` 的 resolveFontScale 1.25 机制**未动**（靶 5 diff 证明）。
+- 实跑：后端全量 `pytest -q` **1086 passed**（config 移开后立即字节还原，sha256 `4e5eafbd…` 前后一致）；
+  前端 `node --test` **116/0**（条数不变：原 fontSizes 字面测试改写为形态断言）；`tsc` 0；`ruff` 全仓绿；
+  EOL 6 + docs 守卫 13 全绿；absolute-px 普查与 presentation 分布表未受牵连（实测确认）。
+- CDP 运行时探针（scratch 隔离实例 8100/5174 + 独立 SQLite，未触在线服务）：正常档逐档
+  xs13/sm16/md18/sub14/lg20/xl24px，大字档逐项 ×1.25（16.25/20/22.5/17.5/25/30px），真实 Text 16→20px；
+  靶 3 红演示 = 注入裸 px 六档 → 正常/大字档比值恒 1.0；靶 4 红演示 = 注入 sm 17px → 正常档断言红；
+  清理注入后复绿。
+- 蕴含靶：1（回退裸 px）/2（calc 不含 scale）静态各单独见红后字节还原（sha256 一致）复绿；3/4 运行时红演示；
+  5（改倍率）零改动面 diff 证明（`lib/colorScheme.ts` 不在 diff）；6 不列靶（三处自述人工评审）。
+- 盘上备注：任务 D 所列「§7 第 39 条」盘上已存在（`e29d8a6` 落盘），本票未重复添加（以盘上为准）。
+- DoD8 截图：探针前后（正常档/大字档）两张 headless CDP，存工作区外 `.scratch-p86/shots/`（p831-font-normal/large）；
+  真机观感并入人工验收六单并一。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。

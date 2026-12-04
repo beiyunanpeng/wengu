@@ -6,7 +6,10 @@
 
 ## 一、基准字号（`theme.fontSizes`，一处生效全站）
 
-| 档位 | 值 | 用途 |
+各档值统一为 **`calc(<px> * var(--mantine-scale))`**（下表列正常档 px）：正常档 scale=1 时
+逐档等于下表数值，大字档整体 ×1.25——自定义档不会自动吃 scale，必须显式 calc（P8-31，§7 第 39 条）。
+
+| 档位 | 正常档值 | 用途 |
 |---|---|---|
 | `md` | 18px | **题干**（题目原文渲染处一律显式 `size="md"`） |
 | `lg` | 20px | 背诵条目、较大标题 |
@@ -32,6 +35,10 @@
 
 - 倍率纯函数 `resolveFontScale`（`lib/colorScheme.ts`）：normal = null（不产生覆盖）、
   large = 字面 **1.25**。改倍率必须同步 `presentation.test.ts` 的两条断言。
+- **字号随 scale 的机制**：`theme.fontSizes` 每档写 `calc(<px> * var(--mantine-scale))`，
+  `<html>` 上 `--mantine-scale` 变化时字号与间距/圆角一起放大。运行时判据（P8-31 CDP 探针）：
+  大字档 Text 计算字号 = 正常档 × 1.25 每档逐项，正常档逐档 13/16/18/14/20/24px。
+  静态守卫只锁形态（`typography.test.ts` 非裸 px + 含 `var(--mantine-scale)`），比值靠运行时测量。
 
 ## 五、关键提示禁 xs
 

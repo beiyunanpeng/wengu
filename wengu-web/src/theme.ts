@@ -11,21 +11,23 @@ import {
 // 这里不覆盖任何色值，避免“借主题之名换全站配色”。
 export const theme = createTheme({
   primaryColor: "blue",
-  // P8-4 R1：基准字号一处生效全站。xs 元信息 / sm 正文基准 / md 题干 / sub 说明专用（自定义档）/
-  // lg 标题 / xl 大标题。Mantine 按 fontSizes 键自动生成 --mantine-font-size-* 变量。
+  // P8-4 R1 + P8-31：基准字号一处生效全站。xs 元信息 / sm 正文基准 / md 题干 / sub 说明专用
+  // （自定义档）/ lg 标题 / xl 大标题。Mantine 按 fontSizes 键自动生成 --mantine-font-size-* 变量，
+  // 但自定义档按字面输出、不吃 --mantine-scale（P8-4 回归 T5），故显式 calc(px * var(--mantine-scale))：
+  // 正常档 scale=1 时逐档 13/16/18/14/20/24px 不变，大字档整体 ×1.25。
   fontSizes: {
-    xs: "13px",
-    sm: "16px",
-    md: "18px",
-    sub: "14px",
-    lg: "20px",
-    xl: "24px",
+    xs: "calc(13px * var(--mantine-scale))",
+    sm: "calc(16px * var(--mantine-scale))",
+    md: "calc(18px * var(--mantine-scale))",
+    sub: "calc(14px * var(--mantine-scale))",
+    lg: "calc(20px * var(--mantine-scale))",
+    xl: "calc(24px * var(--mantine-scale))",
   },
 });
 
 // P7-1 字号两档（应用侧；倍率纯函数在 lib/colorScheme.ts）：
-// 大字档在 <html> 设 --mantine-scale=1.25，Mantine 字号/间距/圆角/容器宽度等比放大；
-// 正常档移除覆盖，逐字等于现状——不替全体用户决定字号。
+// 大字档在 <html> 设 --mantine-scale=1.25，Mantine 间距/圆角/容器宽度等比放大，字号经上表
+// calc 一并放大；正常档移除覆盖，逐字等于现状——不替全体用户决定字号。
 // 偏好只读 localStorage（键 wengu-font-scale-value），绝不进 app-config / 数据库。
 export function applyFontScale(pref: FontScalePreference): void {
   const scale = resolveFontScale(pref);
