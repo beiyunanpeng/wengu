@@ -5634,6 +5634,52 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **禁止**：用 q 替换考点筛选（二者并存）；limit 200 一次性取数残留；PAGE_SIZE 从常量反算；导出无 PII 提醒；把 sticky/学科筛选塞进本票（越界 P8-14/P8-17）；迁移；新依赖；skip/xfail。
 
 
+### P8-10 核对列表（M2/IntakePage）落地 + 后端补 subject/q（含后端改动；零迁移；批次 2）
+
+- **状态**：待落盘出卡（2026-12-04）。
+- **需求出处**：票表 `P8-9…12` 第二张；规范 `docs/frontend-list-spec.md` §六 P8-10 + §2.1/2.4/2.5；§五 M2 现状（缺 subject/q）。形态经决策人裁定 = **A 双层**（表格队列 + 展开三列并排回显）。
+- **依赖**：P8-1/P8-4/P8-8/P8-9（q 转义范式）。**迁移：零**。
+- **盘上实读（2026-12-04 审核方实取；投单时施工方须复取）**：
+  ① 后端 `list_intake_drafts`（`wengu-api/app/api/imports.py:179`）参数 status/limit/offset，**无 subject/q**；service `list_drafts`（`services/intake.py:159`）同缺；subject/problem_text 存于 `normalized` dict（imports.py:202/203），补 q 需对 normalized 字段过滤（service 层，禁改存储结构）。
+  ② 前端 `IntakeDraftFilters`（`api/endpoints.ts:518`）status/limit/offset，**无 subject/q**；`listIntakeDrafts`（524）→ `/api/imports/drafts`。
+  ③ `IntakePage.tsx`：`PAGE_SIZE = 50`（38）、`listIntakeDrafts({status:"draft", limit:PAGE_SIZE})`（411）、**实无 Pagination 组件**（仅 total「待确认 N 条」）、卡片流每条 Grid 三列并排回显 题目｜错答｜正答（196-207）+ Badge（草稿#id/subject/占位符/残缺）+ CategoryPicker 考点筛选（241）。
+  ④ **规范 §2.5 现状表失实**：写「IntakePage PAGE_SIZE=50，有 Pagination」——实读**无 Pagination**（审核方 P8-8 验收只核 PAGE_SIZE 数值、漏核 Pagination 有无列，记第 60 次缺陷，P8-10 合并留痕登 §7 第 42 条）。
+  ⑤ 后端 intake/imports 端点测试落点：find 无 *intake*/*import* 命名测试文件，施工方须实读定位既有 list_intake_drafts 行为测试并入，或新建。基线：后端 1087、前端 121/0、tsc 0、ruff 绿、守卫 25、main `c2a3f73`。
+- **口径裁定（A 双层，不重开 D07/D08）**：
+  R1 后端 `list_intake_drafts` + `list_drafts` service 加 `subject`（normalized.subject 等值）与 `q`（normalized.problem_text 大小写不敏感包含、`%`/`_` 转义按字面，沿用 P8-9 范式），与 status AND 并存；零迁移、不改 normalized 存储。
+  R2 前端 `IntakeDraftFilters` 加 `subject?`/`q?`，`listIntakeDrafts` 非空传参；IntakePage 加学科筛选 + 题目关键词搜索框（与 CategoryPicker 考点筛选并存）。
+  R3 列表形态 A 双层：顶部草稿队列改**表格行 + 列头**（`LIST_COLUMNS` 字面集合 + 排序键声明），点行**展开保留三列并排回显**（题目｜错答｜正答，核对功能不得毁）。
+  R4 分页：`PAGE_SIZE = 20` 字面 + **补 Pagination 组件**（现状无）+ limit/offset 翻页。
+  R5 空态双态（§2.4）：有筛选/搜索 →「没有匹配的草稿」；无 →「还没有待核对草稿」。
+  R6 不做导出（M2 不在 D08 三页范围：错题本/题库/练习记录）。
+  R7 顺带纠正规范 §2.5 现状表 IntakePage「有 Pagination」失实（落地补 Pagination 后现状=有，规范表更新）。
+- **任务**：A) 后端 R1 + intake 测试 subject/q 用例；B) 前端 R2–R5（endpoints + IntakePage 双层列表化/分页/筛选/空态）；C) R7 规范 §2.5 纠正；D) 治理留痕四件。
+- **DoD（运行态证据；每条附「因不 X 而红」靶）**：
+  1. 零改动面：`wengu-api/**` 仅 `app/api/imports.py` + `services/intake.py` + intake 测试变，`migrations/**`/`requirements.txt`/其余后端零碰；`print.css`/`frontend-typography.md` 零碰；后端全量 = 1087 + 新增用例数（实取）。
+  2. 后端 subject/q：service 对 normalized.subject 等值 + problem_text ilike（转义）；test 覆盖 subject 命中、q 命中/不命中、subject+q+status 组合、`%`/`_` 字面（靶：删 subject/q 参数 → 用例红；q 未转义 → 通配符用例红）。
+  3. 前端 subject/q 贯通：`IntakeDraftFilters` 加字段 + `listIntakeDrafts` 函数体内 params.set + IntakePage 筛选框绑定（靶：不传 → 断言红）。
+  4. 双层展开回显存在性：表格行 + `LIST_COLUMNS` 列头 + 展开区仍渲染 题目/错答/正答 三列（靶：删三列并排回显 → 红；列头集合与渲染不符 → 红）——**核对功能不得丢**。
+  5. 分页 20：`PAGE_SIZE = 20` 字面 + `Pagination` 存在（现状无、本票补）+ offset 翻页（靶：留 50 → 红；无 Pagination → 红）。
+  6. 空态双态：有/无筛选两文案分支（靶：单态 → 红）。
+  7. 规范 §2.5 IntakePage 现状表更新为「有 Pagination」（靶：规范仍写错 → 人工判红）。
+  8. 前端 node --test = 121 + 新增数（实取）、tsc 0、ruff 全仓绿、守卫 docs+EOL+subject 25 不受牵连；presentation 分布表若因列表化连带，按 P8-9 扩面裁定流程回审核方确认。
+  9. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 「审核方需复核的点」+ CDP/真机截图（表格队列/展开三列回显/分页/subject+q筛选命中/空态双态）。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 删后端 subject/q | 红 | R1 + DoD2 |
+  | 2 | q 不转义通配符 | 红 | R1 + DoD2 |
+  | 3 | 前端不传 subject/q | 红 | R2 + DoD3 |
+  | 4 | 删三列并排回显 | 红 | R3 + DoD4（核对功能存在性） |
+  | 5 | PAGE_SIZE 留 50 | 红 | R4 + DoD5 |
+  | 6 | 无 Pagination | 红 | R4 + DoD5 |
+  | 7 | 列头集合与渲染不符 | 红 | R3 + DoD4 |
+  | 8 | 〔不列靶〕展开回显观感/大字档叠加 | — | ③ 兜底：截图人工验收 |
+- **必改清单（含连带）**：`wengu-api/app/api/imports.py`、`wengu-api/app/services/intake.py`、intake 后端测试（施工方实读定位/新建）、`wengu-web/src/api/endpoints.ts`、`wengu-web/src/pages/IntakePage.tsx`、`wengu-web/tests/intakePage.test.ts`（新）、`docs/frontend-list-spec.md`（§2.5 纠正）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。presentation.test.ts 若列表化连带，按 P8-9 扩面裁定追加。
+  **明确不改**：`migrations/**`、`requirements.txt`、`print.css`、`frontend-typography.md`、normalized 存储结构、CategoryPicker 考点筛选语义、导出（M2 不在三页）。
+- **禁止**：表格化毁掉三列并排回显（核对功能必须保留，A 形态核心）；q 替换考点筛选；limit 50 残留；PAGE_SIZE 反算；改 normalized 存储/加迁移；越界导出；迁移；新依赖；skip/xfail。
+
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。

@@ -7247,3 +7247,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **第 59 次审核方缺陷登记 §7 第 41 条**：卡面 §五⑤「导出先例 BackupPage/MistakesPage 有 Blob/download」失实——实读 BackupPage 是 `<a download>` 下载备份包、MistakesPage「导出打印」跳打印页，盘上无 CSV Blob 导出先例，本票首次引入。施工方 §四-2 如实上报并据此实现。
 - **白名单 9→10 扩面裁定追认入留痕**（§7 第 32 条渠道纪律第三例）：presentation.test.ts 因列表化机械连带（size= 分布 sm141→145/sub106→103/xs24→27/compact-sm57→60，余五档不变），经决策人 AskUserQuestion 逐项裁定、审核方核实显示内容零删后追认。
 - 环境记录：沙箱 `git merge --ff-only` 被 SAFE_DELETE 钩子半中断，本地 main 同步走宿主 `git reset --hard origin/main` 对齐 `7434396`；gh push/PR/merge 走宿主。**合并后需重建 bundle + 重启后端**（bank.py 加 q、BankPage 列表化，§7 第 37 条双查进程版本）。
+
+
+### P8-10 投单（2026-12-04 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-1/P8-4/P8-8/P8-9 已合并。零迁移。形态=A 双层（表格队列+展开三列回显，决策人裁定）。
+【任务】A) 后端 list_intake_drafts+list_drafts 加 subject/q（normalized 字段过滤、q 转义）+ intake 测试用例；B) 前端 IntakeDraftFilters.subject/q + IntakePage 双层列表化（列头/20分页+补Pagination/学科+q筛选/空态双态）；C) 规范§2.5 IntakePage「有Pagination」失实纠正；D) 治理留痕四件。
+【DoD】1. 后端仅 imports.py+intake.py+intake测试变、migrations/requirements 零碰、后端1087+新增；2. subject/q 命中/不命中/组合/通配符字面（删参数或q不转义→红）；3. 前端 subject/q 贯通（不传→红）；4. 表格列头 LIST_COLUMNS + 展开三列并排回显存在（删回显→红，核对功能不得丢）；5. PAGE_SIZE=20 字面+Pagination（留50/无→红）；6. 空态双态；7. 规范§2.5 纠正；8. 前端121+新增、tsc 0、ruff 绿、守卫25不受牵连（presentation 若连带按 P8-9 扩面裁定）；9. LF/UTF-8/无BOM+截图。
+【蕴含表】删subject/q/q不转义/不传/删三列回显/PAGE_SIZE留50/无Pagination/列头不符 → 各自红；回显观感不列靶人工验收。
+【必改清单】wengu-api/app/api/imports.py、wengu-api/app/services/intake.py、intake后端测试、wengu-web/src/api/endpoints.ts、wengu-web/src/pages/IntakePage.tsx、wengu-web/tests/intakePage.test.ts、docs/frontend-list-spec.md、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（presentation.test.ts 若连带按裁定追加）。明确不改：migrations/requirements/print.css/typography/normalized存储/CategoryPicker语义/导出(M2不在三页)。
+【禁止】表格化毁三列并排回显；q替换考点筛选；limit50残留；PAGE_SIZE反算；改normalized存储/加迁移；越界导出；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-10-intake-list-subject-q origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件，presentation 若连带追加）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
