@@ -7008,3 +7008,55 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **本地同步实录**：`switch main` 与 `reset` 的过程性清理两次被安全删除钩子拦（目标均为 git 内部 AUTO_MERGE / 不存在路径 ENOENT）——每次先只读核查 HEAD/工作区实际状态，再经「工作区 diff origin/main 仅两 untracked 新文件、`git show origin/main:…` 与磁盘逐字一致」证明后完成无损 reset；最终 main = `b385a8a`、工作区归零、本地交付分支 `-D`。
 - **留痕双写清单（本提交）+ 欠账如实记**：STATUS 快照/基线/全量三行翻 P8-5 已合并 + 交付区 P8-5 条目头 + 指针句；CHANGELOG P8-5 PR→SHA；TICKETS P8-5 状态行；本块。**审核方自查发现并补齐两处留痕欠账**：① P8-4 留痕当时只落了 CHANGELOG/TICKETS/build-plan 三件，STATUS 快照/基线/全量/交付区四处因脚本中断未写回（当时报告有误）——本轮已全部补齐，并顺带修复 P8-3 留痕弄丢的段间分号；② 教训固化：留痕脚本必须**每文件即时写回 + 幂等锚点**，报告前逐处 grep 验证实际落盘。
 - **下一张**：P8-6（导航命名三改 + 家长组加设置 + 家长页路由壳）= 第 1 批收官票；P8-5 含 RecordsPage 前端门控，合并后需 `deploy-local.ps1 -Rebuild` 验证解锁按钮行为。
+
+---
+
+### P8-6 投单（2026-12-04 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-5 已合并（清空按钮现为 RecordsPage 内 `unlocked` 门控过渡态）。
+  **明确不含**：背诵手填/灌库/组卷 UI 搬迁（= P8-13，紧随本票）；IntakePage/ReviewPage 里
+  "右上角家长区输入 PIN 解锁"类**解锁交互文案**（页面名对齐在 P8-13 一并处理，本票不动）。
+【任务】A) 实现 R1–R3；B) R4 三件测试更新；C) 治理留痕五件（`docs/STATUS.md` 交付区
+  **新增本票条目含 PR→SHA 锚点** + 头部快照行 + 指针句、`CHANGELOG.md` 条目、`TICKETS.md`
+  状态行、`docs/tooling/qoder-build-plan.md` 投单块与交付补记）。
+【DoD】1. 零改动面 diff 全空（`wengu-api/**`、`migrations/**`、`requirements.txt`、
+     `docs/templates/**`、四份部署指引、两处白名单镜像、`print.css`）；后端全量 **1086 不变**。
+  2. nav.test：14 项/9+5/家长组 to 列表五项（靶：漏加 setup 或 parent → 红；
+     家长组计数错 → 红）。
+  3. 三改 label 生效：`git grep` 断言 nav.ts 不再含旧名 `"导入"|"核对"|"学科 seed"`
+     作独立 label（靶：任一处未改 → 红）。
+  4. RecordsPage 无清空链路：`clearPractice|清空练习记录|clearOpen` 在 RecordsPage.tsx
+     **零命中**（靶：残留任一环 → 红）；ParentPage 三者齐 + `unlocked` 门控 + 反反转断言
+     （沿用 P8-5 折入补强后的断言形态）。
+  5. presentation 分布表实取重钉（靶：表与实际不符 → 红；为凑表删 UI → 由靶 4 反证）。
+  6. `/parent` 路由可达 + 未解锁显示提示不渲染操作区（node 静态断言 + 截图）。
+  7. 前端 `node --test` = 113 ± 连带调整数（实取并逐条解释）；`tsc --noEmit` 0；
+     `ruff check --no-cache .` 全仓绿；EOL 6、docs 守卫 13 不受牵连。
+  8. 改动文件 LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表各 RED→GREEN + 字节还原 SHA-256 一致 +
+     「审核方需复核的点」+ 真机/CDP 截图（解锁后家长组出现"设置/家长区"两项、练习记录页无
+     清空按钮、家长区页清空按钮+确认弹窗可用、三处新命名导航；并入人工验收六单并一）。
+【蕴含表】| # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | NAV 漏加 /setup 或 /parent | 红 | R1 + DoD2 |
+  | 2 | 任一处旧 label 未改 | 红 | R1 + DoD3 |
+  | 3 | RecordsPage 清空链路残留 | 红 | R2 + DoD4 |
+  | 4 | ParentPage 门控反转/删除 | 红 | R2 + DoD4（P8-5 补强断言形态） |
+  | 5 | 分布表未重算 | 红 | R4 + DoD5 |
+  | 6 | 动了 setup 横幅逻辑/IntakePage 文案 | 红 | R3/明确不含 + 零改动面 diff |
+  | 7 | 〔不列靶〕家长区页文案观感 | — | ③ 兜底：截图人工验收 |
+  | 8 | 〔不列靶〕P8-13 迁移边界 | — | ③ 兜底：本票只做壳，内容迁移人工评审 |
+【必改清单】`wengu-web/src/lib/nav.ts`、
+  `wengu-web/src/App.tsx`（/parent 路由）、`wengu-web/src/pages/ParentPage.tsx`（新）、
+  `wengu-web/src/pages/RecordsPage.tsx`（清空链路移除）、`wengu-web/tests/nav.test.ts`、
+  `wengu-web/tests/presentation.test.ts`（分布表重钉）、`wengu-web/tests/recordsPage.test.ts`
+  （改写为 ParentPage 断言，或改名 parentPage.test.ts 并保留 RecordsPage 零清空断言）、
+  `docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`wengu-api/**`、`migrations/**`、`requirements.txt`、`docs/templates/**`、
+  四份部署指引、两处白名单镜像、`print.css`、`warm.css`、`lib/nav.ts` 的孩子组顺序、
+  IntakePage/ReviewPage 解锁文案（P8-13）、`endpoints.ts` 的 clearPractice 封装（ParentPage 复用）。
+【禁止】顺手迁移背诵手填/灌库/组卷（=P8-13）；为凑分布表删 UI 元素；改 setup 横幅逻辑；
+  动后端；迁移；新依赖；`--skip`/`xfail`。
+【投单纪律】`git fetch origin; git switch -c feat/p8-6-parent-shell origin/main`；
+  一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
+  `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件）；卡面与盘上不符**以盘上为准并上报**；
+  **凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并写入留痕**（§7 第 32 条）。
