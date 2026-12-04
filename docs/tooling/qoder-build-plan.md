@@ -7149,3 +7149,28 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 审核方独立复验（不采信自报）：范围恰 7 文件白名单、后端/迁移/依赖/colorScheme/presentation 零碰；`node --test` 116/0、`tsc` 0、`ruff` 全仓绿、守卫 docs+EOL+subject 25 passed（均复跑）；换靶A（裸 px）红、换靶B（`calc(16px*1)` 不含 scale）红，各自 git checkout/edit 字节还原（theme.ts vs HEAD diff 0）；三处自述（theme.ts 注释 / frontend-typography.md / CHANGELOG + P8-4 勘误注）实读与盘一致。
 - **第 57 次缺陷根治硬证据**：审核方独立跑 CDP 运行时探针（补测施工方脚本未读的 computed `--mantine-scale`）——normal 六档 13/16/18/14/20/24px 且 `computedScale=1`（证正常档 calc 靠 `:root` 默认=1 真解析、非浏览器 fallback 碰巧）；large 六档 ×1.25（16.25/20/22.5/17.5/25/30）、`inlineScale=1.25`；六档比值全 1.25。静态守卫只锁形态、运行时测量证同构，双层到位。
 - 环境记录：沙箱 `git merge --ff-only` 被 SAFE_DELETE 钩子半中断（AUTO_MERGE 清理拦截，工作树半应用、HEAD 未动），改走宿主 `git reset --hard origin/main` 对齐 `852e689` 落定；gh push/PR/merge 均走宿主（沙箱凭据不共享）。
+
+
+### P8-8 投单（2026-12-04 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-4 已合并（行高绑字号档真源 = frontend-typography.md）。
+【任务】A) 产出 docs/frontend-list-spec.md（七维度+两坑+D07=A/D08=C+六页清单+6 张落地票拆分建议）；B) 治理留痕（STATUS 交付区新增+快照/基线/指针句、CHANGELOG、TICKETS 详卡状态行、本投单块）。
+【DoD】1. 零代码改动面 diff 全空；后端 1086、前端 116/0、tsc 0、ruff 绿、守卫 25 不受牵连。
+  2. 规范文档存在，七维度各有可执行判据（应然值+现状差异+落地票验法）。
+  3. 两坑显式（answer_text 空列、is_correct 未判）。
+  4. D07=A/D08=C 落地：统一规范、20/页、错题本/题库/练习记录三页导出 PII 提醒与 BackupPage.tsx:125 同口径。
+  5. 六页覆盖清单页名实读正确（H1/M2/N1/P1/P8/S3）。
+  6. 行高引 frontend-typography.md 真源，不另立字号。
+  7. 落地票拆分建议（6 张）写入并与票表对应。
+  8. LF/UTF-8/无 BOM；交付贴规范文档全文 + 「审核方需复核的点」。
+【蕴含表】| # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 规范缺某维度 | 红 | R2 + DoD2（人工评审） |
+  | 2 | 两坑未写 | 红 | R3 + DoD3 |
+  | 3 | 分页未统一/导出无 PII 提醒 | 红 | R4 + DoD4 |
+  | 4 | 另立字号真源 | 红 | R2 + DoD6 |
+  | 5 | 〔不列靶〕规范可执行性/落地切分 | — | ③ 兜底：人工评审 DoD7 |
+【必改清单】docs/frontend-list-spec.md（新）、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（白名单 5 文件）。
+  **明确不改**：src/**、wengu-api/**、migrations/**、requirements.txt、print.css、frontend-typography.md、其余页面。
+【禁止】本票落地任何页面代码（落地归 6 张后续票）；另立字号/行高真源；改后端参数（核对页 subject/q 归落地票）；迁移；新依赖。
+【投单纪律】`git fetch origin; git switch -c feat/p8-8-list-spec origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 5 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。

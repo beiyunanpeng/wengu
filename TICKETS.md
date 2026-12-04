@@ -5546,6 +5546,47 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **禁止**：改倍率 1.25（本票只修字号不吃 scale，不动倍率数值）；为过静态守卫写成不验运行时的 rem/calc（正是第 57 次教训——运行时测量必须兜底）；动后端；迁移；新依赖；`--skip`/`xfail`。
 
 
+### P8-8 列表规范设计票（G5 规范票；纯文档；零代码零迁移零后端改动）
+
+- **状态**：待落盘出卡（2026-12-04 出卡）。
+- **需求出处**：规划 §G5（`12-03-整改规划与待确认清单.md:143`）；D07=A（§4:409）、D08=C（§4:413）；票表 P8-8。
+- **依赖**：P8-4（行高绑字号档，frontend-typography.md 已定七档）。
+- **盘上实读（2026-12-04 审核方实取；投单时施工方须复取）**：
+  ① 六页文件：BankPage(H1)/IntakePage(M2)/MistakesPage(N1)/RecitationsPage(P1)/PrintDictationSheetPage+dictationPrint(P8)/RecordsPage(S3)。
+  ② 分页现状不统一：IntakePage `PAGE_SIZE=50`、MistakesPage=20、PrintMistakesPage=200、RecordsPage=20；背诵列表上限 200、BankPage limit 200/100。
+  ③ 列表形态不统一：BackupPage/DashboardPage 用 Mantine `<Table>`（Thead/Th/ScrollContainer），BankPage 用 `<Group>` 卡片式——无统一规范（G5 痛点）。
+  ④ 未判态先例：`PracticePage.tsx:292`「公式题系统未判定，请在上面自评后提交」（is_correct NULL 现成表达）。
+  ⑤ D08 导出 PII 提醒同口径锚：`BackupPage.tsx:125`「备份含全部错题，请勿上传到任何外部服务」。
+  ⑥ 基线：后端 1086、前端 116/0、tsc 0、ruff 绿、main `c9c7a3c`。
+- **口径裁定（D07=A/D08=C 已确认，不要重开）**：
+  R1 一次定统一规范文档 `docs/frontend-list-spec.md`（与 frontend-typography.md 并列的呈现真源），非逐页六套。
+  R2 七维度各给「应然值 + 现状差异 + 落地票验法」：列头（命名/对齐/排序）、行高（绑 P8-4 字号档、大字档随 scale）、操作列（sticky 只操作区 D10=A、主操作 compact-sm）、空态（统一文案+位置）、分页（D08 统一 20/页、Pagination 组件统一）、已选反馈（批量选中显式态）、未判态（is_correct NULL 显式「未判」，不摆空列不默认判对）。
+  R3 两坑写进规范：组卷行 `answer_text` 恒 NULL 别摆空列；`is_correct` 可 NULL 表未判。
+  R4 D08 三页（错题本/题库/练习记录）加「导出当前筛选全部」，导出含题目全文属 PII，提醒文案与 `BackupPage.tsx:125` 同口径。
+  R5 覆盖六页清单 + 每页落地归后续 6 张票（本票不落地）。
+- **任务**：A) 产出 `docs/frontend-list-spec.md`（七维度+两坑+D07/D08+六页清单+落地票拆分建议）；B) 治理留痕（STATUS 交付区新增 + 快照/基线/指针句、CHANGELOG、TICKETS 详卡状态行、build-plan 投单块）。
+- **DoD（设计票；靶多为人工评审规范完整性）**：
+  1. 零代码改动面 diff 全空（`src/**`、`wengu-api/**`、`migrations/**`、`requirements.txt`、`print.css`、`frontend-typography.md`）；后端 1086、前端 116/0、tsc 0、ruff 绿、守卫 25 不受牵连。
+  2. 规范文档存在，七维度各有可执行判据（每维度含应然值+现状差异+落地票验法）。
+  3. 两坑显式（answer_text 空列、is_correct 未判）。
+  4. D07=A/D08=C 落地：统一规范、20/页、三页导出 PII 提醒与 BackupPage 同口径。
+  5. 六页覆盖清单页名实读正确（含 H1/M2/N1/P1/P8/S3 标识）。
+  6. 行高口径引 frontend-typography.md 真源，不另立字号。
+  7. 落地票拆分建议（6 张）写入，与票表 P8-13 等对应。
+  8. LF/UTF-8/无 BOM；交付贴规范文档全文 + 「审核方需复核的点」。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 规范缺某维度（如未判态） | 红 | R2 + DoD2（人工评审） |
+  | 2 | 两坑未写进 | 红 | R3 + DoD3（人工评审） |
+  | 3 | 分页未统一 20 / 导出无 PII 提醒 | 红 | R4 + DoD4 |
+  | 4 | 另立字号/行高真源 | 红 | R2 + DoD6（违 P8-4 单一真源） |
+  | 5 | 〔不列靶〕规范可执行性/落地票切分合理性 | — | ③ 兜底：人工评审 DoD7 |
+- **必改清单（含连带）**：`docs/frontend-list-spec.md`（新）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`src/**`、`wengu-api/**`、`migrations/**`、`requirements.txt`、`print.css`、`frontend-typography.md`、其余页面。
+- **禁止**：本票落地任何页面代码（落地归 6 张后续票）；另立字号/行高真源（绑 P8-4）；改后端参数（核对页 subject/q 补参数归落地票）；迁移；新依赖。
+
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。
