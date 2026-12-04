@@ -7060,3 +7060,25 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
   `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件）；卡面与盘上不符**以盘上为准并上报**；
   **凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并写入留痕**（§7 第 32 条）。
+
+======================================================================
+
+### P8-6 交付补记（2026-12-04，施工方）
+
+- 分支 `feat/p8-6-parent-shell`（基线 `2250df2` 实取复核），纯前端零迁移零后端改动；白名单 11 文件实取、
+  `recordsPage.test.ts` 保名改写（未采用改名方案，覆盖率口径不变）。
+- 实跑：后端全量 `pytest -q` **1086 passed**（664.59s；config 移开后立即字节还原，sha256 `4e5eafbd…` 前后一致）；
+  前端 `node --test` **116/0**（113 + nav 1 + recordsPage 2）；`tsc` 0；`ruff` 全仓绿；EOL 6 + docs 守卫 13 全绿。
+- 分布表实取（`presentation.test` 各档计数前后对照）：sm 139→**141**（RecordsPage 弹窗 Text −1、ParentPage +3）、
+  xs 24→**24**（RecordsPage 清空按钮 −1、ParentPage 清空按钮 +1）、sub 106 / compact-sm 57 / lg 8 / md 7 /
+  compact-xs 2 / xl 1 / compact-md 1 不变；总数 345→**347**。
+- 蕴含靶：1（漏加 /parent）、2（旧 label 回退）、3（RecordsPage 残留 clearOpen）、4a（门控反转）、4b（门控删除）、
+  5（分布表回退 sm139）各单独见红后字节还原（sha256 一致）复绿；靶 6（动 setup 横幅/IntakePage）以零改动面
+  diff 证明（AppLayout.tsx / IntakePage.tsx 不在 diff 内）。
+- 实现备注：未解锁提示用三元式渲染以保 §7 第 36 条反反转断言字面（全文无 `{!unlocked && (`），操作区仍为
+  `{unlocked && (` 门控；ParentPage 不持有练习列表，清空按钮不再以列表空态置灰（空表清空为无害 no-op 返回
+  deleted:0），成功后显示已清空条数。
+- DoD8 截图：五张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8100 + vite 5174，**未触在线服务**；
+  非真机）：未解锁提示 / 解锁后家长组五项+三处新命名 / 家长区清空按钮 / 确认弹窗 / 清空成功 / 练习记录页无按钮，
+  存工作区外 `.scratch-p86/shots/`；真机项并入人工验收六单并一。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。

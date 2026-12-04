@@ -9,6 +9,7 @@ import IntakePage from "./pages/IntakePage";
 import LocalSeedPage from "./pages/LocalSeedPage";
 import MistakeDetailPage from "./pages/MistakeDetailPage";
 import MistakesPage from "./pages/MistakesPage";
+import ParentPage from "./pages/ParentPage";
 import PrintDictationSheetPage from "./pages/PrintDictationSheetPage";
 import PrintMistakesPage from "./pages/PrintMistakesPage";
 import PrintPaperPage from "./pages/PrintPaperPage";
@@ -46,6 +47,7 @@ export default function App() {
             <Route path="bank" element={<BankPage />} />
             <Route path="local-seed" element={<LocalSeedPage />} />
             <Route path="backup" element={<BackupPage />} />
+            <Route path="parent" element={<ParentPage />} />
             <Route path="setup" element={<SetupPage />} />
             <Route path="*" element={<Navigate to="/import" replace />} />
           </Route>
