@@ -7096,3 +7096,28 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   分布表核实；headless 截图接受（真机项并入六单并一）；第 56 次卡面缺陷与施工方交付报告数字精度缺陷三处登 §7 第 38 条。
 - 折入：`1e2e4ca` recordsPage.test.ts 末行换行（前端 116/0 与守卫 25 复跑无回归）。
 - 结案 §7 第 37 条遗留：旧 dist/assets 经回收站删除（deletionId 58721918）后 vite build 一次成功（6.28s），在线服务已吐新 bundle `index-CcgBhlY7.js`（200，含需家长解锁/错题入库核对/清空练习记录三标记）；进程 7:19 起载点 `2250df2` 与 HEAD 后端 diff 实取 0 行，代码版本双查通过，全程未对在线服务发任何写方法请求。
+
+
+### P8-31 投单（2026-12-04 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-4 已合并（其 fontSizes 字面 px 覆盖是本票要修的回归源）。
+【任务】A) 实现 R1–R3（fontSizes 随 scale 放大 + 正常档不变）；B) R4 守卫双层（静态改版 + 运行时探针）；C) R5 三处自述对齐；D) 治理留痕（STATUS 交付区新增本票 + 快照/基线/指针句 + §7 第 39 条、CHANGELOG、TICKETS 票表行+详卡、本投单块）。
+【DoD】1. 零改动面 diff 全空；后端全量 1086 不变。
+  2. typography.test 静态守卫：fontSizes 每档非裸 px、为 rem 或含 var(--mantine-scale) 的 calc（靶：回退 sm:"16px" → 红；calc 不含 scale → 红）。
+  3. CDP 运行时探针：大字档/正常档 Text 计算字号比 = 1.25 每档；正常档逐项 = 13/16/18/14/20/24（靶：字号不随 scale → 红；换算漂移 → 红）。人工验收并入。
+  4. 绝对 px 普查守卫仍绿；presentation 分布表不受牵连（实测确认）。
+  5. 前端 node --test = 116 ± 连带（实取）；tsc 0；ruff 绿；EOL 6、docs 13 不受牵连。
+  6. 三处自述与盘一致（theme.ts 注释 / frontend-typography.md / CHANGELOG）。
+  7. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 探针前后截图。
+【蕴含表】| # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | fontSizes 回退裸 px | 红 | R1 + DoD2 |
+  | 2 | calc 不乘 scale | 红 | R1 + DoD2 |
+  | 3 | 字号不随 scale（运行时） | 红 | R3 + DoD3（独立于静态） |
+  | 4 | 正常档换算漂移 | 红 | R2 + DoD3 |
+  | 5 | 动 resolveFontScale 倍率 | 红 | 禁止 + 零改动面 |
+  | 6 | 〔不列靶〕三处自述对齐 | — | ③ 兜底：人工评审 DoD6 |
+【必改清单】`wengu-web/src/theme.ts`、`wengu-web/tests/typography.test.ts`、`docs/frontend-typography.md`、`CHANGELOG.md`、`docs/STATUS.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`（白名单 7 文件）。
+  **明确不改**：`wengu-api/**`、`migrations/**`、`requirements.txt`、`print.css`、`PrintMistakesPage.tsx`、`warm.css`、`lib/colorScheme.ts`（resolveFontScale 1.25）、`presentation.test.ts`（除非实测受牵连）。
+【禁止】改倍率 1.25；写成不验运行时的 rem/calc（第 57 次教训）；动后端；迁移；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-31-fontscale-fontsize origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 7 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。

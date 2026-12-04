@@ -4895,6 +4895,7 @@ seeds/vocab/
 | P8-28 | **U2 掌握度归因**：已确认 concept 写入事实，mastery 不再恒 0.0（无 concept 时间隔只取基础档的现状随之改善） | 2026-12-03 决策人确认随批；STATUS §6 缺口行 | P8-1/2/3（主考点易选对）；P8-21 消费 | 零 | 3 |
 | P8-29 | **U12 便宜半**：备份包只读校验 + 恢复步骤链接化 + J1 文案（写清不含 PIN/音频/退役缓存）；**热恢复/加密云备份仍缓做** | 2026-12-03 决策人确认随批；原另线 J1/J2 转正占号 | 无 | 零 | 2 |
 | P8-30 | **白名单入 API**：`/api/subjects` 加 `local_seed_eligible` / `vocab_import_eligible` 标记（或等价端点），收编 LocalSeedPage `SUBJECTS` 与 RecitationsPage `IMPORT_SUBJECTS` 两处前端镜像 + 后端 `MEMORY_SUBJECTS` 与真源不一致欠账（含"道法"别名、缺"科学"） | P8-2 裁定②派生（2026-12-03 折入登记） | P8-1/2 | 零 | 2 |
+| P8-31 | 大字档字号随 scale 放大修复（P8-4 回归 T5）+ 运行时测量守卫 | 台账 T5（12-04 六单并一实测）；§7 第 39 条（第 57 次缺陷） | P8-4 | 零 | 2 |
 
 另线小票（不占 P8 号，随批插队）：I3 自建知识点批量导入。
 J3 退役缓存清理属**运维动作**（只读清单→批准→可回收删除），不出工单卡。
@@ -5504,6 +5505,46 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
   一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前
   `git diff --name-only` 核对贴清单（越界即停，白名单 11 文件）；卡面与盘上不符**以盘上为准并上报**；
   **凡需改变卡面口径/白名单/DoD 的裁定，回到审核方确认并写入留痕**（§7 第 32 条）。
+
+### P8-31 大字档字号随 scale 放大修复（P8-4 回归 T5；纯前端；零迁移零后端改动）
+
+- **状态**：待落盘出卡（2026-12-04 出卡）。
+- **需求出处**：台账 T5（`12-02-试用问题清单.md:962`，2026-12-04 六单并一无头验收实测抓到）；§7 第 39 条（第 57 次审核方缺陷：验收守卫与意图不同构）。
+- **依赖**：P8-4（引入回归的原票）。
+- **盘上实读（2026-12-04 审核方实取；投单时施工方须复取）**：
+  ① `theme.ts:16-23` fontSizes 全裸 px：`xs:"13px"/sm:"16px"/md:"18px"/sub:"14px"/lg:"20px"/xl:"24px"`。
+  ② `colorScheme.ts:99` `resolveFontScale` large=字面 1.25；`theme.ts:30-37` applyFontScale 在 `<html>` 设 `--mantine-scale`——scale 机制正常，唯 fontSizes 不吃它（Mantine 对自定义档按字面输出）。
+  ③ 代理指标守卫：`typography.test.ts:13-19` 正则钉 px 字面；`presentation.test.ts:42-62` 数 size= 声明处数——两者对「字号不随 scale」这一回归恒绿（第 57 次根因）。
+  ④ 三处自述与盘不符：`theme.ts:27` 注释「字号…等比放大」、`docs/frontend-typography.md`（§一列 px 值、§四未点破 fontSizes 不吃 scale）、`CHANGELOG.md` P8-4 条目「大字档 1.25」语境。
+  ⑤ 基线：后端全量 1086、前端 node --test 116/0、tsc 0、ruff 绿。
+- **口径裁定（目标态判据，不锁死写法）**：
+  R1 让 fontSizes 随 `--mantine-scale` 放大——改 rem（Mantine 自动包 calc）或显式 `calc(px * var(--mantine-scale))` 二选一，由施工方按 Mantine 实际行为定，**验收只看运行时字号是否随 scale 放大**。
+  R2 正常档计算字号逐项不变（13/16/18/14/20/24），防 rem 换算因根字号漂移。
+  R3 大字档计算字号 = 正常档 × 1.25（每档逐项）。
+  R4 守卫双层：静态守卫（node --test）禁裸 px 字面 + 运行时测量（CDP 探针，DoD 证据）验同构。
+  R5 三处自述改到与盘一致。
+- **DoD（运行态证据；每条附「因不 X 而红」的靶）**：
+  1. 零改动面 diff 全空（`wengu-api/**`、`migrations/**`、`requirements.txt`、`print.css`、`PrintMistakesPage.tsx`、`warm.css`、两处白名单镜像、四份部署指引）；后端全量 **1086 不变**。
+  2. 静态守卫改版：`typography.test.ts` 断言 fontSizes 每档值**非裸 px**、为 rem 或含 `var(--mantine-scale)` 的 calc 形态（靶：回退 `sm:"16px"` → 红；calc 不含 scale 如 `calc(16px*1)` → 红）。
+  3. **运行时测量（CDP 探针，人工验收并入，对齐 P8-6 DoD8 静态+截图模式）**：正常档 vs 大字档 `getComputedStyle` 的 Text 字号比值 = 1.25 每档逐项；正常档逐项 = 13/16/18/14/20/24（靶：字号不随 scale → 探针红；换算漂移 → 正常档断言红）。
+  4. 绝对 px 普查守卫（`typography.test.ts:21-41`）不受牵连仍绿（改 rem/calc 不新增 `fontSize:数字` 内联）。
+  5. presentation 分布字面表不受牵连（本票不改 size= 声明处，只改 theme 值形态；实测确认，若受牵连须解释）。
+  6. 前端 node --test = 116 ± 连带调整数（实取）；`tsc --noEmit` 0；`ruff` 全仓绿；EOL 6、docs 13 不受牵连。
+  7. 三处自述（theme.ts 注释 / frontend-typography.md / CHANGELOG）与盘一致（靶：残留「字号等比放大」式不实表述 → 人工判红）。
+  8. 改动文件 LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表各 RED→GREEN + 字节还原 SHA-256 + 「审核方需复核的点」+ CDP 探针前后计算字号截图。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | fontSizes 回退裸 px | 红 | R1 + DoD2 |
+  | 2 | calc 不乘 scale | 红 | R1 + DoD2（含 var(--mantine-scale) 形态断言） |
+  | 3 | 字号不随 scale（运行时） | 红 | R3 + DoD3（独立于静态守卫） |
+  | 4 | 正常档字号换算漂移 | 红 | R2 + DoD3 |
+  | 5 | 动 resolveFontScale 倍率 | 红 | 禁止 + 零改动面 |
+  | 6 | 〔不列靶〕三处自述与盘一致 | — | ③ 兜底：人工评审 DoD7 |
+- **必改清单（含连带）**：`wengu-web/src/theme.ts`（fontSizes 值 + 注释）、`wengu-web/tests/typography.test.ts`（守卫改版）、`docs/frontend-typography.md`（§一/§四）、`CHANGELOG.md`、`docs/STATUS.md`（交付区新增 P8-31 + 快照/基线/指针句 + **§7 第 39 条**）、`TICKETS.md`（票表行 + 本详卡）、`docs/tooling/qoder-build-plan.md`（投单块）。
+  **明确不改**：`wengu-api/**`、`migrations/**`、`requirements.txt`、`print.css`、`PrintMistakesPage.tsx`、`warm.css`、`lib/colorScheme.ts` 的 resolveFontScale（1.25 倍率机制不动）、`presentation.test.ts` 分布表（除非实测受牵连）。
+- **禁止**：改倍率 1.25（本票只修字号不吃 scale，不动倍率数值）；为过静态守卫写成不验运行时的 rem/calc（正是第 57 次教训——运行时测量必须兜底）；动后端；迁移；新依赖；`--skip`/`xfail`。
+
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
