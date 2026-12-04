@@ -14,8 +14,8 @@ export interface NavGroup {
 
 export const NAV: NavItem[] = [
   { to: "/dashboard", label: "看板" },
-  { to: "/import", label: "导入" },
-  { to: "/intake", label: "核对" },
+  { to: "/import", label: "错题导入" },
+  { to: "/intake", label: "错题入库核对" },
   { to: "/mistakes", label: "错题本" },
   { to: "/review", label: "复习考核" },
   { to: "/recitations", label: "背诵与默写" },
@@ -23,8 +23,10 @@ export const NAV: NavItem[] = [
   { to: "/review-calendar", label: "复习日历" },
   { to: "/records", label: "练习记录" },
   { to: "/bank", label: "题库审核", parentOnly: true },
-  { to: "/local-seed", label: "学科 seed", parentOnly: true },
+  { to: "/local-seed", label: "自建知识点", parentOnly: true },
   { to: "/backup", label: "备份", parentOnly: true },
+  { to: "/setup", label: "设置", parentOnly: true },
+  { to: "/parent", label: "家长区", parentOnly: true },
 ];
 
 const GROUP_TITLES: Record<NavGroupKey, string> = {

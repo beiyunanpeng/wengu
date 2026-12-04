@@ -5,7 +5,6 @@ import {
   Card,
   Group,
   Loader,
-  Modal,
   Pagination,
   SegmentedControl,
   Stack,
@@ -17,14 +16,9 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
-import {
-  clearPractice,
-  listAttempts,
-  listPractice,
-} from "../api/endpoints";
+import { listAttempts, listPractice } from "../api/endpoints";
 import type { AttemptInfo, PracticeRecordInfo } from "../api/types";
 import MathText from "../components/MathText";
-import { useParentSession } from "../parent/ParentSession";
 
 const PAGE_SIZE = 20;
 const PRACTICE_KIND_LABELS: Record<string, string> = {
@@ -79,7 +73,6 @@ function CorrectnessBadge({ correct }: { correct: boolean | null }) {
 
 export default function RecordsPage() {
   const navigate = useNavigate();
-  const { unlocked } = useParentSession();
   const [tab, setTab] = useState<string | null>("quiz");
 
   const [attempts, setAttempts] = useState<AttemptInfo[]>([]);
@@ -96,9 +89,6 @@ export default function RecordsPage() {
   const [practiceOffset, setPracticeOffset] = useState(0);
   const [practiceLoading, setPracticeLoading] = useState(false);
   const [practiceError, setPracticeError] = useState<string | null>(null);
-  const [clearOpen, setClearOpen] = useState(false);
-  const [clearing, setClearing] = useState(false);
-  const [clearError, setClearError] = useState<string | null>(null);
 
   useEffect(() => {
     if (tab !== "quiz") {
@@ -167,25 +157,6 @@ export default function RecordsPage() {
       active = false;
     };
   }, [tab, practiceKind, practiceOffset]);
-
-  async function handleClearPractice() {
-    if (clearing) {
-      return;
-    }
-    setClearing(true);
-    setClearError(null);
-    try {
-      await clearPractice();
-      setPractice([]);
-      setPracticeTotal(0);
-      setPracticeOffset(0);
-      setClearOpen(false);
-    } catch (cause) {
-      setClearError(errorMessage(cause));
-    } finally {
-      setClearing(false);
-    }
-  }
 
   return (
     <Stack gap="md">
@@ -302,17 +273,6 @@ export default function RecordsPage() {
                     { value: "extra", label: "加练" },
                   ]}
                 />
-                {unlocked && (
-                  <Button
-                    size="xs"
-                    color="red"
-                    variant="light"
-                    onClick={() => setClearOpen(true)}
-                    disabled={practiceTotal === 0}
-                  >
-                    清空练习记录
-                  </Button>
-                )}
               </Group>
             </Group>
             {practiceLoading && (
@@ -405,38 +365,6 @@ export default function RecordsPage() {
           </Stack>
         </Tabs.Panel>
       </Tabs>
-
-      {unlocked && (
-        <Modal
-          opened={clearOpen}
-          onClose={() => setClearOpen(false)}
-          title="清空练习记录"
-        >
-          <Stack gap="sm">
-            <Text size="sm">
-              将删除全部变式/加练记录（含历史），此操作不可撤销。错题本、掌握度、
-              复习排期与打卡不受影响。
-            </Text>
-            {clearError && (
-              <Alert color="red" variant="light">
-                {clearError}
-              </Alert>
-            )}
-            <Group justify="flex-end">
-              <Button variant="subtle" onClick={() => setClearOpen(false)}>
-                取消
-              </Button>
-              <Button
-                color="red"
-                onClick={() => void handleClearPractice()}
-                loading={clearing}
-              >
-                确认清空
-              </Button>
-            </Group>
-          </Stack>
-        </Modal>
-      )}
     </Stack>
   );
 }

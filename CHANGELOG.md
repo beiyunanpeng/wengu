@@ -9,6 +9,23 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-6 导航命名三改 + 家长组加「设置」+ 家长区页壳与清空按钮落位（纯前端；零迁移零后端改动）**（2026-12-04，交付分支 `feat/p8-6-parent-shell`，基线 `2250df2`；**PR→SHA 锚点待合并后回填**）：
+  导航三处旧名与破局点（"导入/核对/学科 seed"语义过窄、家长功能无独立收口页）一并处理。R1 `lib/nav.ts`
+  label 三改（导入→**错题导入**、核对→**错题入库核对**、学科 seed→**自建知识点**），家长组追加
+  `{/setup, 设置}` 与 `{/parent, 家长区}`（NAV 12→14：9 孩子 + 5 家长），孩子组顺序不动；R2 新路由 `/parent`
+  + `pages/ParentPage.tsx`：标题「家长区」+ 说明文案（维护功能集中于此，背诵维护/组卷等随 P8-13 迁入），
+  **未解锁显示「需家长解锁」提示、不渲染操作区**（`unlocked` 门控）；首个落位功能 = 清空练习记录——按钮、
+  确认弹窗、`clearPractice` 调用链自 RecordsPage **整体迁移**，成功后显示已清空条数；P8-5 过渡态撤销，
+  RecordsPage 回归纯展示；R3 设置入口仅加 NAV 项，AppLayout `completed === false` 横幅逻辑一字未动；
+  R4 守卫：`nav.test` 14/9/5 + 家长组 to 五项 + label 全表逐字钉死，`presentation.test` 分布表**实取重钉**
+  （sm 139→141、xs 24→24「−1+1」、其余七档不变、总数 345→347），`recordsPage.test.ts` 改写为 RecordsPage
+  三关键字零命中 + ParentPage 三件套/门控/反反转（P8-5 补强形态）+ /parent 路由静态断言（保名未改名）。
+  实现备注：未解锁提示用三元式渲染以保反反转断言字面，操作区仍为 `{unlocked && (` 门控。验证：后端零改动
+  （`wengu-api/**` diff 全空，全量 **1086** 不变）、前端 `node --test` **116/0**（113 + nav 1 + recordsPage 2）、
+  `tsc` 0、`ruff` 全仓绿、EOL 6 + docs 守卫 13 全绿；蕴含表靶 1/2/3/4a/4b/5 各 RED→GREEN（字节还原）、
+  靶 6 零改动面 diff 证明。DoD8 五张 headless CDP 截图（scratch 隔离实例，非真机）并入人工验收六单并一。
+  残留：家长区页在 P8-13 前内容单薄；清空按钮不再以列表空态置灰（空表清空为无害 no-op）。
+
 - **P8-5 破坏性端点门禁：三 DELETE 挂 require_parent + 删 /api/attempts 清空端点 + 守卫（后端为主；零迁移）**（2026-12-04，**PR #95 → main `b385a8a`**（squash；交付 `c4bb175` + 审核方折入 `ea5ea3b`；基线 `09ca9a4`；CI 三 job 全绿 api 5m59s / web 21s / transcribe 8s）：
   三个破坏性端点此前无 `require_parent`（孩子可直接清空加练/作答明细）。本票 D04=A：R1 `DELETE /api/practice`
   与 `DELETE /api/practice-records` 挂 `require_parent`（未解锁 403）；R2 删 `DELETE /api/attempts` 端点 +
