@@ -7236,3 +7236,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   均含 PII 提醒；存工作区外 `.scratch-p89/shots/`；真机观感并入人工验收六单并一。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；白名单
   9→10 的裁定请一并入留痕。
+
+
+### P8-9 合并留痕（2026-12-04，审核方）
+
+- **PR #99 → main `7434396`**（squash；交付 `ccb633b`；基线 `21191cc`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。
+- CI 三 job 全绿：api 5m55s / web 28s / transcribe 8s；日志本体实取 api **1087 passed in 329.06s**（1086+1 新 q 用例，证 q 改动未破坏其他）、web job **tests 121 / fail 0**。
+- 审核方独立复验（不采信自报）：范围 10 文件=白名单 9 + presentation.test.ts 裁定扩面；后端 `bank.py` q ilike + LIKE 通配符转义（%/_ 字面、escape）AND 并存，test_bank_api **5 passed**（命中/大小写/不命中返空/q+status组合/q+topic_id组合/通配符字面，审核方独立跑）；前端 endpoints BankItemFilters.q + listBankItems params.set 贯通；BankPage 列表化七要素齐（PAGE_SIZE=20 字面/Pagination/LIST_COLUMNS 7列派生/q搜索框与考点并存/CSV BOM+CRLF 导出/PII Alert 同 BackupPage:125/空态双态）；表格「题目」列重渲染题干+答案+选项+配图（实读 1009/1034 证显示内容零删）；node --test 121/0、tsc 0、ruff 全仓绿、守卫 docs+EOL+subject 25 passed；换靶 endpoints q 错 key 红、PAGE_SIZE 改 50 红（bankPage.test 函数体内/词边界特异性断言真有牙），git checkout/edit 字节还原 diff 0。
+- **施工疏漏无影响核实**：施工方开工时首次提交误落本地 main（ccb633b），随即移到 feat/p8-9-bank-list-q 头、本地 main 退回 21191cc；审核方核实本地 main=21191cc、**远端 main 仍 21191cc 未被污染**、远端零动作，提交无丢失。
+- **第 59 次审核方缺陷登记 §7 第 41 条**：卡面 §五⑤「导出先例 BackupPage/MistakesPage 有 Blob/download」失实——实读 BackupPage 是 `<a download>` 下载备份包、MistakesPage「导出打印」跳打印页，盘上无 CSV Blob 导出先例，本票首次引入。施工方 §四-2 如实上报并据此实现。
+- **白名单 9→10 扩面裁定追认入留痕**（§7 第 32 条渠道纪律第三例）：presentation.test.ts 因列表化机械连带（size= 分布 sm141→145/sub106→103/xs24→27/compact-sm57→60，余五档不变），经决策人 AskUserQuestion 逐项裁定、审核方核实显示内容零删后追认。
+- 环境记录：沙箱 `git merge --ff-only` 被 SAFE_DELETE 钩子半中断，本地 main 同步走宿主 `git reset --hard origin/main` 对齐 `7434396`；gh push/PR/merge 走宿主。**合并后需重建 bundle + 重启后端**（bank.py 加 q、BankPage 列表化，§7 第 37 条双查进程版本）。

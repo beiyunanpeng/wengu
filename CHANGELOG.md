@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-9 题库列表（H1/BankPage）落地 + 后端补 q 关键词（含后端改动；零迁移）**（2026-12-04，交付分支 `feat/p8-9-bank-list-q`，基线 `21191cc`；**PR→SHA 锚点待合并后回填**）：
+- **P8-9 题库列表（H1/BankPage）落地 + 后端补 q 关键词（含后端改动；零迁移）**（2026-12-04，交付分支 `feat/p8-9-bank-list-q`，基线 `21191cc`；**PR #99 → main `7434396`**（squash；交付 `ccb633b`；CI 三 job 全绿 api 5m55s / web 28s / transcribe 8s，日志实取 api **1087 passed in 329.06s**、web **121/0**））：
   题库页此前是 200 条封顶卡片流（无列头/分页/关键词搜索/导出）。按 `docs/frontend-list-spec.md` §六
   P8-9 落地：R1 后端 `GET /api/bank/items` 加 `q`（`problem_text` ilike、`%`/`_` 转义按字面、与 status/
   topic_id/subject AND 并存）＋集成用例（命中/不命中/大小写/与 status·topic_id 组合/通配符按字面）；
