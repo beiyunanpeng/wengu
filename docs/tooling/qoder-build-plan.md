@@ -7174,3 +7174,21 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   **明确不改**：src/**、wengu-api/**、migrations/**、requirements.txt、print.css、frontend-typography.md、其余页面。
 【禁止】本票落地任何页面代码（落地归 6 张后续票）；另立字号/行高真源；改后端参数（核对页 subject/q 归落地票）；迁移；新依赖。
 【投单纪律】`git fetch origin; git switch -c feat/p8-8-list-spec origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 5 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
+
+### P8-8 交付补记（2026-12-04，施工方）
+
+- 分支 `feat/p8-8-list-spec`（基线 `790cc6c` 实取复核），纯文档零代码零迁移零后端改动；白名单 5 文件实取。
+- 产出 `docs/frontend-list-spec.md`：七维度（列头/行高/操作列 sticky 只操作区 D10=A/空态/分页 D08=C
+  统一 20 每页/已选反馈/未判态）各含应然值+现状差异（实读）+落地票验法；两坑（answer_text 恒 NULL、
+  is_correct 可 NULL）显式；D08=C 三页导出 PII 提醒与 BackupPage.tsx:125 同口径；六页清单
+  H1/M2/N1/P1/P8/S3 + 后端参数实读矩阵；落地 6 票建议（P8-9/10/11/12/13/14）与票表对应。
+- 盘上备注两处（实读发现，非口径变更）：① H1 `GET /api/bank/items` 无 `q` 关键词参数（status/topic_id/
+  subject/limit/offset 有），关键词查询归落地票 P8-9 补参；② M2 `listIntakeDrafts` 缺 `subject/q`，
+  归落地票 P8-10 补参（票表已列）。
+- 实跑：后端全量 `pytest -q` **1086 passed**（config 移开后立即字节还原，sha256 `4e5eafbd…` 前后一致）；
+  前端 `node --test` **116/0**；`tsc` 0；`ruff` 全仓绿；EOL 6 + docs 守卫 13 全绿；零改动面 diff 全空
+  （`src/**`、`wengu-api/**`、`migrations/**`、`requirements.txt`、`print.css`、`frontend-typography.md`
+  均不在 diff）。
+- 蕴含靶：1（缺维度）/2（两坑未写）/4（另立字号真源）人工评审；3（分页未统一 20/导出无 PII 提醒）
+  由交付区文档内判据直查（§二 2.5 现状表 + §四）；5 不列靶（可执行性/切分靠人工）。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
