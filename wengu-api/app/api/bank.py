@@ -572,11 +572,16 @@ async def list_bank_items(
     status: Literal["active", "voided", "all"] = "active",
     topic_id: str | None = Query(default=None, max_length=64),
     subject: str | None = Query(default=None, max_length=20),
+    q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_session),
 ) -> BankItemList:
-    """已入库题列表（家长区，含答案）；默认只看 active，按 id 倒序。"""
+    """已入库题列表（家长区，含答案）；默认只看 active，按 id 倒序。
+
+    `q` 对题目全文（problem_text）做大小写不敏感包含匹配，与其余筛选 AND 并存；
+    LIKE 通配符转义后按字面包含匹配，`%`/`_` 不作通配。
+    """
 
     conditions = []
     if status != "all":
@@ -585,6 +590,13 @@ async def list_bank_items(
         conditions.append(ProblemBankItem.topic_id == topic_id.strip())
     if subject and subject.strip():
         conditions.append(ProblemBankItem.subject == subject.strip())
+    if q and q.strip():
+        escaped = (
+            q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
+        conditions.append(
+            ProblemBankItem.problem_text.ilike(f"%{escaped}%", escape="\\")
+        )
 
     total = (
         await session.execute(

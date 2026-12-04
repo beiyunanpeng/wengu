@@ -7212,3 +7212,27 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单】wengu-api/app/api/bank.py、wengu-api/tests/integration/test_bank_api.py、wengu-web/src/api/endpoints.ts、wengu-web/src/pages/BankPage.tsx、wengu-web/tests/bankPage.test.ts、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（白名单 9 文件）。明确不改：migrations/requirements/print.css/typography/list-spec/CategoryPicker语义/subject(P8-17)/sticky(P8-14)。
 【禁止】q 替换考点筛选；limit200残留；PAGE_SIZE反算；导出无PII提醒；越界sticky/学科筛选；迁移；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-9-bank-list-q origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 9 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
+
+### P8-9 交付补记（2026-12-04，施工方）
+
+- 分支 `feat/p8-9-bank-list-q`（基线 `21191cc` 实取复核），含后端改动零迁移；白名单 9→10。
+- 实现：R1 后端 `list_bank_items` 加 `q`（problem_text ilike、`%`/`_` 转义按字面、与 status/topic_id/subject
+  AND 并存）；R2 `BankItemFilters.q` + 传参 + 题目关键词搜索框（Enter/搜索提交，与考点筛选并存）；R3 卡片流 →
+  表格行 + 七列头（LIST_COLUMNS 同源、列宽提示、id 倒序注释）；R4 PAGE_SIZE=20 + Pagination + limit/offset；
+  R5 导出当前筛选全部（分页拉全量 → CSV BOM/CRLF 客户端下载）+ PII Alert 与 BackupPage:125 同口径；
+  R6 空态双态；R7 sticky 未做（归 P8-14）、学科筛选未加（归 P8-17）。
+- **白名单 9→10 裁定（§7 第 32 条渠道纪律）**：列表化必然改变全站 size= 分布表；`presentation.test.ts`
+  连更为机械计数（sm 141→145、sub 106→103、xs 24→27、compact-sm 57→60、其余五档不变、零删显示内容），
+  经决策人 AskUserQuestion 逐项确认后更新，标注"待审核方确认入留痕"。
+- 实跑：后端全量 `pytest -q` **1087 passed**（1086+1 新 q 用例；config 移开后立即字节还原，sha256 `4e5eafbd…`
+  前后一致）；前端 `node --test` **121/0**（116+5 bankPage 静态守卫）；`tsc` 0；`ruff` 全仓绿；守卫 25
+  （EOL 6+docs 13+subject 6）。
+- 蕴含靶：1（删后端 q 参数）/2（q 不进 conditions）/3（前端不传 q）/4（PAGE_SIZE 改 200）/5（删 Pagination
+  ——首轮因 `<PaginationRemoved` 仍含旧子串未红，改词边界断言后红）/6（删 PII 提醒）/7（列头集合缺项）各
+  单独见红后字节还原（sha256 一致）复绿；靶 3 首轮同因（listMistakes 同形 q 行）未红，改「listBankItems
+  函数体内断言」后红——两处代理指标失准均为施工方自检发现并修正，如实上报。
+- DoD9 截图：四张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8100 + vite 5174，未触在线服务）：
+  表格 7 列头/20 行/分页、搜索命中（共 18 条）、搜索未命中空态、空库无筛选空态（「还没有题目」+ 导出置灰），
+  均含 PII 提醒；存工作区外 `.scratch-p89/shots/`；真机观感并入人工验收六单并一。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；白名单
+  9→10 的裁定请一并入留痕。

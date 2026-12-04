@@ -478,3 +478,81 @@ async def test_bank_surface_requires_parent(tmp_path: Path, inbox: Path) -> None
         await _unlock(client)
         assert (await client.get("/api/bank/drafts")).status_code == 200
     assert await _count(factory, ProblemBankItem) == 0
+
+
+@pytest.mark.integration
+async def test_bank_items_keyword_filter_q(tmp_path: Path, inbox: Path) -> None:
+    """P8-9：已入库题列表 q 关键词（problem_text ilike），与 status/topic_id AND 并存。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topics(factory)
+
+    async with _client(factory) as client:
+        await _unlock(client)
+
+        async def _create(topic_id: str, prompt: str, answer: str, verify: str) -> int:
+            response = await client.post(
+                "/api/bank/items",
+                json={
+                    "topic_id": topic_id,
+                    "type": "numeric",
+                    "prompt": prompt,
+                    "answer": answer,
+                    "verify": verify,
+                },
+            )
+            assert response.status_code == 201, response.text
+            return response.json()["problem_bank_id"]
+
+        item_a = await _create("cnm_001", "计算 4×5", "20", "4*5")
+        item_b = await _create("cnm_001", "计算 3+3", "6", "3+3")
+        item_c = await _create("cnm_002", "Solve 2x=8", "4", "")
+        item_d = await _create("cnm_002", "计算 100-1", "99", "100-1")
+        voided = await client.post(f"/api/bank/items/{item_d}/void")
+        assert voided.status_code == 200, voided.text
+
+        # 命中：默认 active 下只有 A/B 含「计算」
+        hit = await client.get("/api/bank/items", params={"q": "计算"})
+        assert hit.status_code == 200, hit.text
+        body = hit.json()
+        assert body["total"] == 2
+        assert [row["id"] for row in body["items"]] == [item_b, item_a]
+
+        # 大小写不敏感命中（ilike）
+        ascii_hit = await client.get("/api/bank/items", params={"q": "solve"})
+        assert ascii_hit.json()["total"] == 1
+        assert [row["id"] for row in ascii_hit.json()["items"]] == [item_c]
+
+        # 不命中：返回空列表且 total=0
+        miss = await client.get("/api/bank/items", params={"q": "不存在的关键词"})
+        assert miss.json()["total"] == 0
+        assert miss.json()["items"] == []
+
+        # 组合：q 与 status=all 并存（含已作废 D）
+        with_voided = await client.get(
+            "/api/bank/items", params={"q": "计算", "status": "all"}
+        )
+        assert [row["id"] for row in with_voided.json()["items"]] == [
+            item_d,
+            item_b,
+            item_a,
+        ]
+
+        # 组合：q 与 status=voided 并存
+        only_voided = await client.get(
+            "/api/bank/items", params={"q": "计算", "status": "voided"}
+        )
+        assert [row["id"] for row in only_voided.json()["items"]] == [item_d]
+
+        # 组合：q 与 topic_id 并存（英语池里只有 D 含「计算」）
+        combined = await client.get(
+            "/api/bank/items",
+            params={"q": "计算", "topic_id": "cnm_002", "status": "all"},
+        )
+        assert [row["id"] for row in combined.json()["items"]] == [item_d]
+
+        # LIKE 通配符按字面：q="%" 不应匹配全部
+        literal = await client.get(
+            "/api/bank/items", params={"q": "%", "status": "all"}
+        )
+        assert literal.json()["total"] == 0

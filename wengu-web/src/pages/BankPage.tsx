@@ -7,9 +7,11 @@ import {
   Group,
   Loader,
   Modal,
+  Pagination,
   Select,
   Stack,
   Switch,
+  Table,
   Text,
   Textarea,
   TextInput,
@@ -485,124 +487,65 @@ function VerifyBadge({ status }: { status: string }) {
   );
 }
 
-function BankItemCard({
-  item,
-  busy,
-  onEdit,
-  onToggle,
-}: {
-  item: BankItemInfo;
-  busy: boolean;
-  onEdit: () => void;
-  onToggle: () => void;
-}) {
-  const voided = item.status === "voided";
-  return (
-    <Card withBorder style={{ opacity: voided ? 0.72 : 1 }}>
-      <Stack gap="sm">
-        <Group justify="space-between" align="flex-start" wrap="wrap">
-          <Group gap="xs" wrap="wrap">
-            <Badge variant="light">#{item.id}</Badge>
-            {item.type && (
-              <Badge variant="outline">
-                {TYPE_LABELS[item.type] ?? item.type}
-              </Badge>
-            )}
-            <Badge variant="outline" color="gray">
-              {item.subject}
-            </Badge>
-            {item.difficulty && (
-              <Badge variant="outline" color="grape">
-                {item.difficulty}
-              </Badge>
-            )}
-            <VerifyBadge status={item.verify_status} />
-            <Badge color={voided ? "red" : "teal"} variant="light">
-              {voided ? "已作废" : "在用"}
-            </Badge>
-          </Group>
-          <Text size="sub" c="dimmed">
-            {item.external_id}
-          </Text>
-        </Group>
+const PAGE_SIZE = 20;
+// 列头唯一真源：表头与行单元格都由 LIST_COLUMNS 派生（bankPage.test 静态断言两侧一致）。
+// 排序键：id 倒序（后端 ORDER BY id DESC）；列头不提供点击排序。
+const LIST_COLUMNS = ["题目", "考点", "学科", "题型", "校验状态", "状态", "操作"] as const;
 
-        {voided && (
-          <Alert color="red" variant="light" title="已退出考核出题">
-            该题不在运行时检索池中；历史 attempts / 事件与已出过的卷子不受影响。
-          </Alert>
-        )}
+// 列宽提示：题目列吸收剩余宽度，操作列固定窄列（仅表格布局提示，非字号/控件尺寸）。
+const COLUMN_WIDTHS: Partial<
+  Record<(typeof LIST_COLUMNS)[number], string | number>
+> = {
+  题目: "40%",
+  考点: "18%",
+  学科: "6%",
+  题型: "6%",
+  校验状态: "12%",
+  状态: "8%",
+  操作: 120,
+};
 
-        <Card withBorder padding="sm" bg="var(--mantine-color-gray-0)">
-          <MathText text={item.prompt} />
-          {item.figure && <QuestionFigure svg={item.figure} />}
-          {item.choices.length > 0 && (
-            <Stack gap={4} mt="xs">
-              {item.choices.map((choice) => (
-                <Group
-                  key={choice.key}
-                  gap="xs"
-                  align="flex-start"
-                  wrap="nowrap"
-                >
-                  <Badge variant="outline" circle>
-                    {choice.key}
-                  </Badge>
-                  <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
-                    <MathText text={choice.text} />
-                    {choice.figure && <QuestionFigure svg={choice.figure} />}
-                  </Stack>
-                </Group>
-              ))}
-            </Stack>
-          )}
-        </Card>
+function csvCell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
 
-        <Group gap="lg" wrap="wrap">
-          <Text size="sm" fw={600}>
-            标准答案：{item.answer}
-          </Text>
-          {item.acceptable.length > 0 && (
-            <Text size="sm" c="dimmed">
-              可接受：{item.acceptable.join("、")}
-            </Text>
-          )}
-          {item.unordered && (
-            <Badge variant="outline" color="gray">
-              答案无序
-            </Badge>
-          )}
-        </Group>
-        {item.verify && (
-          <Text size="sub" c="dimmed">
-            verify：{item.verify}
-          </Text>
-        )}
-
-        <Group justify="space-between" align="center" wrap="wrap">
-          <Text size="sub" c="dimmed">
-            {item.topic_name
-              ? `${item.topic_name} · ${item.topic_id}`
-              : item.topic_id || "未挂考点"}
-            {item.updated_at ? ` · 更新于 ${item.updated_at}` : ""}
-          </Text>
-          <Group gap="xs">
-            <Button size="compact-sm" variant="light" onClick={onEdit} disabled={busy}>
-              编辑
-            </Button>
-            <Button
-              size="compact-sm"
-              variant="light"
-              color={voided ? "green" : "red"}
-              onClick={onToggle}
-              loading={busy}
-            >
-              {voided ? "撤销作废" : "作废"}
-            </Button>
-          </Group>
-        </Group>
-      </Stack>
-    </Card>
-  );
+function bankItemsCsv(items: BankItemInfo[]): string {
+  const header = [
+    "ID",
+    "学科",
+    "考点ID",
+    "考点",
+    "题型",
+    "难度",
+    "校验状态",
+    "状态",
+    "题目全文",
+    "标准答案",
+    "可接受答案",
+    "external_id",
+  ];
+  const lines = [header.map(csvCell).join(",")];
+  for (const item of items) {
+    lines.push(
+      [
+        String(item.id),
+        item.subject,
+        item.topic_id ?? "",
+        item.topic_name ?? "",
+        item.type ?? "",
+        item.difficulty ?? "",
+        item.verify_status,
+        item.status,
+        item.prompt,
+        item.answer,
+        item.acceptable.join("、"),
+        item.external_id,
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return lines.join("\r\n") + "\r\n";
 }
 
 function BankItemEditModal({
@@ -808,12 +751,16 @@ function BankItemsBoard({
 }) {
   const [status, setStatus] = useState<"active" | "voided" | "all">("active");
   const [topicId, setTopicId] = useState<string | null>(null);
+  const [qInput, setQInput] = useState("");
+  const [q, setQ] = useState("");
+  const [offset, setOffset] = useState(0);
   const [data, setData] = useState<BankItemListResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [editing, setEditing] = useState<BankItemInfo | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -821,7 +768,9 @@ function BankItemsBoard({
     listBankItems({
       status,
       topic_id: topicId ?? undefined,
-      limit: 200,
+      q: q || undefined,
+      limit: PAGE_SIZE,
+      offset,
     })
       .then((response) => {
         if (active) {
@@ -842,9 +791,56 @@ function BankItemsBoard({
     return () => {
       active = false;
     };
-  }, [status, topicId, refreshKey, signal]);
+  }, [status, topicId, q, offset, refreshKey, signal]);
 
   const refresh = () => setRefreshKey((value) => value + 1);
+
+  const applySearch = () => {
+    setQ(qInput.trim());
+    setOffset(0);
+  };
+
+  async function handleExport() {
+    if (exporting) {
+      return;
+    }
+    setExporting(true);
+    setError(null);
+    try {
+      const all: BankItemInfo[] = [];
+      let fetched = 0;
+      while (true) {
+        const page = await listBankItems({
+          status,
+          topic_id: topicId ?? undefined,
+          q: q || undefined,
+          limit: 200,
+          offset: fetched,
+        });
+        all.push(...page.items);
+        fetched += page.items.length;
+        if (page.items.length === 0 || fetched >= page.total) {
+          break;
+        }
+      }
+      const blob = new Blob([`\uFEFF${bankItemsCsv(all)}`], {
+        type: "text/csv;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `problem-bank-${all.length}-${Date.now()}.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      onNotice(`已导出 ${all.length} 条（当前筛选）`, "green");
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const hasFilter = Boolean(topicId || q) || status !== "active";
 
   async function toggle(item: BankItemInfo) {
     if (busyId !== null) {
@@ -885,9 +881,10 @@ function BankItemsBoard({
                 { value: "all", label: "全部" },
               ]}
               value={status}
-              onChange={(value) =>
-                setStatus((value ?? "active") as "active" | "voided" | "all")
-              }
+              onChange={(value) => {
+                setStatus((value ?? "active") as "active" | "voided" | "all");
+                setOffset(0);
+              }}
               allowDeselect={false}
               w={110}
             />
@@ -902,9 +899,43 @@ function BankItemsBoard({
           </Group>
         </Group>
 
+        <Group align="flex-end" gap="xs" wrap="wrap">
+          <TextInput
+            label="题目关键词"
+            placeholder="按题目全文搜索，与考点筛选并存"
+            value={qInput}
+            onChange={(event) => setQInput(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                applySearch();
+              }
+            }}
+            w={280}
+          />
+          <Button size="compact-sm" variant="light" onClick={applySearch}>
+            搜索
+          </Button>
+          {q && (
+            <Button
+              size="compact-sm"
+              variant="subtle"
+              onClick={() => {
+                setQInput("");
+                setQ("");
+                setOffset(0);
+              }}
+            >
+              清除搜索
+            </Button>
+          )}
+        </Group>
+
         <CategoryPicker
           value={topicId}
-          onChange={setTopicId}
+          onChange={(value) => {
+            setTopicId(value);
+            setOffset(0);
+          }}
           label="按考点筛选"
           placeholder="输入关键词筛选已入库题目"
           // 已入库列表只按考点筛选，无学科筛选状态（学科筛选归 P8-17），不传 subject。
@@ -914,6 +945,21 @@ function BankItemsBoard({
           编辑会重跑同一套闸门（必填 / 占位 / AST 沙箱 / 选项 key / 数值矛盾）；
           作废只退出检索池，不删题、不改写历史 attempts 与事件。
         </Alert>
+
+        <Group justify="space-between" align="flex-end" wrap="wrap">
+          <Alert color="orange" variant="light" title="导出含题目全文">
+            导出含全部题目与作答全文，请勿上传到任何外部服务。
+          </Alert>
+          <Button
+            size="compact-sm"
+            variant="light"
+            onClick={() => void handleExport()}
+            loading={exporting}
+            disabled={!data || data.total === 0}
+          >
+            导出当前筛选全部
+          </Button>
+        </Group>
 
         {loading && (
           <Group justify="center" py="md">
@@ -926,20 +972,155 @@ function BankItemsBoard({
           </Alert>
         )}
         {!loading && !error && data && data.items.length === 0 && (
-          <Alert color="gray" variant="light" title="当前筛选下没有已入库题目">
-            通过审核草稿或手填直录后，题目会出现在这里，可继续编辑或作废。
-          </Alert>
+          hasFilter ? (
+            <Alert color="gray" variant="light" title="没有匹配的题目">
+              换个关键词或清除筛选后再看；清除后显示全部已入库题目。
+            </Alert>
+          ) : (
+            <Alert color="gray" variant="light" title="还没有题目">
+              通过审核草稿或手填直录后，题目会出现在这里，可继续编辑或作废。
+            </Alert>
+          )
         )}
 
-        {data?.items.map((item) => (
-          <BankItemCard
-            key={item.id}
-            item={item}
-            busy={busyId === item.id}
-            onEdit={() => setEditing(item)}
-            onToggle={() => void toggle(item)}
-          />
-        ))}
+        {!loading && data && data.items.length > 0 && (
+          <>
+            <Table striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  {LIST_COLUMNS.map((column) => (
+                    <Table.Th
+                      key={column}
+                      style={{ width: COLUMN_WIDTHS[column] }}
+                    >
+                      {column}
+                    </Table.Th>
+                  ))}
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {data.items.map((item) => (
+                  <Table.Tr
+                    key={item.id}
+                    style={{ opacity: item.status === "voided" ? 0.72 : 1 }}
+                  >
+                    <Table.Td>
+                      <Stack gap={4}>
+                        <MathText text={item.prompt} />
+                        {item.figure && <QuestionFigure svg={item.figure} />}
+                        {item.choices.length > 0 && (
+                          <Stack gap={2}>
+                            {item.choices.map((choice) => (
+                              <Group
+                                key={choice.key}
+                                gap={6}
+                                align="flex-start"
+                                wrap="nowrap"
+                              >
+                                <Badge variant="outline" size="sm">
+                                  {choice.key}
+                                </Badge>
+                                <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
+                                  <MathText text={choice.text} />
+                                  {choice.figure && (
+                                    <QuestionFigure svg={choice.figure} />
+                                  )}
+                                </Stack>
+                              </Group>
+                            ))}
+                          </Stack>
+                        )}
+                        <Text size="sm" fw={600}>
+                          标准答案：{item.answer}
+                          {item.acceptable.length > 0 &&
+                            `（可接受：${item.acceptable.join("、")}）`}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {item.external_id}
+                        </Text>
+                      </Stack>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">
+                        {item.topic_name
+                          ? `${item.topic_name} · ${item.topic_id}`
+                          : item.topic_id || "未挂考点"}
+                      </Text>
+                      {item.updated_at && (
+                        <Text size="xs" c="dimmed">
+                          更新于 {item.updated_at}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{item.subject}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Stack gap={2} align="flex-start">
+                        <Text size="sm">
+                          {item.type ? TYPE_LABELS[item.type] ?? item.type : "—"}
+                        </Text>
+                        {item.difficulty && (
+                          <Badge variant="outline" color="grape" size="sm">
+                            {item.difficulty}
+                          </Badge>
+                        )}
+                      </Stack>
+                    </Table.Td>
+                    <Table.Td>
+                      <VerifyBadge status={item.verify_status} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Stack gap={2} align="flex-start">
+                        <Badge
+                          color={item.status === "voided" ? "red" : "teal"}
+                          variant="light"
+                        >
+                          {item.status === "voided" ? "已作废" : "在用"}
+                        </Badge>
+                        {item.status === "voided" && (
+                          <Text size="xs" c="dimmed">
+                            已退出出题池
+                          </Text>
+                        )}
+                      </Stack>
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap="xs" wrap="nowrap">
+                        <Button
+                          size="compact-sm"
+                          variant="light"
+                          onClick={() => setEditing(item)}
+                          disabled={busyId === item.id}
+                        >
+                          编辑
+                        </Button>
+                        <Button
+                          size="compact-sm"
+                          variant="light"
+                          color={item.status === "voided" ? "green" : "red"}
+                          onClick={() => void toggle(item)}
+                          loading={busyId === item.id}
+                        >
+                          {item.status === "voided" ? "撤销作废" : "作废"}
+                        </Button>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+            {data.total > PAGE_SIZE && (
+              <Group justify="center">
+                <Pagination
+                  total={Math.ceil(data.total / PAGE_SIZE)}
+                  value={Math.floor(offset / PAGE_SIZE) + 1}
+                  onChange={(page) => setOffset((page - 1) * PAGE_SIZE)}
+                />
+              </Group>
+            )}
+          </>
+        )}
       </Stack>
 
       {editing && (
