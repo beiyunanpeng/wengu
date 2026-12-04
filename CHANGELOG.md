@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-31 大字档字号随 scale 放大修复（P8-4 回归 T5；纯前端；零迁移零后端改动）**（2026-12-04，交付分支 `feat/p8-31-fontscale-fontsize`，基线 `e29d8a6`；**PR→SHA 锚点待合并后回填**）：
+- **P8-31 大字档字号随 scale 放大修复（P8-4 回归 T5；纯前端；零迁移零后端改动）**（2026-12-04，交付分支 `feat/p8-31-fontscale-fontsize`，基线 `e29d8a6`；**PR #97 → main `852e689`**（squash；交付 `ebccb79`；CI 三 job 全绿 api 6m24s / web 28s / transcribe 7s，日志实取 api **1086 passed in 354.28s**、web **116/0**））：
   P8-4 引入的回归：`theme.fontSizes` 写裸 px，Mantine 对自定义档按字面输出、不吃 `--mantine-scale`——
   大字档下间距/圆角照常放大而字号纹丝不动（§7 第 39 条，T5 六单并一运行时实测）。R1 六档改
   **`calc(<px> * var(--mantine-scale))`**（未选 rem 形态：calc 直接以 px 锚定，正常档不受根字号影响）；

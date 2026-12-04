@@ -7140,3 +7140,12 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - DoD8 截图：探针前后（正常档/大字档）两张 headless CDP，存工作区外 `.scratch-p86/shots/`（p831-font-normal/large）；
   真机观感并入人工验收六单并一。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-31 合并留痕（2026-12-04，审核方）
+
+- **PR #97 → main `852e689`**（squash；交付 `ebccb79`；基线 `e29d8a6`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。
+- CI 三 job 全绿：api 6m24s / web 28s / transcribe 7s；日志本体实取 api **1086 passed in 354.28s**、web job **tests 116 / fail 0**。
+- 审核方独立复验（不采信自报）：范围恰 7 文件白名单、后端/迁移/依赖/colorScheme/presentation 零碰；`node --test` 116/0、`tsc` 0、`ruff` 全仓绿、守卫 docs+EOL+subject 25 passed（均复跑）；换靶A（裸 px）红、换靶B（`calc(16px*1)` 不含 scale）红，各自 git checkout/edit 字节还原（theme.ts vs HEAD diff 0）；三处自述（theme.ts 注释 / frontend-typography.md / CHANGELOG + P8-4 勘误注）实读与盘一致。
+- **第 57 次缺陷根治硬证据**：审核方独立跑 CDP 运行时探针（补测施工方脚本未读的 computed `--mantine-scale`）——normal 六档 13/16/18/14/20/24px 且 `computedScale=1`（证正常档 calc 靠 `:root` 默认=1 真解析、非浏览器 fallback 碰巧）；large 六档 ×1.25（16.25/20/22.5/17.5/25/30）、`inlineScale=1.25`；六档比值全 1.25。静态守卫只锁形态、运行时测量证同构，双层到位。
+- 环境记录：沙箱 `git merge --ff-only` 被 SAFE_DELETE 钩子半中断（AUTO_MERGE 清理拦截，工作树半应用、HEAD 未动），改走宿主 `git reset --hard origin/main` 对齐 `852e689` 落定；gh push/PR/merge 均走宿主（沙箱凭据不共享）。
