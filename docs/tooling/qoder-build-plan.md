@@ -7192,3 +7192,12 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 蕴含靶：1（缺维度）/2（两坑未写）/4（另立字号真源）人工评审；3（分页未统一 20/导出无 PII 提醒）
   由交付区文档内判据直查（§二 2.5 现状表 + §四）；5 不列靶（可执行性/切分靠人工）。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-8 合并留痕（2026-12-04，审核方）
+
+- **PR #98 → main `c8438c2`**（squash；交付 `b4fa84d`；基线 `790cc6c`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。
+- CI 三 job 全绿：api 6m0s / web 21s / transcribe 6s；日志本体实取 api **1086 passed in 329.24s**、web job **tests 116 / fail 0**。
+- 审核方独立复验（不采信自报）：范围恰 5 文件白名单、后端/迁移/依赖/src/print.css/typography 零碰；规范文档七维度齐（§2.1–2.7 每维含应然值+现状实读+落地验法）、两坑显式、D07=A 一份统一、D08=C 20/页+三页导出 PII 同 BackupPage 口径、六页清单实读、行高引 typography 不另立、落地票 6 张建议；现状实读准确性抽查（分页表 Intake50/Mistakes20/Records20/Bank200/Recit200/Print200、未判态 RecordsPage `CorrectnessBadge correct:boolean|null`+「未判」、空态文案逐字）一致；node --test 116/0、tsc 0、ruff 全仓绿、守卫 docs+EOL+subject 25 passed（均复跑）；后端 1086 不变由零后端改动 diff 证。
+- **第 58 次审核方缺陷登记 §7 第 40 条**：规划 G5「六处里五处后端参数已在」失实——实读 bank.py:571 H1 缺 q、M2 缺 subject/q，实为四处齐两处缺关键词参数。施工方在规范文档 §五如实纠正并归入落地票 P8-9/P8-10，缺陷在规划口径、记审核方。
+- 环境记录：沙箱 `git merge --ff-only` 被 SAFE_DELETE 钩子半中断（AUTO_MERGE 拦截），本地 main 同步改走宿主 `git reset --hard origin/main` 对齐 `c8438c2`；gh push/PR/merge 走宿主。

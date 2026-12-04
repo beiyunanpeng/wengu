@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-8 列表规范设计票：新增 `docs/frontend-list-spec.md`（G5 规范票；纯文档；零代码零迁移零后端改动）**（2026-12-04，交付分支 `feat/p8-8-list-spec`，基线 `790cc6c`；**PR→SHA 锚点待合并后回填**）：
+- **P8-8 列表规范设计票：新增 `docs/frontend-list-spec.md`（G5 规范票；纯文档；零代码零迁移零后端改动）**（2026-12-04，交付分支 `feat/p8-8-list-spec`，基线 `790cc6c`；**PR #98 → main `c8438c2`**（squash；交付 `b4fa84d`；CI 三 job 全绿 api 6m0s / web 21s / transcribe 6s，日志实取 api **1086 passed in 329.24s**、web **116/0**））：
   六页列表（H1 题库 / M2 核对 / N1 错题本 / P1 背诵 / P8 默写卷 / S3 练习记录）形态不统一、分页散落
   （50/20/200/无分页并存）、无空态/未判态口径（G5）。按 D07=A 一次定规范：新文档
   `docs/frontend-list-spec.md`（与 frontend-typography.md 并列的呈现真源，不另立字号/行高），七维度
