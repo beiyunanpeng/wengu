@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -194,6 +194,8 @@ class DueReview:
     seed: int
     quiz: BankPick | None
     coverage_hint: str | None
+    # 派生学科（_resolve_subject 权威源；self_eval/redo 无 quiz 也覆盖）
+    subject: str | None
 
 
 @dataclass(frozen=True)
@@ -939,6 +941,8 @@ async def due_queue(
     today: date,
     limit: int | None = None,
     daily_limit: int | None = None,
+    *,
+    subject: str | None = None,
 ) -> DueQueue:
     """今日到期（含逾期）的复习任务；纯查询，不写库。
 
@@ -973,15 +977,6 @@ async def due_queue(
         ReviewSchedule.due_date <= today,
         Mistake.status == MISTAKE_ACTIVE,
     )
-    due_total = int(
-        await session.scalar(
-            select(func.count())
-            .select_from(ReviewSchedule)
-            .join(Mistake, Mistake.id == ReviewSchedule.mistake_id)
-            .where(*due_filter)
-        )
-        or 0
-    )
     today_completed = await _today_completed(session, today)
 
     rows = (
@@ -999,16 +994,28 @@ async def due_queue(
             .order_by(
                 ReviewSchedule.due_date, Mistake.id, ReviewSchedule.id
             )
-            .limit(effective)
         )
     ).all()
 
+    # 学科是派生值（Mistake 无 subject 列）：逐行按 _resolve_subject 派生后筛选，
+    # due_total 按筛后 len 重算——不得 items 筛了而 due_total 仍全局。
+    subject_filter = (subject or "").strip() or None
     items: list[DueReview] = []
     bank = await get_runtime_bank(session)
     for schedule, mistake, version in rows:
         seed = quiz_seed(mistake.id, schedule.id)
         pick = task_pick(mistake, schedule, bank)
         task = task_kind(pick)
+        resolved_subject: str | None = None
+        if version is not None:
+            try:
+                resolved_subject, _ = await _resolve_subject(
+                    session, mistake, version
+                )
+            except ReviewSubjectMissing:
+                resolved_subject = None
+        if subject_filter is not None and resolved_subject != subject_filter:
+            continue
         items.append(
             DueReview(
                 schedule=schedule,
@@ -1025,10 +1032,12 @@ async def due_queue(
                     if task == "quiz" and pick.coverage == "thin"
                     else None
                 ),
+                subject=resolved_subject,
             )
         )
+    due_total = len(items)
     return DueQueue(
-        items=tuple(items),
+        items=tuple(items[:effective]),
         due_total=due_total,
         today_completed=today_completed,
         daily_limit=cap,

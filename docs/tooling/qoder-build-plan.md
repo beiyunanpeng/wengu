@@ -7534,3 +7534,21 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 ### P8-33 投单块（2026-12-05，审核方出卡，自 P8-17 R5 收窄，含后端）
 
 给施工方：本票**含后端改动·零迁移**。复习题 subject 是**派生值**（Mistake 无 subject 列），权威源 `_resolve_subject`（services/review.py:331，排期/复习日历已用）。R1 due_queue 加 keyword-only subject + DueReview 加 subject 字段 + 构造处（1010）调 _resolve_subject 派生 subject + subject 非 None 按派生值筛 items；**due_total 须按派生 subject 筛后计，严禁 items 筛了 due_total 仍全局错配**（现有 SQL count 无法 where subject，须派生后计或 join primary_topic→seed 子查询）。R2 端点 due_reviews 加 subject Query 透传 + DueReviewItem view 加 subject。R3 前端 getDueReviews 加 subject + ReviewPage「按学科筛选」Select（goal/daily_limit 仍全局，同 P8-32 边界）。**严禁加迁移或给 Mistake 存 subject 列**；self_eval/redo 无 quiz 也须靠 _resolve_subject 取到 subject 不漏筛（勿只取 quiz.subject）。test_reviews_api 补命中/不命中/due_total 一致/无 quiz 派生用例（边界字面钉死）。presentation 预纳入。
+
+### P8-33 交付补记（2026-12-05，施工方）
+
+- 分支 `feat/p8-33-review-due-subject`（基线 `9e833ec` 实取复核；本机 git-over-HTTPS 拉取被重置，
+  基线经本地对象 `git cat-file -t 9e833ec` 核实后直接建分支），含后端改动零迁移。
+- 实现：R1 `due_queue` keyword-only `subject` + `DueReview.subject`（`_resolve_subject` 权威派生；
+  self_eval/redo 无 quiz 也覆盖）+ **`due_total = len(筛后 items)` 重算**（删除全局 SQL count）；
+  R2 端点 subject Query + `DueReviewItem.subject`（`str | None`，派生失败置空）；R3 前端
+  `getDueReviews(today, subject)` + ReviewPage Select（useSubjects）；进度分母仍全局（筛选时另取未筛
+  due_total + 完成后同步递减）。
+- 实跑：后端全量 `pytest -q` **1092 passed**（1091+1；config 移开后立即字节还原，sha256 `4e5eafbd…` 前后
+  一致）；前端 `node --test` **154/0**（151+3）；`tsc` 0；`ruff` 全仓绿；守卫 25；presentation 零变动。
+- 蕴含靶：1（删 subject 筛）/2（只筛 items 不改 due_total）/3（只取 quiz.subject 致无 quiz 漏筛）/5（前端不
+  接线）各单独见红后字节还原（sha256 一致）复绿；4（不改排期）由只读设计 + 用例断言证明。
+- DoD 截图：两张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8166 + vite 5174，未触在线服务）：
+  全部学科「到期 2 道 / 今日任务 0/2」、选英语「到期 1 道 / 今日任务 0/2」（分母全局不变）；存工作区外
+  `.scratch-p833/shots/`。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。

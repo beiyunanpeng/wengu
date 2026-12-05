@@ -47,6 +47,7 @@ import QuizTopicPicker from "../components/QuizTopicPicker";
 import ScheduleBrief from "../components/ScheduleBrief";
 import { toISODate } from "../lib/dates";
 import { parseReviewDate } from "../lib/reviewDate";
+import { useSubjects } from "../lib/useSubjects";
 import { useParentSession } from "../parent/ParentSession";
 
 const TASK_LABELS: Record<ReviewTask, string> = {
@@ -89,6 +90,10 @@ export default function ReviewPage() {
   const reviewDate = parseReviewDate(searchParams.get("date"));
   const isProjected = reviewDate !== toISODate(new Date());
   const [due, setDue] = useState<DueReviewResponse | null>(null);
+  const subjects = useSubjects();
+  // P8-33/D29：复习队列纯筛选（只收窄展示子集）；goal 分母仍按全局 due_total。
+  const [reviewSubject, setReviewSubject] = useState<string | null>(null);
+  const [globalDueTotal, setGlobalDueTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -142,7 +147,18 @@ export default function ReviewPage() {
       setLoading(true);
     }
     try {
-      setDue(await getDueReviews(reviewDate));
+      const filtered = await getDueReviews(
+        reviewDate,
+        reviewSubject ?? undefined,
+      );
+      setDue(filtered);
+      if (reviewSubject) {
+        // 进度分母仍全局：筛选时另取一次未筛 due_total（不改 daily_limit/排期）。
+        const globalResponse = await getDueReviews(reviewDate);
+        setGlobalDueTotal(globalResponse.due_total);
+      } else {
+        setGlobalDueTotal(filtered.due_total);
+      }
       setError(null);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -154,9 +170,10 @@ export default function ReviewPage() {
 
   useEffect(() => {
     void load();
-  }, [reviewDate]);
+  }, [reviewDate, reviewSubject]);
 
   function removeDue(scheduleId: number) {
+    setGlobalDueTotal((value) => Math.max(0, value - 1));
     setDue((previous) =>
       previous
         ? {
@@ -389,8 +406,9 @@ export default function ReviewPage() {
 
   // 今日工作量 = 剩余到期 + 今天已完成，再按每日上限截断；
   // 完成一项时 due_total 减 1、today_completed 加 1，分母保持不变。
+  // 筛选学科只收窄展示：分母用全局 due_total（globalDueTotal），不随筛选变。
   const goal = due
-    ? Math.min(due.due_total + due.today_completed, due.daily_limit)
+    ? Math.min(globalDueTotal + due.today_completed, due.daily_limit)
     : 0;
   const done = Math.min(due?.today_completed ?? 0, goal);
   const deferred = due ? Math.max(0, due.due_total - due.items.length) : 0;
@@ -414,6 +432,18 @@ export default function ReviewPage() {
             刷新
           </Button>
         </Group>
+      </Group>
+
+      <Group align="flex-end" gap="sm" wrap="wrap">
+        <Select
+          label="按学科筛选"
+          data={subjects.map((name) => ({ value: name, label: name }))}
+          value={reviewSubject}
+          onChange={setReviewSubject}
+          clearable
+          placeholder="全部学科"
+          w={160}
+        />
       </Group>
 
       {isProjected && (

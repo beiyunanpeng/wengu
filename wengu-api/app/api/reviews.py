@@ -61,6 +61,7 @@ class DueReviewItem(BaseModel):
     coverage: Literal["ok", "thin", "gap"]
     bank_gap: bool
     coverage_hint: str | None
+    subject: str | None
     quiz: QuizQuestionView | None
 
 
@@ -160,12 +161,13 @@ def _complete_response(result: CompleteResult) -> CompleteResponse:
 @router.get("/api/reviews/due", response_model=DueReviewResponse)
 async def due_reviews(
     today: date | None = Query(default=None),
+    subject: str | None = Query(default=None, max_length=80),
     limit: int = Query(default=50, ge=1, le=200),
     session: AsyncSession = Depends(get_session),
 ) -> DueReviewResponse:
     day = today or date.today()
     async with session.begin():
-        queue = await due_queue(session, day, limit=limit)
+        queue = await due_queue(session, day, limit=limit, subject=subject)
         items = [
             DueReviewItem(
                 schedule_id=row.schedule.id,
@@ -179,6 +181,7 @@ async def due_reviews(
                 coverage=row.coverage,
                 bank_gap=row.bank_gap,
                 coverage_hint=row.coverage_hint,
+                subject=row.subject,
                 quiz=(
                     quiz_view(
                         row.quiz.question,
