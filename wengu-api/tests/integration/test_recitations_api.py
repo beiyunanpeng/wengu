@@ -496,3 +496,51 @@ async def test_recitation_list_pagination_and_subject_filter(tmp_path) -> None:
         ).json()
         assert miss["total"] == 0
         assert miss["items"] == []
+
+
+@pytest.mark.integration
+async def test_due_subject_filter_counts_and_literals(tmp_path) -> None:
+    """P8-32：到期复习 due 端点 subject 纯筛选（due_total 按筛后计，边界两侧字面钉死）。"""
+
+    factory = _migrated(tmp_path)
+    async with factory() as session, session.begin():
+        session.add(
+            KnowledgeSeed(
+                id="p8s_yuwen3",
+                subject="语文",
+                name="语文",
+                unaudited=True,
+                blind_verified=False,
+            )
+        )
+    async with _client(factory) as client:
+        await _create(client, prompt="due1")
+        await _create(client, prompt="due2")
+        await _create(client, subject="语文", prompt="默写一则")
+
+        all_due = (await client.get("/api/recitations/due")).json()
+        assert all_due["due_total"] == 3
+        assert len(all_due["items"]) == 3
+
+        english = (
+            await client.get("/api/recitations/due", params={"subject": "英语"})
+        ).json()
+        assert english["due_total"] == 2
+        assert [item["item"]["subject"] for item in english["items"]] == [
+            "英语",
+            "英语",
+        ]
+
+        chinese = (
+            await client.get("/api/recitations/due", params={"subject": "语文"})
+        ).json()
+        assert chinese["due_total"] == 1
+        assert [item["item"]["prompt"] for item in chinese["items"]] == ["默写一则"]
+
+        miss = (
+            await client.get(
+                "/api/recitations/due", params={"subject": "不存在的学科"}
+            )
+        ).json()
+        assert miss["due_total"] == 0
+        assert miss["items"] == []

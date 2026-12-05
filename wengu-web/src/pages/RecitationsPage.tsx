@@ -6,6 +6,7 @@ import {
   Group,
   Loader,
   Progress,
+  Select,
   Stack,
   Text,
   Title,
@@ -27,12 +28,16 @@ import type {
 } from "../api/types";
 import VocabCard from "../components/VocabCard";
 import { toISODate } from "../lib/dates";
+import { useSubjects } from "../lib/useSubjects";
 import { collectPagePrompts } from "../lib/vocabCard";
 
 // 孩子页只做今日复习自评；条目维护/导入/组卷/回录已整体移至家长区（P8-13）。
 // A 形态护栏：到期复习保持卡片流 + 「记得 / 没记住」，不得表格化。
 export default function RecitationsPage() {
   const [due, setDue] = useState<RecitationDueResponse | null>(null);
+  const subjects = useSubjects();
+  // P8-32/D29：到期复习纯筛选（只收窄展示子集；goal/上限仍取全局配置）。
+  const [dueSubject, setDueSubject] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ today: number; limit: number } | null>(
     null,
   );
@@ -55,7 +60,7 @@ export default function RecitationsPage() {
     try {
       const today = toISODate(new Date());
       const [dueResponse, dashboard] = await Promise.all([
-        getDueRecitations(today),
+        getDueRecitations(today, dueSubject ?? undefined),
         getDashboard({ today }),
       ]);
       setDue(dueResponse);
@@ -73,7 +78,7 @@ export default function RecitationsPage() {
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [dueSubject]);
 
   function toggleCard(itemId: number) {
     const shown = cardExpanded[itemId] ?? false;
@@ -162,7 +167,9 @@ export default function RecitationsPage() {
               />
               {due && due.due_total === 0 ? (
                 <Text size="sm" c="dimmed">
-                  今天没有到期条目。新录入的条目当天就会出现。
+                  {dueSubject
+                    ? "该学科今天没有到期条目。"
+                    : "今天没有到期条目。新录入的条目当天就会出现。"}
                 </Text>
               ) : (
                 <Text size="sub" c="dimmed">
@@ -171,6 +178,18 @@ export default function RecitationsPage() {
               )}
             </Stack>
           </Card>
+
+          <Group align="flex-end" gap="sm" wrap="wrap">
+            <Select
+              label="按学科筛选"
+              data={subjects.map((name) => ({ value: name, label: name }))}
+              value={dueSubject}
+              onChange={setDueSubject}
+              clearable
+              placeholder="全部学科"
+              w={160}
+            />
+          </Group>
 
           {due?.items.map((entry: RecitationDueItem) => {
             const shown = revealed[entry.item.id] ?? false;

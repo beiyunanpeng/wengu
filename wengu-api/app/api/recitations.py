@@ -433,13 +433,14 @@ async def get_recitations(
 @router.get("/api/recitations/due", response_model=DueListResponse)
 async def get_due_recitations(
     today: date | None = Query(default=None),
+    subject: str | None = Query(default=None, max_length=80),
     limit: int | None = Query(default=None, ge=1, le=200),
     session: AsyncSession = Depends(get_session),
 ) -> DueListResponse:
     day = today or date.today()
     async with session.begin():
         try:
-            due = await due_items(session, day, limit=limit)
+            due = await due_items(session, day, limit=limit, subject=subject)
         except RecitationInvalid as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
         except RecitationConflict as exc:

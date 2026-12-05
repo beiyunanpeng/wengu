@@ -7505,3 +7505,18 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **审核方卡面缺陷两处（§7 第 49/50 条）**：第 65 次 R5 前提失实（臆断 DueReviewItem 带 subject，实为 QuizQuestionView.subject，复习队列筛选做不了收窄另立 P8-33）；第 66 次必改清单漏预 categoryPicker.test.ts（接线 subject prop 连带普查断言，第 64 次漏预教训以另一文件复发变体）。三处裁定（R5 收窄、categoryPicker 连带、P8-33 新票）系施工方发现卡缺陷后经决策人 AskUserQuestion 直接通道处理，审核方追认。
 - P8-33 登记确认：复习考核队列学科筛选（/api/reviews/due 补 subject + 前端筛 due.items，含后端、零迁移、纯筛选不改 due_total/进度口径），依赖 P8-17。
 - 部署：本票纯前端，合并后只需重建 bundle；载最新 main `2f67133` 部署。
+
+### P8-32 交付补记（2026-12-05，施工方）
+
+- 分支 `feat/p8-32-recitation-due-subject`（基线 `ed6a0b7` 实取复核），含后端改动零迁移。
+- 实现：R1 `get_due_recitations` 加 `subject`（max_length 80）透传；R2 `due_items` keyword-only `subject`
+  按 `RecitationItem.subject` 等值过滤（due_total 按筛后计；`list_recitations` 零碰）；R3 前端
+  `getDueRecitations(today, subject)`；R4 孩子页「按学科筛选」Select（useSubjects，clearable）。
+- 边界（报告明示）：纯筛选不改排期/掌握度/写入；进度 goal 仍取全局 `recitation_limit`，due_total 显示
+  筛后数（截图实测：全部 3 条 → 英语 2 条，进度 0/5 不变）。
+- 实跑：后端全量 `pytest -q` **1091 passed**（1090+1；config 移开后立即字节还原，sha256 `4e5eafbd…` 前后
+  一致）；前端 `node --test` **151/0**（150+1）；`tsc` 0；`ruff` 全仓绿；守卫 25；presentation 零变动。
+- 蕴含靶：1（后端 due 过滤删）/2（端点不透传 subject）/3（前端不接线）各单独见红后字节还原（sha256 一致）复绿。
+- DoD 截图：两张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8165 + vite 5174，未触在线服务）：
+  全部学科「今日到期 3 条」、选英语「2 条」且进度 0/5 不变；存工作区外 `.scratch-p832/shots/`。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。

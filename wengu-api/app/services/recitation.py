@@ -490,11 +490,13 @@ async def due_items(
     *,
     limit: int | None = None,
     daily_limit: int | None = None,
+    subject: str | None = None,
 ) -> DueList:
     """到期背诵条目：新条目与 `scheduled_next <= today` 的活跃条目。
 
     默认上限取运行时配置 `daily_recitation_limit`（热加载，默认 5、上限 20），
     `limit` 是调用方额外的硬上限，最终取较小值；`due_total` 不受截断影响。
+    `subject` 为纯筛选：只收窄到期展示子集（due_total 按筛后计），不改排期与掌握度。
     """
 
     cap = daily_recitation_limit() if daily_limit is None else daily_limit
@@ -504,12 +506,11 @@ async def due_items(
         raise RecitationInvalid("limit 必须 ≥1")
     effective = cap if limit is None else min(cap, limit)
 
+    stmt = select(RecitationItem).where(RecitationItem.status == ITEM_ACTIVE)
+    if subject is not None and subject.strip():
+        stmt = stmt.where(RecitationItem.subject == subject.strip())
     items = (
-        await session.scalars(
-            select(RecitationItem)
-            .where(RecitationItem.status == ITEM_ACTIVE)
-            .order_by(RecitationItem.id)
-        )
+        await session.scalars(stmt.order_by(RecitationItem.id))
     ).all()
     reviews = await _reviews_by_item(session, [item.id for item in items])
 

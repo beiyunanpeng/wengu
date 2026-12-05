@@ -44,3 +44,20 @@ test("维护功能不得残留孩子页（P8-13 迁移完整性：RecitationsPag
     assert.ok(!src.includes(text), `RecitationsPage 残留维护 UI：${text}`);
   }
 });
+test("P8-32：到期复习学科筛选（useSubjects Select → getDueRecitations 传 subject）", () => {
+  const src = read("src/pages/RecitationsPage.tsx");
+  assert.ok(src.includes('import { useSubjects } from "../lib/useSubjects";'));
+  assert.ok(src.includes("const subjects = useSubjects();"));
+  assert.ok(src.includes('label="按学科筛选"'));
+  assert.ok(src.includes("data={subjects.map("));
+  assert.ok(
+    src.includes("getDueRecitations(today, dueSubject ?? undefined)"),
+    "到期请求未接线筛选学科",
+  );
+  assert.ok(src.includes("}, [dueSubject]);"), "学科变化必须触发重取");
+  const endpoints = read("src/api/endpoints.ts");
+  const start = endpoints.indexOf("export function getDueRecitations");
+  const end = endpoints.indexOf("export function", start + 1);
+  const body = endpoints.slice(start, end);
+  assert.ok(body.includes('params.set("subject", subject)'), "endpoints 未拼 subject");
+});

@@ -9,6 +9,16 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-32 背诵 due 分科参数（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-32-recitation-due-subject`，基线 `ed6a0b7`；**PR→SHA 锚点待合并后回填**）：
+  `/api/recitations/due` 此前无学科参数。R1 端点加 `subject`（max_length 80）透传；R2 `due_items` 按
+  `RecitationItem.subject` 等值过滤（due_total 按筛后计；零迁移、`list_recitations` 零碰）；R3 前端
+  `getDueRecitations(today, subject)`；R4 孩子页到期复习「按学科筛选」Select（useSubjects）→ 收窄卡片流。
+  **纯筛选边界**：不改排期/掌握度/任何写入；进度 goal 仍全局 `recitation_limit`（筛选后仍 0/5），
+  「今日到期 N 条」显示筛后数。验证：后端改动面严格限于 recitations.py + services/recitation.py；
+  `test_recitations_api.py` **11/11**（due 用例 3/2/1/0 字面钉死）；前端 `node --test` **151/0**、`tsc` 0、
+  `ruff` 全仓绿、守卫 25、presentation 零变动；蕴含表靶 1/2/3 各单独见红后字节还原；DoD 两张 headless CDP
+  截图（scratch 隔离实例）并入人工验收六单并一。
+
 - **P8-17 学科筛选控件落地（4 页；R5 按裁定收窄；纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-17-subject-filters`，基线 `68dcf1b`；**PR #105 → main `2f67133`**（squash；交付 `9294890`；CI 三 job 全绿 api 5m25s / web 23s / transcribe 7s，日志实取 api **1090 passed in 297.48s**、web **150/0**））：
   D29/B4 纯筛选模式：R1 BankPage 手填「学科（筛选考点）」Select→CategoryPicker subject（**入库 payload
   无 subject、仍 topic_id**，第 53 次裁定延伸）；R2 MistakesPage「按学科筛选」URL 真源（writeSubject）+
