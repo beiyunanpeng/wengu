@@ -7586,3 +7586,12 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   `.scratch-p820/shots/`。
 - 盘上备注：`test_attempts_api.py` 盘上原本不存在（卡面列为必改测试文件），按卡面落点新建，如实上报。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-20 合并留痕（2026-12-05，审核方）
+
+- **PR #108 → main `d47c74d`**（squash；交付 `22156e5`；基线 `7782311`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。第 3 批已出卡四票 P8-17/32/33/20 全部合并部署。
+- CI 三 job 全绿：api 6m6s / web 21s / transcribe 6s；日志实取 api **1094 passed in 339.31s**（1092 基线 + test_attempts_api 新建 + test_practice_api 新增用例）、web **155/0**。
+- 审核方独立复验：attempts/practice_records 均无 subject 列、学科三路派生 `_subject_expr` coalesce(seed_subject[mistake→primary_topic→KnowledgeSeed.subject], bank_subject[problem_bank→ProblemBankItem.subject]) seed 优先 bank 正确；attempts q 三源 `_problem_text` 内存对齐、total 按筛后重算（keyword 分支 pairs 全取）、practice q 走 SQL ilike 转义；未分科 COALESCE NULL 不丢行（D18=A，不筛全显含未分科、筛某科时未分科自然排除）；presentation 连带 compact-sm 66→68（RecordsPage 两表各加筛选 Select，显示内容零删）；node --test 155/0、tsc 0、ruff 全仓绿、守卫 25、后端定向 test_attempts_api+test_practice_api 8 passed；自造换靶 coalesce 优先级反→test_attempts_subject_derivation_filter_and_search 红、字节还原 diff 0。
+- **审核方卡面缺陷 §7 第 54 条（第 68 次，轻微）**：必改清单臆断 test_attempts_api.py 存在（基线 ls-tree 证实无该文件，只有 test_practice_api.py），出卡时盘了端点存在却没 ls 确认对应测试文件存在。施工方按卡面新建、如实上报，结果正确。固化教训：必改清单列测试文件前逐个 ls-tree 确认存在性，不存在则卡面标「新建」。
+- 部署：本票含后端改动，合并后跑 deploy-local.ps1（重启后端载新 attempts/practice 三路派生）+ 重建 bundle；载最新 main `d47c74d` 部署。

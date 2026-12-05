@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-20 练习记录学科过滤 + 搜索（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-20-records-subject-search`，基线 `7782311`；**PR→SHA 锚点待合并后回填**）：
+- **P8-20 练习记录学科过滤 + 搜索（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-20-records-subject-search`，基线 `7782311`；**PR #108 → main `d47c74d`**（squash；交付 `22156e5`；CI 三 job 全绿 api 6m6s / web 21s / transcribe 6s，日志实取 api **1094 passed in 339.31s**、web **155/0**））：
   attempts/practice_records 无 subject 列，学科改**三路 SQL 派生**（scalar 子查询 + COALESCE）：attempts
   `mistake→primary_topic→seed` 优先于 `problem_bank`；practice `topic→seed` 优先于 `problem_bank`；三路全空
   NULL 显「未分科」、**过滤时绝不丢行**（D18=A）。两列表加 `subject`/`q`；practice 的 q SQL ilike + 通配符
