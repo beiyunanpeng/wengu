@@ -7348,3 +7348,26 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单】wengu-api/app/api/recitations.py、wengu-api/app/services/dictation.py、wengu-api/tests/integration/test_recitations_api.py、wengu-api/tests/integration/test_dictation_api.py、wengu-web/src/api/endpoints.ts、wengu-web/src/pages/RecitationsPage.tsx、wengu-web/tests/recitationsPage.test.ts、wengu-web/tests/presentation.test.ts、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（白名单12文件，presentation预先纳入）。明确不改：migrations/requirements/print.css/PrintDictationSheetPage/dictationPrint/typography/list-spec/到期复习卡片流。
 【禁止】P1到期复习自评表格化（毁自评，选A）；另建学科清单；limit200残留；PAGE_SIZE反算；删已选态清空；误改默写卷打印页；迁移；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-12-recitation-dictation-list origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 12 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
+
+### P8-12 交付补记（2026-12-05，施工方）
+
+- 分支 `feat/p8-12-recitation-dictation-list`（基线 `b3b5ac4` 实取复核），含后端改动零迁移；白名单 12+1。
+- 实现：R1 后端 sheets subject（等值、status AND）+ 两测试新用例；R2 listDictationSheets 传参 + 默写卷区
+  学科筛选；R3 背诵条目表 PAGE_SIZE=20 + Pagination + limit/offset（组卷池改由独立 activePool 供给，
+  组卷功能零丢失）+ 学科筛选；R4 A 形态护栏（到期卡片流/自评保留）；R5 已选态沿用；R6 空态双态；
+  R7 presentation 预先纳入但零变动（未新增 size=）。
+- **白名单 12+1 裁定（§7 第 32 条渠道纪律）**：`test_subject_source.py` 白名单行号随本票插入 PAGE_SIZE
+  常量漂移（65→66，数组内容未变），经决策人 AskUserQuestion 确认后机械更新，标注"待审核方确认入留痕"。
+- 实跑：后端全量 `pytest -q` **1090 passed**（1088+2；config 移开后立即字节还原，sha256 `4e5eafbd…` 前后
+  一致）；前端 `node --test` **142/0**（136+6）；`tsc` 0；`ruff` 全仓绿；守卫 25（EOL 6+docs 13+subject 6）。
+  定向跑中 test_dashboard_and_streak_include_recitation 的红为已知本机 config 污染（移开/全量均绿）。
+- 蕴含靶：1（删后端 sheets subject）/2（subject 未进过滤）/3（背诵表留 limit200）/4（删 Pagination）/
+  5（删「没记住」自评按钮）/6（删已选态清空）/7（另建学科清单）各单独见红后字节还原（sha256 一致）复绿。
+  **自检发现并修正**：靶 5 首轮未红（「没记住」在说明文案同字样，子串断言失准）→ 改「mark(...,\"forgot\")
+  →按钮文案」结构断言后红，如实上报（同类失准第三次，均已改结构断言）。
+- DoD10 截图：十张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn **8160** + vite 5174——8100/8102
+  落在系统保留端口段 8043–8142（netsh 实查），未触在线服务）：到期卡片流（23 条/记得·没记住）、条目表
+  分页（1/2）、学科筛选命中（语文 1 条）、学科筛选空态（数学 0 条）、默写卷学科筛选/空态、空库三空态；
+  存工作区外 `.scratch-p812/shots/`；真机观感并入人工验收六单并一。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；白名单
+  12+1 的裁定请一并入留痕。

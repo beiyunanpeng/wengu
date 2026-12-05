@@ -8,6 +8,7 @@ import {
   FileInput,
   Group,
   Loader,
+  Pagination,
   Progress,
   Select,
   SimpleGrid,
@@ -72,12 +73,19 @@ const IMPORT_SUBJECTS = [
   "地理",
 ];
 
+const PAGE_SIZE = 20;
+
 export default function RecitationsPage() {
   const { unlocked } = useParentSession();
   const navigate = useNavigate();
   const subjects = useSubjects();
   const [due, setDue] = useState<RecitationDueResponse | null>(null);
   const [items, setItems] = useState<RecitationListResponse | null>(null);
+  const [activePool, setActivePool] = useState<RecitationItem[]>([]);
+  const [itemsSubject, setItemsSubject] = useState<string | null>(null);
+  const [itemsOffset, setItemsOffset] = useState(0);
+  const [sheetsSubject, setSheetsSubject] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [progress, setProgress] = useState<{ today: number; limit: number } | null>(
     null,
   );
@@ -134,18 +142,20 @@ export default function RecitationsPage() {
     }
     try {
       const today = toISODate(new Date());
-      const [dueResponse, listResponse, dashboard] = await Promise.all([
+      const [dueResponse, activeResponse, dashboard] = await Promise.all([
         getDueRecitations(today),
-        listRecitations({ limit: 200 }),
+        listRecitations({ status: "active", limit: 200 }),
         getDashboard({ today }),
       ]);
       setDue(dueResponse);
-      setItems(listResponse);
+      setActivePool(activeResponse.items);
       setProgress({
         today: dashboard.recitations_today,
         limit: dashboard.recitation_limit,
       });
       setError(null);
+      // 条目表经独立分页 effect 拉取；任何写操作后的 load() 都触发一次表格刷新。
+      setRefreshKey((value) => value + 1);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -156,6 +166,29 @@ export default function RecitationsPage() {
   useEffect(() => {
     void load();
   }, []);
+
+  // 条目管理表：20/页 + 学科筛选（P8-12）；到期复习卡片流与之独立。
+  useEffect(() => {
+    let active = true;
+    listRecitations({
+      subject: itemsSubject ?? undefined,
+      limit: PAGE_SIZE,
+      offset: itemsOffset,
+    })
+      .then((response) => {
+        if (active) {
+          setItems(response);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setActionError(errorMessage(cause));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [itemsSubject, itemsOffset, refreshKey]);
 
   useEffect(() => {
     if (unlocked) {
@@ -177,6 +210,12 @@ export default function RecitationsPage() {
       setRecordReport(null);
     }
   }, [unlocked]);
+
+  useEffect(() => {
+    if (unlocked) {
+      void loadSheets();
+    }
+  }, [sheetsSubject]);
 
   function toggleCard(itemId: number) {
     const shown = cardExpanded[itemId] ?? false;
@@ -364,7 +403,10 @@ export default function RecitationsPage() {
 
   async function loadSheets() {
     try {
-      const response = await listDictationSheets("open");
+      const response = await listDictationSheets(
+        "open",
+        sheetsSubject ?? undefined,
+      );
       setSheets(response.items);
     } catch (cause) {
       setActionError(errorMessage(cause));
@@ -453,9 +495,7 @@ export default function RecitationsPage() {
     }
   }
 
-  const activeItems = (items?.items ?? []).filter(
-    (item) => item.status === "active",
-  );
+  const activeItems = activePool.filter((item) => item.status === "active");
 
   const goal = progress?.limit ?? 0;
   const todayDone = progress?.today ?? 0;
@@ -905,6 +945,30 @@ export default function RecitationsPage() {
                   </Alert>
                 )}
 
+                <Divider my="xs" label="条目列表" labelPosition="left" />
+                <Group align="flex-end" gap="sm" wrap="wrap">
+                  <Select
+                    label="按学科筛选"
+                    data={subjects.map((name) => ({
+                      value: name,
+                      label: name,
+                    }))}
+                    value={itemsSubject}
+                    onChange={(value) => {
+                      setItemsSubject(value);
+                      setItemsOffset(0);
+                    }}
+                    clearable
+                    placeholder="全部学科"
+                    w={160}
+                  />
+                  {items && (
+                    <Text size="sm" c="dimmed">
+                      共 {items.total} 条
+                    </Text>
+                  )}
+                </Group>
+
                 {items && items.items.length > 0 && (
                   <Table.ScrollContainer minWidth={520}>
                     <Table striped highlightOnHover>
@@ -955,6 +1019,26 @@ export default function RecitationsPage() {
                     </Table>
                   </Table.ScrollContainer>
                 )}
+                {items && items.items.length === 0 && (
+                  itemsSubject ? (
+                    <Alert color="gray" variant="light" title="没有匹配的背诵条目">
+                      换个学科筛选（或清除）再看。
+                    </Alert>
+                  ) : (
+                    <Alert color="gray" variant="light" title="还没有背诵条目">
+                      在上方手动添加或批量导入词表后，条目会出现在这里。
+                    </Alert>
+                  )
+                )}
+                {items && items.total > PAGE_SIZE && (
+                  <Group justify="center">
+                    <Pagination
+                      total={Math.ceil(items.total / PAGE_SIZE)}
+                      value={Math.floor(itemsOffset / PAGE_SIZE) + 1}
+                      onChange={(page) => setItemsOffset((page - 1) * PAGE_SIZE)}
+                    />
+                  </Group>
+                )}
               </Stack>
             </Card>
           )}
@@ -974,6 +1058,20 @@ export default function RecitationsPage() {
                   卷面只有提示，不含答案。回录的对/错直接进既有记忆阶梯，
                   错词不进错题本。
                 </Text>
+                <Group align="flex-end" gap="sm" wrap="wrap">
+                  <Select
+                    label="按学科筛选"
+                    data={subjects.map((name) => ({
+                      value: name,
+                      label: name,
+                    }))}
+                    value={sheetsSubject}
+                    onChange={setSheetsSubject}
+                    clearable
+                    placeholder="全部学科"
+                    w={160}
+                  />
+                </Group>
                 {activeItems.length === 0 ? (
                   <Text size="sm" c="dimmed">
                     暂无 active 条目，请先在上方添加或导入词表。
@@ -1073,9 +1171,19 @@ export default function RecitationsPage() {
 
                 <Divider my="xs" label="待回录的卷" labelPosition="left" />
                 {sheets.length === 0 ? (
-                  <Text size="sm" c="dimmed">
-                    没有待回录的默写卷。
-                  </Text>
+                  sheetsSubject ? (
+                    <Alert color="gray" variant="light" title="没有匹配的默写卷">
+                      换个学科筛选（或清除）再看。
+                    </Alert>
+                  ) : (
+                    <Alert
+                      color="gray"
+                      variant="light"
+                      title="还没有待回录的默写卷"
+                    >
+                      生成默写卷并打印后，卷面会出现在这里等待回录。
+                    </Alert>
+                  )
                 ) : (
                   <Table.ScrollContainer minWidth={480}>
                     <Table striped highlightOnHover>

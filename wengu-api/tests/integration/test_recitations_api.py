@@ -443,3 +443,56 @@ async def test_retired_item_leaves_queue_and_rejects_review(tmp_path) -> None:
             json={"verdict": "remembered", "reviewed_on": BASE.isoformat()},
         )
         assert blocked.status_code == 409
+
+
+@pytest.mark.integration
+async def test_recitation_list_pagination_and_subject_filter(tmp_path) -> None:
+    """P8-12：背诵条目列表 limit/offset 分页与 subject 过滤（P1 落地依赖面）。"""
+
+    factory = _migrated(tmp_path)
+    async with factory() as session, session.begin():
+        session.add(
+            KnowledgeSeed(
+                id="p8s_yuwen2",
+                subject="语文",
+                name="语文",
+                unaudited=True,
+                blind_verified=False,
+            )
+        )
+    async with _client(factory) as client:
+        for i in range(1, 6):
+            await _create(client, prompt=f"word{i}")
+        await _create(client, subject="语文", prompt="默写一则")
+
+        page1 = (
+            await client.get("/api/recitations", params={"limit": 2, "offset": 0})
+        ).json()
+        page2 = (
+            await client.get("/api/recitations", params={"limit": 2, "offset": 2})
+        ).json()
+        page3 = (
+            await client.get("/api/recitations", params={"limit": 2, "offset": 4})
+        ).json()
+        assert page1["total"] == page2["total"] == page3["total"] == 6
+        assert [item["id"] for item in page1["items"]] == [6, 5]
+        assert [item["id"] for item in page2["items"]] == [4, 3]
+        assert [item["id"] for item in page3["items"]] == [2, 1]
+
+        filtered = (
+            await client.get(
+                "/api/recitations",
+                params={"subject": "语文", "limit": 20, "offset": 0},
+            )
+        ).json()
+        assert filtered["total"] == 1
+        assert filtered["items"][0]["prompt"] == "默写一则"
+
+        miss = (
+            await client.get(
+                "/api/recitations",
+                params={"subject": "不存在的学科", "limit": 20},
+            )
+        ).json()
+        assert miss["total"] == 0
+        assert miss["items"] == []

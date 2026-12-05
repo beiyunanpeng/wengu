@@ -986,10 +986,18 @@ export function dictationAudioUrl(sheetId: number): string {
 
 export function listDictationSheets(
   status?: DictationSheetStatus,
+  subject?: string,
 ): Promise<DictationSheetListResponse> {
-  const query = status ? `?status=${status}` : "";
+  const params = new URLSearchParams();
+  if (status) {
+    params.set("status", status);
+  }
+  if (subject) {
+    params.set("subject", subject);
+  }
+  const query = params.toString();
   return apiRequest<DictationSheetListResponse>(
-    `/api/recitations/sheets${query}`,
+    `/api/recitations/sheets${query ? `?${query}` : ""}`,
   );
 }
 

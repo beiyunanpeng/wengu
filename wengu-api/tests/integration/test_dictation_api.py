@@ -1009,3 +1009,68 @@ def test_0025_audio_ref_ddl_up_down_up_is_self_consistent(tmp_path) -> None:
     command.downgrade(config, "0024_dictation_sheets")
     command.upgrade(config, "head")
     assert _master_ddl(db_path, involved) == before
+
+
+@pytest.mark.integration
+async def test_sheet_list_filters_by_subject(tmp_path) -> None:
+    """P8-12：默写卷列表 subject 等值过滤，与 status AND 并存。"""
+
+    factory = _migrated(tmp_path)
+    async with factory() as session, session.begin():
+        session.add(
+            KnowledgeSeed(
+                id="p8s_math",
+                subject="数学",
+                name="数学",
+                unaudited=True,
+                blind_verified=False,
+            )
+        )
+    async with _client(factory) as client:
+        english = await _create(client, "abandon")
+        math = await _create(client, "有理数", subject="数学")
+        english_sheet = await _sheet(client, [english["id"]])
+        math_sheet = await _sheet(client, [math["id"]])
+
+        all_sheets = await client.get("/api/recitations/sheets")
+        assert all_sheets.json()["total"] == 2
+
+        english_list = await client.get(
+            "/api/recitations/sheets", params={"subject": "英语"}
+        )
+        assert [s["id"] for s in english_list.json()["items"]] == [
+            english_sheet["sheet"]["id"]
+        ]
+
+        math_list = await client.get(
+            "/api/recitations/sheets", params={"subject": "数学"}
+        )
+        assert [s["id"] for s in math_list.json()["items"]] == [
+            math_sheet["sheet"]["id"]
+        ]
+
+        miss = await client.get(
+            "/api/recitations/sheets", params={"subject": "不存在的学科"}
+        )
+        assert miss.json()["total"] == 0
+        assert miss.json()["items"] == []
+
+        # subject + status 组合：回录英语卷后，open+英语 为空、recorded+英语 命中
+        await _record(
+            client,
+            english_sheet["sheet"]["id"],
+            [{"item_id": english["id"], "verdict": "remembered"}],
+            reviewed_on=BASE,
+        )
+        open_english = await client.get(
+            "/api/recitations/sheets",
+            params={"subject": "英语", "status": "open"},
+        )
+        assert open_english.json()["total"] == 0
+        recorded_english = await client.get(
+            "/api/recitations/sheets",
+            params={"subject": "英语", "status": "recorded"},
+        )
+        assert [s["id"] for s in recorded_english.json()["items"]] == [
+            english_sheet["sheet"]["id"]
+        ]
