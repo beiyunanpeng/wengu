@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-13 家长维护归位：背诵手填/灌库/组卷迁 ParentPage（纯前端 UI 搬迁；零迁移；零后端门禁改动）**（2026-12-05，交付分支 `feat/p8-13-parent-maintenance`，基线 `d5d400f`；**PR→SHA 锚点待合并后回填**）：
+- **P8-13 家长维护归位：背诵手填/灌库/组卷迁 ParentPage（纯前端 UI 搬迁；零迁移；零后端门禁改动）**（2026-12-05，交付分支 `feat/p8-13-parent-maintenance`，基线 `d5d400f`；**PR #103 → main `d8b19ae`**（squash；交付 `0702e48`；CI 三 job 全绿 api 5m4s / web 24s / transcribe 6s，日志实取 api **1090 passed in 277.38s**、web **143/0**））：
   背诵维护此前与孩子复习混在 RecitationsPage。按 D09=A 与决策人 **A 三区**裁定：R1 ParentPage 扩为三区
   （`unlocked` 三元式门控内）——背诵维护（手填/批量导入/候选抽词/条目状态/条目表 20 页+学科筛选）、默写卷
   （组卷/回录/sheets 学科筛选）、练习记录清理（现状保留）；R2 RecitationsPage 仅留到期复习自评卡片流

@@ -7413,3 +7413,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   `.scratch-p813/shots/`；真机观感并入人工验收六单并一。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；白名单
   9→10 的裁定请一并入留痕。
+
+
+### P8-13 合并留痕（2026-12-05，审核方）
+
+- **PR #103 → main `d8b19ae`**（squash；交付 `0702e48`；基线 `d5d400f`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。
+- CI 三 job 全绿：api 5m4s / web 24s / transcribe 6s；日志本体实取 api **1090 passed in 277.38s**（后端零门禁改动 + 全量无红，坐实本机 test_dashboard_and_streak_include_recitation 红系 config 污染、CI 干净环境全绿）、web job **tests 143 / fail 0**。
+- 审核方独立复验（不采信自报）：**后端 app/ 零命中**（recitations/dictation/imports 都不在 diff，门禁不变，P8-13 红线）；迁移完整性双向——RecitationsPage 维护函数（addItem/runImport/addSelectedCandidates/generateSheet/submitRecording）零命中、复习保留（due?.items.map + mark + 「已移至家长区」），ParentPage 三区 `unlocked &&` 门控 + RecitationMaintenance 承接 + SeedVocabPanel 随迁 + 空态双态；test_subject_source.py 映射 `RecitationsPage:[66]`→`ParentPage:[56]`（IMPORT_SUBJECTS 数组随迁、内容未变），守卫 25 passed 证钉住；parentPage.test.ts 断言 `async function` 定义形态（不被调用点同名子串掩蔽）+ test5 双向不重复；node --test 143/0、tsc 0、ruff 全仓绿、守卫 25；换靶 ParentPage 定义改名 → test2 迁入完整 + test5 不重复双红（定义形态断言有牙），git checkout/edit 字节还原 diff 0。
+- **第 63 次审核方缺陷登记 §7 第 46 条**：TICKETS 4866「含迁移的票」误列 P8-13/14（实为 UI 搬迁零迁移、门禁已在），文档内部矛盾，已于 `d5d400f` 纠正 4866。
+- **第 64 次审核方缺陷登记 §7 第 47 条（连续复发）**：P8-13 卡面白名单再次漏预 test_subject_source.py（IMPORT_SUBJECTS 数组随迁致守卫映射连带）——P8-12 第 62 次刚记漏同一文件、P8-13 再漏。已固化「凡碰含学科字面数组的页面必先 grep test_subject_source 映射并预纳入白名单」进审核方取证步骤。白名单实际构成 = 卡面 9 + test_subject_source.py（顶上第10），核实数组内容未变后追认（渠道纪律第七例）。
+- 施工疏漏连续第二票（0702e48 误落本地 main，已移到 feat 头、本地/远端 main 均 d5d400f 未污染）：非审核方缺陷，反馈决策人要求施工方「开工先建分支」入检查表。
+- 部署：本票纯前端（后端零改动），合并后只需重建 bundle；与 P8-9/10/11/12 一并载最新 main `d8b19ae` 部署。
