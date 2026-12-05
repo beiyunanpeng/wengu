@@ -7371,3 +7371,12 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   存工作区外 `.scratch-p812/shots/`；真机观感并入人工验收六单并一。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；白名单
   12+1 的裁定请一并入留痕。
+
+
+### P8-12 合并留痕（2026-12-05，审核方）
+
+- **PR #102 → main `cbeebbc`**（squash；交付 `0fdf181`；基线 `b3b5ac4`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。
+- CI 三 job 全绿：api 5m42s / web 25s / transcribe 8s；日志本体实取 api **1090 passed in 315.21s**（1088+2 新用例，证 sheets subject/背诵分页后端改动未破坏其他；本机 test_dashboard_and_streak_include_recitation 红系 config 污染，CI 干净环境全绿坐实）、web job **tests 142 / fail 0**。
+- 审核方独立复验（不采信自报）：后端改动面仅 recitations.py+dictation.py+test_dictation_api+test_recitations_api+test_subject_source，migrations/requirements 零碰、presentation 零变动（预先纳入核验成立）；后端 `list_dictation_sheets`+`list_sheets` 对 `DictationSheet.subject` 等值过滤 stmt+count_stmt 双带（total 正确）、零迁移；前端 `listDictationSheets` 函数体内 params.set subject + RecitationsPage 背诵条目表 PAGE_SIZE=20+Pagination、activePool（limit200 active）独立供给组卷池防分页毁组卷、到期复习 `due?.items.map` Card + 记得/没记住保留（A 护栏）、useSubjects 计数==2、已选态清空结构正则、空态双态；recitationsPage.test.ts 断言特异性强；node --test 142/0、tsc 0、ruff 全仓绿、守卫 25 passed；换靶 删后端 subject→test_sheet_list_filters_by_subject 红、自评 forgot 改坏→A 护栏红，字节还原 diff 0。
+- **第 62 次审核方缺陷登记 §7 第 45 条**：卡面白名单漏预 test_subject_source.py 连带（背诵表 PAGE_SIZE 插入致 RecitationsPage 学科数组行号 65→66），第 28/30/33/52/54 次「必改清单漏连带」同族，施工方经决策人裁定补入。白名单实际构成 = 卡面 11（presentation 零变动）+ test_subject_source.py（连带顶上），核实数组内容未变后追认（渠道纪律第六例）。
+- 部署：本票含后端改动（list_dictation_sheets/list_sheets 补 subject），合并后需重启后端 + 重建 bundle；与 P8-9/P8-10/P8-11 一并载最新 main `cbeebbc` 部署。

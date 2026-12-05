@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-12 背诵列表（P1/RecitationsPage）+ 默写卷按学科（P8）落地（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-12-recitation-dictation-list`，基线 `b3b5ac4`；**PR→SHA 锚点待合并后回填**）：
+- **P8-12 背诵列表（P1/RecitationsPage）+ 默写卷按学科（P8）落地（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-12-recitation-dictation-list`，基线 `b3b5ac4`；**PR #102 → main `cbeebbc`**（squash；交付 `0fdf181`；CI 三 job 全绿 api 5m42s / web 25s / transcribe 8s，日志实取 api **1090 passed in 315.21s**、web **142/0**））：
   背诵页四区块此前：条目表 limit 200 一次取、无分页/学科筛选；默写卷列表无学科参数（P1/P8）。
   按 `docs/frontend-list-spec.md` §六 P8-12 + 决策人裁定 **A 形态**落地：R1 后端 `list_dictation_sheets` +
   `list_sheets` 加 `subject`（sheet.subject 等值、与 status AND）+ 用例（命中/不命中/组合）；R2 前端
