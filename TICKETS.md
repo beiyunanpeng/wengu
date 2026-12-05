@@ -5725,6 +5725,52 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **禁止**：改后端（本票零后端，参数已全）；删「导出打印」PDF 跳转；导出无 PII 提醒；is_correct null 默认判对/answer_text null 摆空列；误改打印域；迁移；新依赖；skip/xfail。
 
 
+### P8-12 背诵列表（P1/RecitationsPage）+ 默写卷按学科（P8）落地（含后端改动；零迁移；批次 2）
+
+- **状态**：待落盘出卡（2026-12-05）。
+- **需求出处**：票表 `P8-9…12` 第四张；规范 `docs/frontend-list-spec.md` §六 P8-12 + §2.4/2.5/2.6；§五 P1/P8 现状。形态经决策人裁定 = **A：交互页（到期复习自评）保留卡片流，仅浏览型表加列头/分页**（同 P8-10 核对页不毁功能原则）。
+- **依赖**：P8-1/P8-4/P8-8/P8-9/P8-11。**迁移：零**。
+- **盘上实读（2026-12-05 审核方实取；投单时施工方须复取）**：
+  ① P1/P8 均在 `RecitationsPage.tsx`（1284 行）四区块：到期复习列表 `due?.items.map` Card（521，带记得/没记住自评）、背诵条目管理表 `<Table>`（913，已有「学科」列）、候选词勾选入库表（784，selectedWords 已选态先例）、默写卷 sheets 表（1086，已有「学科」列，`listDictationSheets("open")` 367 无 subject）。
+  ② `listRecitations({limit:200})`（139）**无 offset、无 Pagination**；RecitationFilters（endpoints 831）subject/status/limit/offset 全。
+  ③ 后端 `get_recitations`（recitations.py:408）subject/status/limit/offset 全；`list_dictation_sheets`（520）status/limit/offset、**无 subject**；service `list_sheets`（dictation.py:223）同缺；sheet 有 subject 字段（PrintDictationSheetPage:101 `detail.sheet.subject` 印证；1067 同科约束已在）。
+  ④ 后端测试落点（ls 实确认存在）：`test_recitations_api.py`、`test_dictation_api.py`；前端无 recitationsPage.test.ts（新建）。
+  ⑤ 基线：后端 1088、前端 136/0、tsc 0、ruff 绿、守卫 25、main `71d6bfd`。
+- **口径裁定（A 形态，不重开 D07/D08）**：
+  R1 P8 默写卷按学科：后端 `list_dictation_sheets` + service `list_sheets` 加 `subject`（对 sheet.subject 等值过滤），与 status AND 并存；前端 `listDictationSheets` 加 subject 参数 + sheets 区加学科筛选下拉（复用 useSubjects）。零迁移。
+  R2 P1 背诵条目管理表（913）：加 `PAGE_SIZE = 20` 字面 + Pagination + limit/offset（现 limit200 一次取）；学科筛选复用 useSubjects + 后端 subject（已在）。
+  R3 P1 到期复习列表（521）：**保留卡片流**（选 A，自评交互页不表格化），登记为规范 §2.1 浏览表格化的适用例外。
+  R4 已选态沿用：候选词区 selectedWords「入库选中的 N 个词」「清空勾选」保留（规范 §2.6 先例源），不重写。
+  R5 空态双态（§2.4）：背诵条目表/sheets 表各「没有匹配的…」/「还没有…」。
+  R6 presentation.test.ts 因 RecitationsPage 改动机械连带，**预先纳入白名单**（按显示内容零删核实）。
+- **任务**：A) 后端 R1 + test_dictation_api subject 用例 + test_recitations_api 分页/学科用例；B) 前端 R1–R5（RecitationsPage 分页/学科复用/sheets 学科筛选/已选态沿用/空态）+ endpoints listDictationSheets 加 subject；C) 新建 recitationsPage.test.ts；D) 治理留痕四件。
+- **DoD（运行态证据；每条附「因不 X 而红」靶）**：
+  1. 后端改动面：仅 `recitations.py`+`services/dictation.py`+`test_recitations_api.py`+`test_dictation_api.py` 变，`migrations/**`/`requirements.txt` 零碰；后端全量 = 1088 + 新增用例数（实取）。
+  2. P8 sheets 按学科：`list_dictation_sheets`+`list_sheets` 含 subject 等值过滤；test 覆盖 subject 命中/不命中/subject+status 组合（靶：删 subject → 红；subject 未进过滤 → 不命中用例红）。
+  3. P1 背诵表分页：`PAGE_SIZE = 20` 字面 + Pagination + offset（靶：留 limit200 无分页 → 红；删 Pagination → 红）。
+  4. P1 到期复习保留卡片流：`due?.items.map` Card 渲染 + 记得/没记住按钮存在（靶：被改成表格/删自评按钮 → 红，A 形态护栏）。
+  5. 已选态沿用：selectedWords +「入库选中的 N 个词」+「清空勾选」保留（靶：删清空 → 红）。
+  6. 学科筛选复用：sheets 区 + 背诵表用 useSubjects（禁另建学科清单，§G6/I1 红线）。
+  7. 空态双态（背诵表/sheets 表）。
+  8. presentation 分布表连带更新，核实显示内容零删（RecitationsPage 卡片/表未删条目渲染）。
+  9. 前端 recitationsPage.test.ts 新建覆盖分页/学科/已选态/sheets学科；node --test 136 + 新增数、tsc 0、ruff 全仓绿、守卫 25。
+  10. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 「审核方需复核的点」+ CDP/真机截图（背诵表分页/sheets 学科筛选/到期复习卡片流保留/已选态/空态双态）。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 删后端 sheets subject | 红 | R1 + DoD2 |
+  | 2 | subject 未进 list_sheets 过滤 | 红 | R1 + DoD2 |
+  | 3 | 背诵表留 limit200 无分页 | 红 | R2 + DoD3 |
+  | 4 | 删 Pagination | 红 | R2 + DoD3 |
+  | 5 | 到期复习改表格/删自评按钮 | 红 | R3 + DoD4（A 形态护栏） |
+  | 6 | 删已选态「清空」 | 红 | R4 + DoD5 |
+  | 7 | sheets/背诵表另建学科清单 | 红 | R6 + DoD6（违 §G6 单一真源） |
+  | 8 | 〔不列靶〕卡片流观感/大字档叠加 | — | ③ 兜底：截图人工验收 |
+- **必改清单（含连带，presentation 预先纳入）**：`wengu-api/app/api/recitations.py`、`wengu-api/app/services/dictation.py`、`wengu-api/tests/integration/test_recitations_api.py`、`wengu-api/tests/integration/test_dictation_api.py`、`wengu-web/src/api/endpoints.ts`、`wengu-web/src/pages/RecitationsPage.tsx`、`wengu-web/tests/recitationsPage.test.ts`（新）、`wengu-web/tests/presentation.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`（白名单 12 文件）。
+  **明确不改**：`migrations/**`、`requirements.txt`、`print.css`、`PrintDictationSheetPage.tsx`（默写卷打印页，打印域豁免）、`dictationPrint.ts`、`frontend-typography.md`、`frontend-list-spec.md`、到期复习卡片流（A 形态保留）。
+- **禁止**：把 P1 到期复习自评列表表格化（选 A 保留卡片流，毁自评交互）；另建学科清单（复用 useSubjects）；limit200 一次性取数残留；PAGE_SIZE 反算；删已选态「清空」；误改默写卷打印页/打印域；迁移；新依赖；skip/xfail。
+
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。

@@ -7337,3 +7337,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 审核方独立复验（不采信自报）：**零后端改动红线**——wengu-api/**、migrations/**、requirements.txt、print.css、PrintMistakesPage 零命中（diff 实取）；范围 9 文件=白名单 8 + presentation.test.ts 裁定扩面；N1 MistakesPage 卡片→表格列头 LIST_COLUMNS 6列 + CSV 导出 BOM/CRLF + limit200 分页拉全量 + PII Alert 同 BackupPage:125 + 保留「导出打印」PDF 跳转（buildPrintMistakesQuery）；S3 RecordsPage attempts 5列**不摆作答空列**（`!includes("作答")` 守 §三坑1）+ practice 6列含作答 + Td 计数==11 + 双导出计数==2 + 未判态结构正则（null if 块内渲染「未判」，不匹配 CSV 三元助手同名串）；mistakesPage.test.ts（新）+ recordsPage.test.ts（扩展）断言特异性强；node --test 136/0、tsc 0、ruff 全仓绿、守卫 docs+EOL+subject 25 passed；换靶 attempts 加「作答」列 → 「S3 双列表列头」测试红（deepEqual+!includes+Td计数三重抓），git checkout/edit 字节还原 diff 0。
 - **白名单 8→9 扩面裁定追认入留痕 §7 第 44 条**（渠道纪律第五例，非缺陷）：presentation.test.ts 因两页表格化机械连带（sm148→155/sub103→100/compact-sm63→66/md7→9，余五档不变），核实显示内容零删后追认。S3 attempts 空态单态（无筛选控件、固定 source=system_quiz）系合理如实上报、非缺陷。
 - 部署：本票纯前端，合并后只需重建 bundle；与 P8-9/P8-10 后端改动一并在 P8-12 合并后部署载最新 main。
+
+
+### P8-12 投单（2026-12-05 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-1/P8-4/P8-8/P8-9/P8-11 已合并。零迁移。形态=A（到期复习自评保留卡片流，浏览表加列头/分页，决策人裁定）。
+【任务】A) 后端 list_dictation_sheets+list_sheets 加 subject（sheet.subject 过滤）+ test_dictation_api subject 用例 + test_recitations_api 分页/学科用例；B) 前端 listDictationSheets.subject + RecitationsPage（背诵条目表20分页+学科复用、sheets区学科筛选、到期复习卡片流保留、已选态沿用、空态双态）；C) 新建 recitationsPage.test.ts；D) 治理留痕四件。
+【DoD】1. 后端仅 recitations.py+dictation.py+两测试变、migrations/requirements 零碰、后端1088+新增；2. sheets subject 命中/不命中/组合（删subject或不进过滤→红）；3. 背诵表 PAGE_SIZE=20+Pagination（留limit200/删→红）；4. 到期复习卡片流保留+记得/没记住按钮存在（改表格/删按钮→红，A护栏）；5. 已选态 selectedWords+清空保留（删清空→红）；6. 学科复用 useSubjects 禁另建清单；7. 空态双态；8. presentation 连带预先纳入核实零删；9. recitationsPage.test.ts 新建、前端136+新增、tsc0、ruff绿、守卫25；10. LF/UTF-8/无BOM+截图。
+【蕴含表】删sheets subject/不进过滤/背诵表留200/删Pagination/到期复习改表格删自评/删清空/另建学科清单 → 各自红；卡片流观感不列靶人工验收。
+【必改清单】wengu-api/app/api/recitations.py、wengu-api/app/services/dictation.py、wengu-api/tests/integration/test_recitations_api.py、wengu-api/tests/integration/test_dictation_api.py、wengu-web/src/api/endpoints.ts、wengu-web/src/pages/RecitationsPage.tsx、wengu-web/tests/recitationsPage.test.ts、wengu-web/tests/presentation.test.ts、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（白名单12文件，presentation预先纳入）。明确不改：migrations/requirements/print.css/PrintDictationSheetPage/dictationPrint/typography/list-spec/到期复习卡片流。
+【禁止】P1到期复习自评表格化（毁自评，选A）；另建学科清单；limit200残留；PAGE_SIZE反算；删已选态清空；误改默写卷打印页；迁移；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-12-recitation-dictation-list origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 12 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
