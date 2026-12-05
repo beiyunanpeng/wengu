@@ -7293,3 +7293,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **第 61 次审核方缺陷登记 §7 第 43 条**：P8-10 卡面 §五⑤「find 无 intake/import 测试文件」失实——test_intake_api.py/test_imports_api.py 均存在，find 误判未 ls 二次确认。
 - **白名单 11→12 扩面裁定追认入留痕**（§7 第 32 条渠道纪律第四例）：presentation.test.ts 因双层化机械连带（sm145→148/xs27→28/compact-sm60→63，余六档不变），审核方核实回显零删后追认。json_extract SQL 层过滤方案认可（优于 Python 侧，total/offset 正确）。
 - 环境记录：合并链首推 feat 分支时遇 DevSidecar 系统级断（SSH 22 + HTTPS API 全断，宿主侧亦断），只读诊断确认后未刷重试；用户令「再试」时通道恢复，续跑推分支→PR→CI→squash 全链。gh push/PR/merge 走宿主；本地 main 同步走宿主 `git reset --hard origin/main`。**合并后需重建 bundle + 重启后端**（imports.py/intake.py 加 subject/q、IntakePage 双层化，§7 第 37 条双查版本）；与 P8-9 后端改动一并部署。
+
+
+### P8-11 投单（2026-12-05 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-1/P8-4/P8-8/P8-9 已合并。零后端改动、零迁移。
+【任务】A) N1 MistakesPage 卡片→表格列头 + 新增「导出当前筛选全部」CSV+PII（保留「导出打印」PDF 跳转，两按钮并存）；B) S3 RecordsPage attempts+practice 双列表各表格列头 + 各加 CSV 导出+PII + 未判态回归；C) 新建 mistakesPage.test.ts + 扩展 recordsPage.test.ts；D) 治理留痕四件。
+【DoD】1. 零后端改动面 wengu-api/** diff 全空、migrations/requirements 零碰、后端 1088 不变、前端 126+新增、tsc 0、ruff 绿、守卫 25；2. N1 列头 LIST_COLUMNS+单元格数一致+排序键；3. N1 CSV 导出 BOM/CRLF + PII Alert 同 BackupPage:125 + 保留导出打印；4. S3 双列表列头+导出+PII；5. 未判态 CorrectnessBadge null→「未判」断言 + answer_text null 不摆空列；6. PAGE_SIZE=20+Pagination 保持；7. 空态双态；8. presentation 若连带按扩面裁定；9. LF/UTF-8/无 BOM+截图。
+【蕴含表】删N1列头/删N1 PII/删导出打印/删S3导出/is_correct null判对/PAGE_SIZE改/误改后端 → 各自红；观感不列靶人工验收。
+【必改清单】wengu-web/src/pages/MistakesPage.tsx、wengu-web/src/pages/RecordsPage.tsx、wengu-web/tests/mistakesPage.test.ts（新）、wengu-web/tests/recordsPage.test.ts、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（白名单 8 文件，presentation 若连带追加）。明确不改：wengu-api/**、migrations/requirements/print.css/PrintMistakesPage/typography/list-spec/CategoryPicker 语义。
+【禁止】改后端（参数已全）；删导出打印 PDF；导出无 PII；is_correct null 判对/answer_text null 摆空列；误改打印域；迁移；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-11-mistakes-records-list origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 8 文件，presentation 若连带追加）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。

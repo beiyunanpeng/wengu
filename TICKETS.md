@@ -5680,6 +5680,51 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **禁止**：表格化毁掉三列并排回显（核对功能必须保留，A 形态核心）；q 替换考点筛选；limit 50 残留；PAGE_SIZE 反算；改 normalized 存储/加迁移；越界导出；迁移；新依赖；skip/xfail。
 
 
+### P8-11 错题本（N1/MistakesPage）+ 练习记录（S3/RecordsPage）列表化落地（纯前端；零后端改动；零迁移；批次 2）
+
+- **状态**：待落盘出卡（2026-12-05）。
+- **需求出处**：票表 `P8-9…12` 第三张；规范 `docs/frontend-list-spec.md` §六 P8-11 + §2.1/2.4/2.5/§四/§三；§五 N1/S3 现状。
+- **依赖**：P8-1/P8-4/P8-8/P8-9（CSV 导出范式）。**迁移：零；后端：零改动**。
+- **盘上实读（2026-12-05 审核方实取；投单时施工方须复取）**：
+  ① 后端 `list_mistakes_endpoint`（`wengu-api/app/api/mistakes.py:295`）参数 status/category_id/concept_id/error_cause/subject/q/mastery_state/limit/offset —— **全（含 subject/q），N1 无需补后端参数**。
+  ② 后端 `list_attempts`（`attempts.py:63` source/mistake_id/limit/offset）+ `list_practice`（`practice.py:353`）—— S3 后端参数在。
+  ③ `MistakesPage.tsx`：PAGE_SIZE=20（35）、Pagination（10）、offset（52）、subject/q/CategoryPicker 筛选在（136-140/299）、卡片流 Group（219/244/288，无 Table）、「导出打印」= `navigate(/print/mistakes)` PDF 打印跳转（261，**非 CSV 导出**）。
+  ④ `RecordsPage.tsx`：PAGE_SIZE=20（23）、**双列表** attempts（listAttempts）+ practice（listPractice）各 Pagination（246/356）、`CorrectnessBadge correct:boolean|null`「未判」（59/63/204/326）、answer_text 条件渲染（226-227）、卡片流、**无 CSV 导出**。
+  ⑤ 测试落点：前端 `recordsPage.test.ts` 存在、`mistakesPage.test.ts` 无（新建）；后端 P8-11 零改动不补测。基线：后端 1088、前端 126/0、tsc 0、ruff 绿、守卫 25、main `4514681`。
+- **口径裁定（按规范 §六，不重开 D07/D08；决策人 2026-12-05 按推荐裁定）**：
+  R1 N1 MistakesPage 卡片→表格行 + 列头（`LIST_COLUMNS` 字面 + 排序键声明），PAGE_SIZE=20/Pagination 保持。
+  R2 N1 新增「导出当前筛选全部」CSV（客户端分页拉全量 limit≤200 循环、UTF-8 BOM/CRLF）+ PII Alert 复用 `BackupPage.tsx:125` 句式；**保留「导出打印」PDF 跳转**（用途不同，两按钮并存）。
+  R3 S3 RecordsPage attempts + practice **双列表各**改表格行 + 列头 + 各新增「导出当前筛选全部」CSV + PII Alert（同 R2 范式）。
+  R4 未判态回归：`CorrectnessBadge` is_correct null→「未判」保留并加断言；answer_text null 不摆空列（§三坑1）回归。
+  R5 空态双态（§2.4）：N1/S3 各「没有匹配的…」/「还没有…」。
+  R6 零后端改动、零迁移、零新端点（导出全在客户端）。
+- **任务**：A) 前端 N1/S3 表格化 + CSV 导出+PII + 未判态/空态；B) 新建 mistakesPage.test.ts + 扩展 recordsPage.test.ts；C) 治理留痕四件（presentation 若连带按裁定追加）。
+- **DoD（运行态证据；每条附「因不 X 而红」靶）**：
+  1. **零后端改动面**：`wengu-api/**` diff 全空、`migrations/**`/`requirements.txt` 零碰；后端全量 **1088 不变**；前端 126 + 新增数（实取）、tsc 0、ruff 全仓绿、守卫 25 不受牵连。
+  2. N1 列头：`LIST_COLUMNS` 字面集合 + `<Table.Td>` 数==列头数 + 排序键（靶：列头缺项/不符 → 红）。
+  3. N1 导出：CSV Blob+BOM+CRLF + PII Alert 含「请勿上传到任何外部服务」+ 保留「导出打印」（靶：删 PII/删打印跳转 → 红）。
+  4. S3 双列表列头 + CSV 导出+PII（attempt 与 practice 各断言）。
+  5. 未判态回归：`CorrectnessBadge` null→「未判」断言 + answer_text null 不摆空列（靶：null 默认判对/摆空列 → 红）。
+  6. PAGE_SIZE=20 字面 + Pagination 存在（现状有、保持；靶：改值/删 → 红）。
+  7. 空态双态（N1/S3）。
+  8. presentation 分布表若因两页表格化连带，按 P8-9/P8-10 扩面裁定流程回审核方确认。
+  9. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 「审核方需复核的点」+ CDP/真机截图（N1/S3 表格列头/导出PII/未判态/空态双态）。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 删 N1 列头集合 | 红 | R1 + DoD2 |
+  | 2 | 删 N1 PII 提醒 | 红 | R2 + DoD3 |
+  | 3 | 删 N1 导出打印跳转 | 红 | R2 + DoD3 |
+  | 4 | 删 S3 导出/PII | 红 | R3 + DoD4 |
+  | 5 | is_correct null 判对/摆空列 | 红 | R4 + DoD5 |
+  | 6 | PAGE_SIZE 改值/删 Pagination | 红 | R5 + DoD6 |
+  | 7 | 误改后端 | 红 | R6 + DoD1（wengu-api diff 须空） |
+  | 8 | 〔不列靶〕表格观感/大字档叠加 | — | ③ 兜底：截图人工验收 |
+- **必改清单（含连带）**：`wengu-web/src/pages/MistakesPage.tsx`、`wengu-web/src/pages/RecordsPage.tsx`、`wengu-web/tests/mistakesPage.test.ts`（新）、`wengu-web/tests/recordsPage.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。presentation.test.ts 若连带按裁定追加。
+  **明确不改**：`wengu-api/**`（零后端）、`migrations/**`、`requirements.txt`、`print.css`、`PrintMistakesPage.tsx`（打印域）、`frontend-typography.md`、`frontend-list-spec.md`、CategoryPicker 语义。
+- **禁止**：改后端（本票零后端，参数已全）；删「导出打印」PDF 跳转；导出无 PII 提醒；is_correct null 默认判对/answer_text null 摆空列；误改打印域；迁移；新依赖；skip/xfail。
+
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。
