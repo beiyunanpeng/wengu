@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-32 背诵 due 分科参数（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-32-recitation-due-subject`，基线 `ed6a0b7`；**PR→SHA 锚点待合并后回填**）：
+- **P8-32 背诵 due 分科参数（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-32-recitation-due-subject`，基线 `ed6a0b7`；**PR #106 → main `5ffd637`**（squash；交付 `dedf554`；CI 三 job 全绿 api 5m55s / web 29s / transcribe 6s，日志实取 api **1091 passed in 325.73s**、web **151/0**））：
   `/api/recitations/due` 此前无学科参数。R1 端点加 `subject`（max_length 80）透传；R2 `due_items` 按
   `RecitationItem.subject` 等值过滤（due_total 按筛后计；零迁移、`list_recitations` 零碰）；R3 前端
   `getDueRecitations(today, subject)`；R4 孩子页到期复习「按学科筛选」Select（useSubjects）→ 收窄卡片流。

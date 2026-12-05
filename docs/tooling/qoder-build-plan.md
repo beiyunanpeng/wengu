@@ -7520,3 +7520,13 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - DoD 截图：两张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8165 + vite 5174，未触在线服务）：
   全部学科「今日到期 3 条」、选英语「2 条」且进度 0/5 不变；存工作区外 `.scratch-p832/shots/`。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-32 合并留痕（2026-12-05，审核方）
+
+- **PR #106 → main `5ffd637`**（squash；交付 `dedf554`；基线 `ed6a0b7`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。第 3 批含后端票。
+- CI 三 job 全绿：api 5m55s / web 29s / transcribe 6s；日志实取 api **1091 passed in 325.73s**（含新 subject 用例、干净环境无 config 污染红）、web **151/0**。
+- 审核方独立复验：后端改动面严格限于 due 端点 + due_items + 测试（list_recitations 零碰）、migrations/requirements diff 0；due_items keyword-only subject + `if subject is not None and subject.strip(): stmt.where(RecitationItem.subject == subject.strip())` 等值+strip、due_total 筛后、遍历/状态逻辑不变（纯 SELECT 过滤不写库不改排期）；端点加 subject Query 透传；前端 getDueRecitations query + RecitationsPage dueSubject/Select/effect/空态双文案、goal 取全局 dashboard；node --test 151/0、tsc 0、ruff 全仓绿、守卫 25；后端定向 test_recitations_api 10 passed + 1 failed=test_dashboard_and_streak_include_recitation（main 对照坐实既有 config 污染非本票，CI 全量 1091 无红）；自造换靶过滤方向 ==→!= → test_due_subject_filter_counts_and_literals 红（筛后 items subject 逐条断言有牙）字节还原 diff 0；presentation 零连带。
+- **纯筛选边界登记 §7 第 51 条（非缺陷）**：due_total 筛后 + goal 全局并存、subject 仅等值匹配（口径同 P8-12）。
+- **无新审核方卡面缺陷**：卡假设投单前已主动复核（due_items 可加 subject 过滤、RecitationDueItem.item 带 subject），施工与卡一致，未复现 P8-17 R5 式臆断。
+- 部署：本票含后端改动，合并后跑 deploy-local.ps1（重启后端载新 due_items subject 过滤）+ 重建 bundle；载最新 main `5ffd637` 部署。

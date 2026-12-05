@@ -5888,7 +5888,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-32 背诵 due 分科参数（含后端改动；零迁移；批次 3）
 
-- **状态**：**已交付待审**（2026-12-05 交付分支 `feat/p8-32-recitation-due-subject`，基线 `ed6a0b7` 实取复核；**PR→SHA 锚点待合并后回填**。实跑：后端全量 1091（1090+1）、前端 151/0、tsc 0、ruff 绿、守卫 25；靶 1/2/3 各自见红；进度 goal 仍全局、due_total 筛后（按票面边界）。投单块见 `docs/tooling/qoder-build-plan.md` 末尾，交付补记见该文件末尾追加段）。
+- **状态**：**已合并**（2026-12-05 出卡落盘、投单、交付后审核方独立验收通过并合并：**PR #106 → main `5ffd637`**（squash；交付 `dedf554`；基线 `ed6a0b7`；无审核方折入）。实跑：后端全量 1091（1090+1）、前端 151/0、tsc 0、ruff 绿、守卫 25；靶 1/2/3 各自见红；进度 goal 仍全局、due_total 筛后（按票面边界）。投单块见 `docs/tooling/qoder-build-plan.md` 末尾，交付补记见该文件末尾追加段）。
 - **需求出处**：票表 P8-32；D29/B4 纯筛选模式；原 P8-17 票表「P1/P8（后端 subject 已有/补 due 参数）」。
 - **决策口径**：与 P8-17 同——纯筛选，选学科只收窄到期复习展示子集，不改背诵排期/掌握度/入库；`/api/recitations/due` 的姊妹端点 `list_recitations` 已支持 subject（`recitations.py:410`），本票把 subject 参数补到 `get_due_recitations`（433）。
 - **任务**：
