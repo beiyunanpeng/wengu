@@ -17,7 +17,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 import { errorMessage } from "../api/client";
 import {
@@ -503,6 +503,13 @@ const COLUMN_WIDTHS: Partial<
   校验状态: "12%",
   状态: "8%",
   操作: 120,
+};
+
+// D10=A：只对操作列 sticky（行尾固定），标题与其余列随滚动走。
+const STICKY_OPERATION: CSSProperties = {
+  position: "sticky",
+  right: 0,
+  backgroundColor: "var(--mantine-color-body)",
 };
 
 function csvCell(value: string): string {
@@ -991,7 +998,14 @@ function BankItemsBoard({
                   {LIST_COLUMNS.map((column) => (
                     <Table.Th
                       key={column}
-                      style={{ width: COLUMN_WIDTHS[column] }}
+                      style={
+                        column === "操作"
+                          ? {
+                              width: COLUMN_WIDTHS[column],
+                              ...STICKY_OPERATION,
+                            }
+                          : { width: COLUMN_WIDTHS[column] }
+                      }
                     >
                       {column}
                     </Table.Th>
@@ -1085,7 +1099,7 @@ function BankItemsBoard({
                         )}
                       </Stack>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td style={STICKY_OPERATION}>
                       <Group gap="xs" wrap="nowrap">
                         <Button
                           size="compact-sm"

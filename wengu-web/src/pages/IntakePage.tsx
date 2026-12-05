@@ -16,7 +16,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
@@ -42,6 +42,12 @@ const PAGE_SIZE = 20;
 // 队列列头唯一真源：表头与行单元格都由 LIST_COLUMNS 派生（intakePage.test 静态断言两侧一致）。
 // 排序键：草稿 id 倒序（后端 ORDER BY id DESC）；列头不提供点击排序。
 const LIST_COLUMNS = ["草稿", "学科", "题目（卷面原文）", "出处", "操作"] as const;
+// D10=A：只对操作列 sticky（行尾固定），标题与其余列随滚动走。
+const STICKY_OPERATION: CSSProperties = {
+  position: "sticky",
+  right: 0,
+  backgroundColor: "var(--mantine-color-body)",
+};
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -552,7 +558,12 @@ export default function IntakePage() {
           <Table.Thead>
             <Table.Tr>
               {LIST_COLUMNS.map((column) => (
-                <Table.Th key={column}>{column}</Table.Th>
+                <Table.Th
+                  key={column}
+                  style={column === "操作" ? STICKY_OPERATION : undefined}
+                >
+                  {column}
+                </Table.Th>
               ))}
             </Table.Tr>
           </Table.Thead>
@@ -598,7 +609,7 @@ export default function IntakePage() {
                         </Text>
                       )}
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td style={STICKY_OPERATION}>
                       <Button
                         size="compact-sm"
                         variant="light"

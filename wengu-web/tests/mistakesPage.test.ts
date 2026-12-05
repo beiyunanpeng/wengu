@@ -19,7 +19,7 @@ test("LIST_COLUMNS 列头字面集合与行单元格一致（表头由集合派�
     src.includes("{LIST_COLUMNS.map((column) => ("),
     "表头必须由 LIST_COLUMNS 派生",
   );
-  assert.equal((src.match(/<Table\.Td>/g) ?? []).length, names.length);
+  assert.equal((src.match(/<Table\.Td(?:\s+style=\{STICKY_OPERATION\})?>/g) ?? []).length, names.length);
   assert.ok(src.includes("排序键：错题 id 倒序"), "缺排序键声明");
 });
 

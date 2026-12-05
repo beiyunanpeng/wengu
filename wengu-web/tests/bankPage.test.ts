@@ -28,7 +28,7 @@ test("LIST_COLUMNS 列头字面集合与行单元格一致（表头由集合派�
     "表头必须由 LIST_COLUMNS 派生",
   );
   // 行单元格数 == 列头数：列头增删而单元格不跟随时即红。
-  assert.equal((src.match(/<Table\.Td>/g) ?? []).length, names.length);
+  assert.equal((src.match(/<Table\.Td(?:\s+style=\{STICKY_OPERATION\})?>/g) ?? []).length, names.length);
   assert.ok(src.includes("排序键：id 倒序"), "缺排序键声明");
 });
 

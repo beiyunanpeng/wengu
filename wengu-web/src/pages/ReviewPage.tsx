@@ -42,7 +42,6 @@ import type {
 } from "../api/types";
 import ExplanationSlot from "../components/ExplanationSlot";
 import MathText from "../components/MathText";
-import PomodoroTimer from "../components/PomodoroTimer";
 import QuizQuestionCard from "../components/QuizQuestionCard";
 import QuizTopicPicker from "../components/QuizTopicPicker";
 import ScheduleBrief from "../components/ScheduleBrief";
@@ -428,12 +427,6 @@ export default function ReviewPage() {
           番茄统计读取失败：{focusError}
         </Text>
       )}
-
-      {/* 挂页面级而非第一张到期卡：队列清空后进行中的轮次仍要能续走、完成或放弃。 */}
-      <PomodoroTimer
-        mistakeId={due?.items[0]?.mistake_id ?? null}
-        onRecorded={() => void loadFocus()}
-      />
 
       <Text size="sm" c="dimmed">
         到期任务：能按主考点取到同类题就考（服务端判分，计入掌握度）；

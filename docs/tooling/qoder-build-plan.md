@@ -7435,3 +7435,21 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单】wengu-web/src/AppLayout.tsx（或等价全局壳）、wengu-web/src/components/PomodoroTimer.tsx、wengu-web/src/pages/ReviewPage.tsx、各列表页(BankPage/MistakesPage/RecordsPage/IntakePage/RecitationsPage/ParentPage 操作列sticky)、wengu-web/tests/(sticky/全局番茄钟断言)、wengu-web/tests/presentation.test.ts、wengu-api/tests/unit/test_subject_source.py、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（presentation/test_subject_source 预先纳入）。明确不改：wengu-api/**、migrations/requirements/print.css/PrintMistakesPage/typography/list-spec。
 【禁止】改后端（active已跨页）；整条头部sticky（D10=A只操作区）；番茄钟两处都挂或都没挂；加迁移；另建学科清单；误改打印域；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-14-sticky-pomodoro-global origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单见必改清单，presentation/test_subject_source 预先纳入）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
+
+### P8-14 交付补记（2026-12-05，施工方）
+
+- 分支 `feat/p8-14-sticky-pomodoro-global`（基线 `53e548b` 实取复核），纯前端零后端改动零迁移。
+- 实现：R1 五页七表操作列 sticky（Bank/Mistakes/Records 双表/Intake/Parent 双表），统一
+  `STICKY_OPERATION`（position: sticky; right: 0; 背景 `var(--mantine-color-body)`）只挂「操作」列 Th/Td；
+  R2 PomodoroTimer 迁 AppLayout 全局 `Affix` 浮层（右下「专注计时」展开/收起，任何页可开），ReviewPage
+  移除局部挂载与导入；组件零改动；R3 大字档×sticky 人工验收项（D10=A）；R4 零后端零迁移。
+- 机械连带（预先纳入）：presentation 分布表 sm 155→156、compact-xs 2→3；bankPage/intakePage/mistakesPage/
+  recordsPage 四测试的 `<Table.Td>` 计数更新为「含 STICKY_OPERATION 属性也计入」（列头增删牙保留）。
+- 实跑：后端全量 `pytest -q` **1090 passed**（零后端改动；config 移开后立即字节还原，sha256 `4e5eafbd…`
+  前后一致）；前端 `node --test` **146/0**（143+3 stickyPomodoro）；`tsc` 0；`ruff` 全仓绿；守卫 25。
+- 蕴含靶：2（操作列无 sticky）/3（整条头部 sticky）/4（番茄钟两处都挂）/5（都没挂）各单独见红后字节还原
+  （sha256 一致）复绿；1（误改后端）/6（新增迁移）零 diff 证明；7 不列靶（大字档挤压人工验收）。
+- DoD7 截图：三张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8163 + vite 5174，未触在线服务）：
+  窄视口横向滚动下操作列钉右（运行态 `sticky/0px`）、非复习页全局浮层展开、跨页进行中（开始专注→切看板
+  →仍倒计时）；存工作区外 `.scratch-p814/shots/`；真机与 sticky×大字档观感并入人工验收六单并一。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。

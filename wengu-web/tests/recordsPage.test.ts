@@ -74,7 +74,7 @@ test("S3 双列表列头：attempts 5 列（不摆作答空列）+ practice 6 �
     "变式表头必须由集合派生",
   );
   assert.equal(
-    (src.match(/<Table\.Td>/g) ?? []).length,
+    (src.match(/<Table\.Td(?:\s+style=\{STICKY_OPERATION\})?>/g) ?? []).length,
     attemptNames.length + practiceNames.length,
   );
   assert.ok(src.includes("排序键：记录 id 倒序"), "缺排序键声明");

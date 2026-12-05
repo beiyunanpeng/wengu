@@ -9,6 +9,18 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-14 悬浮操作区（操作列 sticky）+ 番茄钟全局浮层（纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-14-sticky-pomodoro-global`，基线 `53e548b`；**PR→SHA 锚点待合并后回填**）：
+  按 D10=A/D11=A 落地：R1 五个已表格化列表页（Bank/Mistakes/Records 双表/Intake/Parent 双表）操作列
+  `position: sticky; right: 0`（只操作区、非整条头部；运行态计算样式实测 `sticky/0px`）；R2 PomodoroTimer
+  自 ReviewPage 局部挂载迁至 AppLayout 全局 `Affix` 浮层（右下角可展开/收起，任何页可开；ReviewPage 零
+  残留；跨页进行中经 active 端点保持，实测「非复习页开始 → 切看板 → 仍计时」）；R3 大字档 × sticky 挤压
+  并入人工验收（D10=A 明示不列靶）；R4 零后端零迁移（active 端点已跨页，组件本身零改动）。**机械连带
+  （预先纳入）**：presentation 分布表 sm 155→156、compact-xs 2→3；四个既有列头测试的 Td 计数随 sticky
+  属性更新（保持列头增删的牙）。验证：`wengu-api/**` diff 全空、全量 **1090** 不变；前端 `node --test`
+  **146/0**（143+3）、`tsc` 0、`ruff` 全仓绿、守卫 25；蕴含表靶 2/3/4/5 各单独见红后字节还原、靶 1/6 零
+  diff 证明；DoD7 三张 headless CDP 截图（scratch 隔离实例）并入人工验收六单并一。残留：760px 窄视口
+  verify 徽标被裁（观感）；全局浮层默认收起。
+
 - **P8-13 家长维护归位：背诵手填/灌库/组卷迁 ParentPage（纯前端 UI 搬迁；零迁移；零后端门禁改动）**（2026-12-05，交付分支 `feat/p8-13-parent-maintenance`，基线 `d5d400f`；**PR #103 → main `d8b19ae`**（squash；交付 `0702e48`；CI 三 job 全绿 api 5m4s / web 24s / transcribe 6s，日志实取 api **1090 passed in 277.38s**、web **143/0**））：
   背诵维护此前与孩子复习混在 RecitationsPage。按 D09=A 与决策人 **A 三区**裁定：R1 ParentPage 扩为三区
   （`unlocked` 三元式门控内）——背诵维护（手填/批量导入/候选抽词/条目状态/条目表 20 页+学科筛选）、默写卷

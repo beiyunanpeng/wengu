@@ -1,9 +1,11 @@
 import {
+  Affix,
   Alert,
   Anchor,
   AppShell,
   Burger,
   Button,
+  Card,
   Container,
   Drawer,
   Group,
@@ -11,11 +13,12 @@ import {
   Text,
 } from "@mantine/core";
 import { useDisclosure, useViewportSize } from "@mantine/hooks";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import ColorSchemeToggle, { FontScaleToggle } from "./ColorSchemeToggle";
 import ParentGate from "./ParentGate";
+import PomodoroTimer from "./PomodoroTimer";
 import { resolveContainerSize } from "../lib/colorScheme";
 import { groupNavItems, isNavActive, NAV, type NavGroup } from "../lib/nav";
 import { useParentSession } from "../parent/ParentSession";
@@ -70,6 +73,8 @@ export default function AppLayout() {
   const { unlocked } = useParentSession();
   const { completed, seedLoaded } = useSetupStatus();
   const [navOpened, { toggle, close }] = useDisclosure(false);
+  // D11=A：番茄钟挂 AppLayout 全局浮层，任何页可开；进行中轮次由服务端 active 端点跨页保持。
+  const [focusOpen, setFocusOpen] = useState(false);
   const groups = groupNavItems(NAV, unlocked);
   // P7-1 R3：全站唯一 Container 按断点表取档（<768 sm / 768–1279 md / 1280–1599 lg / ≥1600 xl）。
   // useViewportSize 首帧为 0，用 window.innerWidth 兜底避免宽屏首帧先缩成 sm。
@@ -164,6 +169,32 @@ export default function AppLayout() {
           <Outlet />
         </Container>
       </AppShell.Main>
+
+      <Affix position={{ bottom: 16, right: 16 }} zIndex={300}>
+        <Card
+          withBorder
+          shadow="md"
+          padding="sm"
+          w={focusOpen ? 380 : "auto"}
+          bg="var(--mantine-color-body)"
+        >
+          <Stack gap={6}>
+            <Group justify="space-between" align="center" wrap="nowrap">
+              <Text fw={600} size="sm">
+                专注计时
+              </Text>
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                onClick={() => setFocusOpen((value) => !value)}
+              >
+                {focusOpen ? "收起" : "展开"}
+              </Button>
+            </Group>
+            {focusOpen && <PomodoroTimer />}
+          </Stack>
+        </Card>
+      </Affix>
     </AppShell>
   );
 }
