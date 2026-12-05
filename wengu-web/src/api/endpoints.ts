@@ -854,11 +854,15 @@ export function listRecitations(
 
 export function getDueRecitations(
   today?: string,
+  subject?: string,
   limit?: number,
 ): Promise<RecitationDueResponse> {
   const params = new URLSearchParams();
   if (today) {
     params.set("today", today);
+  }
+  if (subject) {
+    params.set("subject", subject);
   }
   if (limit) {
     params.set("limit", String(limit));
