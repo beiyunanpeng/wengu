@@ -4881,7 +4881,7 @@ seeds/vocab/
 | P8-14 | 悬浮操作区 + 番茄钟全局浮层 | D10=A 只操作区、D11=A 全局 | P8-4 | 零 | 2 |
 | P8-15 | 导入页模板/提示词可达 + data/audio 首启创建 + 空态文案 | L3、P9（禁把 audio 加进备份包） | 无 | 零 | 2 |
 | P8-16 | 英语词形反查索引 + 抽词归一 + 词卡 exchange/词根展示 | D14=A 归一到原形 | 无 | 零 | 3 |
-| P8-17 | 背诵分科参数 + 默写卷学科 UI + **学科筛选控件落地（BankPage 手填纯筛选下拉 / MistakesPage 学科筛选 / 日历·复习页筛选）** | P1/P8（后端 subject 已有/补 due 参数）、D29/B4（2026-12-04 拍板） | P8-1 | 零 | 2 |
+| P8-17 | 学科筛选控件落地（**纯前端·5 页**：BankPage 手填主考点纯筛选下拉 / MistakesPage 页面级学科筛选 / SchedulePage 课表 / ReviewCalendarPage 复习日历 / ReviewPage 复习队列；纯筛选不写库，D29/B4） | D29/B4（2026-12-04 拍板） | P8-1 | 零 | 2 |
 | P8-18 | 背诵单元释放：灌库写 unit + 排序单元优先 + 历史行回填 | D12=B | P8-1 | **有**（回填） | 3 |
 | P8-19 | 课表日期区间制 + 节次上限 16 + copy 端点 + 两消费点 + 迁移测试三断言同轮 | D15=B、D16=B（无全局开关）、D17=16 | 无 | **有** | 3 |
 | P8-20 | 练习记录学科过滤 + 搜索（三路解析 + 未分科显式） | D18=A | P8-1 | 零 | 3 |
@@ -4896,6 +4896,7 @@ seeds/vocab/
 | P8-29 | **U12 便宜半**：备份包只读校验 + 恢复步骤链接化 + J1 文案（写清不含 PIN/音频/退役缓存）；**热恢复/加密云备份仍缓做** | 2026-12-03 决策人确认随批；原另线 J1/J2 转正占号 | 无 | 零 | 2 |
 | P8-30 | **白名单入 API**：`/api/subjects` 加 `local_seed_eligible` / `vocab_import_eligible` 标记（或等价端点），收编 LocalSeedPage `SUBJECTS` 与 RecitationsPage `IMPORT_SUBJECTS` 两处前端镜像 + 后端 `MEMORY_SUBJECTS` 与真源不一致欠账（含"道法"别名、缺"科学"） | P8-2 裁定②派生（2026-12-03 折入登记） | P8-1/2 | 零 | 2 |
 | P8-31 | 大字档字号随 scale 放大修复（P8-4 回归 T5）+ 运行时测量守卫 | 台账 T5（12-04 六单并一实测）；§7 第 39 条（第 57 次缺陷） | P8-4 | 零 | 2 |
+| P8-32 | 背诵 due 分科参数（后端 `/api/recitations/due` 补 subject 查询参数 + 孩子页到期复习学科筛选；自 P8-17 拆出含后端部分；纯筛选不改排期） | D29/B4 纯筛选模式 | P8-12 | 零 | 3 |
 
 另线小票（不占 P8 号，随批插队）：I3 自建知识点批量导入。
 J3 退役缓存清理属**运维动作**（只读清单→批准→可回收删除），不出工单卡。
@@ -5857,6 +5858,45 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
   **明确不改**：`wengu-api/**`（后端零改动）、`migrations/**`（零迁移）、`requirements.txt`、`print.css`、`PrintMistakesPage.tsx`、`frontend-typography.md`、`frontend-list-spec.md`。
 - **禁止**：改后端（active 端点已跨页，全局化纯前端）；整条头部 sticky（D10=A 只操作区）；番茄钟两处都挂或都没挂；加迁移；另建学科清单；误改打印域；新依赖；skip/xfail。
 
+### P8-17 学科筛选控件落地（纯前端·5 页；零后端改动；零迁移；批次 3）
+
+- **状态**：**待落盘**（2026-12-05 审核方出卡，据 D29/B4 拍板；背诵 due 分科含后端部分已拆 P8-32）。
+- **需求出处**：票表 P8-17；D29（规划 583 行，2026-12-04 决策人 AskUserQuestion 选「加纯筛选学科下拉（推荐）」）+ 台账 B4（54 行，2026-12-04 11:42 复观截图、审核方盘上实取）。
+- **决策口径（D29/B4 钉死，勿改）**：
+  - 「纯筛选」= 只收窄考点候选 / 列表显示范围，**不把学科写进任何入库 payload、不写库**；入库学科仍由后端按最终所选考点回填（`bank_import.py:218`）——第 53 次裁定的合规延伸，不与之打架。
+  - 默认列表偏科（空搜索恒化学+历史，`order_by(subject, id)+limit 50` 截断）的**根治归 P8-26 通览页**，本票不做（本票只加筛选控件，用户选学科即绕开偏科默认列表）。
+  - 复用与 P8-13 背诵手填/组卷同一「纯筛选」模式：筛选控件不写库、值随事实派生。
+- **任务（5 页同构·纯前端·零后端）**：
+  - R1 **BankPage 手填「主考点」纯筛选下拉**：手填区 Grid（`BankPage.tsx:368`）加一列学科 `Select`（data=`useSubjects`、clearable、placeholder「全部学科」），新增本地 state（如 `handSubjectFilter`），值传入主考点 `CategoryPicker` 的 `subject` prop（组件已支持，`CategoryPicker.tsx:58` `searchTopics(query, limit, subject)`）收窄考点候选；**不进 `createBankItem` payload、不改 topic_id 入库链路**。删除现 375 行「不传 subject」注释。
+  - R2 **MistakesPage 页面级学科筛选**：补 `import { useSubjects }`（当前未引入）；筛选区（`MistakesPage.tsx:409` 错因 Select 旁）加「按学科筛选」`Select`（data=subjects、value=`subject`（URL 真源 `searchParams.get("subject")`）、onChange 新增 `writeSubject` 写 URL + `setOffset(0)`，照 `writeErrorCause` 模式）；主考点 `CategoryPicker`（398）同步传 `subject` 收窄考点候选。与现有「学科：{subject} Badge + 清除」（437-448）并存（Select 设值、Badge 反映态）。
+  - R3 **SchedulePage 课表/事件学科筛选**：视图筛选区加学科 `Select`（data=`useSubjects` 已引入、clearable），前端 filter `slots`（按 `slot.subject`）与 `events`（按 `event.subject`）；仅影响展示，不改课表/事件数据，且勿与「添加事件」表单的学科 Select 混淆。
+  - R4 **ReviewCalendarPage 复习日历学科筛选**：加学科 `Select`，前端 filter `selectedDay.planned/events/done`（按 subject）；日历格事件计数随之收窄。
+  - R5 **ReviewPage 复习考核队列学科筛选**：加学科 `Select`，前端 filter `due.items`（按 `item.subject`，`DueReviewItem` 已带 subject `types.ts:184`）。**票面边界裁定：筛选仅影响展示的题目列表，不改 `due_total`/`daily_limit`/`today_completed` 等全局排期与进度口径**（goal/done 仍按全局 due 计算，复习节奏不变）。
+- **DoD（含蕴含自检·每靶纸面可推出红）**：
+  | # | 断言 | 变异靶 | 牙（蕴含） |
+  |---|---|---|---|
+  | 1 | R1 选学科 X→主考点 CategoryPicker 只出 X 考点候选；不选→全部 | 断言 CategoryPicker 收到 subject prop=选中值 | 不接线 subject→候选未按学科收窄→红 |
+  | 2 | R1 筛选学科**不进** createBankItem payload | 断言 payload 无 subject 字段、仍只 topic_id | 把筛选学科塞进 payload→红（守纯筛选/第 53 次） |
+  | 3 | R2 选学科→URL subject 写值、列表按该科过滤；清除→回全部 | 断言 writeSubject 改 URL + CategoryPicker 传 subject | 不写 URL→深链/筛选不联动→红 |
+  | 4 | R3/R4/R5 各视图选学科→仅该科条目/事件/队列；不改排期/进度口径 | 断言 filter by subject + goal/done/due_total 仍全局 | 筛选误改 due_total→红（守 R5 边界） |
+  | 5 | 五页筛选控件 data 均源自 useSubjects（禁硬编码学科清单） | 断言无字面学科数组、走 useSubjects | 出现硬编码清单→红（P8-1 真源） |
+  | 6 | 〔不列靶〕筛选控件窄视口/大字档观感 | — | 人工验收 |
+- **必改清单（含连带，presentation 预先纳入）**：`BankPage.tsx`、`MistakesPage.tsx`、`SchedulePage.tsx`、`ReviewCalendarPage.tsx`、`ReviewPage.tsx`、对应 `wengu-web/tests/{bankPage,mistakesPage,schedulePage,reviewCalendarPage,reviewPage}.test.ts`（新建或扩展学科筛选断言）、`wengu-web/tests/presentation.test.ts`（新增 Select 控件连带 sm/compact 计数）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`wengu-api/**`（零后端改动）、`migrations/**`、`requirements.txt`、`CategoryPicker.tsx`（已支持 subject，本票不改组件）、`useSubjects.ts`、`subjects.ts`、`print.css`、打印域页面。
+- **禁止**：改后端（含 due 端点，归 P8-32）；把筛选学科写进 createBankItem/任何入库 payload（违反纯筛选、与第 53 次裁定打架）；改 CategoryPicker 组件接口；另建/硬编码学科清单（须走 useSubjects）；误改打印域；新依赖；skip/xfail。
+
+### P8-32 背诵 due 分科参数（含后端改动；零迁移；批次 3）
+
+- **状态**：**待落盘**（2026-12-05 审核方出卡，自原 P8-17「背诵分科参数（后端补 due 参数）」拆出含后端改动部分）。
+- **需求出处**：票表 P8-32；D29/B4 纯筛选模式；原 P8-17 票表「P1/P8（后端 subject 已有/补 due 参数）」。
+- **决策口径**：与 P8-17 同——纯筛选，选学科只收窄到期复习展示子集，不改背诵排期/掌握度/入库；`/api/recitations/due` 的姊妹端点 `list_recitations` 已支持 subject（`recitations.py:410`），本票把 subject 参数补到 `get_due_recitations`（433）。
+- **任务**：
+  - 后端 `get_due_recitations`（`recitations.py:433`）加 `subject: str | None = Query(default=None, max_length=80)`，透传 `due_items`（`services/recitation*.py`）按学科过滤；返回该学科到期子集，`due_total` 按筛后计。零迁移（查询参数不动 schema）。
+  - 前端 `RecitationsPage.tsx`（孩子页到期复习）加学科筛选 `Select`（data=`useSubjects`、clearable），选学科→`getDueRecitations(today, subject)` 收窄到期卡片流；清除→全部。**纯筛选**，不改背诵排期与掌握度写入。
+- **DoD**：后端 subject 过滤正确（`test_recitations_api.py` 补命中/不命中/组合用例）；前端选学科只出该科到期、清除回全部；筛选不改背诵排期与掌握度。
+- **必改清单**：`wengu-api/app/api/recitations.py`（due 端点）、`wengu-api/app/services/recitation*.py`（due_items 过滤）、`wengu-api/tests/integration/test_recitations_api.py`、`wengu-web/src/pages/RecitationsPage.tsx`、`wengu-web/tests/recitationsPage.test.ts`、`wengu-web/tests/presentation.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`migrations/**`、`requirements.txt`、`CategoryPicker.tsx`。
+- **禁止**：迁移（查询参数不动 schema）；新依赖；把 subject 写进背诵入库/排期；skip/xfail。
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。

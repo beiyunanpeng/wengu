@@ -7463,3 +7463,11 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **D11=A 全局化已知边界登记 §7 第 48 条（非缺陷）**：mistake_id 不关联首题（合理）+ ReviewPage 番茄统计下次进页刷新（小回归、影响轻）；STICKY_OPERATION 逐页定义可接受（后续 sticky 面扩大应抽 utils）。
 - **第 64 次固化教训本票生效**：出卡预先纳入 test_subject_source.py + presentation.test.ts，实际零连带核验成立，未再漏预（P8-12/13 连续复发到此止住）。施工纪律无复发：先建分支后施工，本地/远端 main 均 `53e548b` 未污染。
 - 部署：本票纯前端（零后端改动），合并后只需重建 bundle；与 P8-9~13 一并载最新 main `97cea32` 部署。
+
+### P8-17 投单块（2026-12-05，审核方出卡，据 D29/B4）
+
+给施工方（Qoder CN）：本票**纯前端·零后端·零迁移**，落地「学科筛选控件」到 5 页（BankPage 手填主考点 / MistakesPage / SchedulePage / ReviewCalendarPage / ReviewPage）。核心纪律：**纯筛选不写库**——筛选学科只收窄考点候选/列表显示范围，绝不进 `createBankItem` 或任何入库 payload（第 53 次裁定合规延伸）；入库学科仍由后端按最终所选考点回填。`CategoryPicker` 已支持 `subject` prop（`CategoryPicker.tsx:58`），**不改组件**。ReviewPage 复习队列筛选仅影响展示，不改 `due_total`/`daily_limit`/`today_completed` 全局口径。默认列表偏科根治归 P8-26，本票不做。五页控件 data 一律走 `useSubjects`，禁硬编码学科清单。presentation 分布表连带**预先纳入白名单**。DoD 蕴含自检见 TICKETS 详卡。背诵 due 分科（后端补 subject 参数）已拆 P8-32，**本票勿碰后端**。
+
+### P8-32 投单块（2026-12-05，审核方出卡，自 P8-17 拆出含后端部分）
+
+给施工方：本票**含后端改动·零迁移**。后端 `get_due_recitations`（`recitations.py:433`）补 `subject: str | None = Query(default=None, max_length=80)`，透传 `due_items` 按学科过滤、`due_total` 按筛后计（查询参数不动 schema，零迁移）；前端 `RecitationsPage` 加学科筛选 Select 调 `getDueRecitations(today, subject)`。纯筛选不改背诵排期/掌握度。`test_recitations_api` 补命中/不命中/组合用例。presentation 连带预先纳入。
