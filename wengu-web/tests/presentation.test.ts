@@ -102,7 +102,7 @@ test("7 处 SimpleGrid cols 逐处含 lg 与 xl（4 个文件分别查，防空�
   const expectations: Array<[string, number]> = [
     ["src/components/ScheduleBrief.tsx", 1],
     ["src/pages/DashboardPage.tsx", 4],
-    ["src/pages/RecitationsPage.tsx", 1],
+    ["src/pages/ParentPage.tsx", 1],
     ["src/pages/SetupPage.tsx", 1],
   ];
   for (const [file, expected] of expectations) {

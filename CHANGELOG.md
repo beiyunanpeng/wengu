@@ -9,6 +9,21 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-13 家长维护归位：背诵手填/灌库/组卷迁 ParentPage（纯前端 UI 搬迁；零迁移；零后端门禁改动）**（2026-12-05，交付分支 `feat/p8-13-parent-maintenance`，基线 `d5d400f`；**PR→SHA 锚点待合并后回填**）：
+  背诵维护此前与孩子复习混在 RecitationsPage。按 D09=A 与决策人 **A 三区**裁定：R1 ParentPage 扩为三区
+  （`unlocked` 三元式门控内）——背诵维护（手填/批量导入/候选抽词/条目状态/条目表 20 页+学科筛选）、默写卷
+  （组卷/回录/sheets 学科筛选）、练习记录清理（现状保留）；R2 RecitationsPage 仅留到期复习自评卡片流
+  （due 卡片 + 记得/没记住 + 词卡，A 形态护栏），维护函数与 UI 零残留；R3 迁移完整性（不重复不丢失，
+  结构断言双向）；R4 后端零改动（require_parent 门禁已在）；R5 列表规范随迁；R6 presentation 预先纳入：
+  分布表**零变动**、SimpleGrid 落点 RecitationsPage→ParentPage（机械连带）；R7 TICKETS 4866 已于出卡提交
+  `d5d400f` 纠正（P8-13/14 移出含迁移列表）。**白名单 9→10 裁定**：`test_subject_source.py` 数组映射随迁
+  （RecitationsPage:[66] → ParentPage:[56]，数组内容未变），经决策人 AskUserQuestion 裁定、待审核方确认入
+  留痕（§7 第 32 条）。验证：`wengu-api/**` 除该守卫映射外 diff 全空、**1090** 全绿（首轮唯一红即该守卫、
+  更新后复跑）；前端 `node --test` **143/0**（recitationsPage 6→2 + parentPage 5 新）、`tsc` 0、`ruff` 全仓绿、
+  守卫 25；蕴含表靶 1/2/3/4 各单独见红后字节还原、靶 5/6 零 diff 证明、靶 7 盘上行证明；DoD9 五张 headless
+  CDP 截图（scratch 隔离实例）并入人工验收六单并一。**守卫自检**：靶 2 首轮未红（调用点同名掩蔽函数删除，
+  子串陷阱第四次）→ 改函数定义形态断言后红。残留：家长区纵向较长观感人工验收；SeedVocabPanel 灌库随迁。
+
 - **P8-12 背诵列表（P1/RecitationsPage）+ 默写卷按学科（P8）落地（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-12-recitation-dictation-list`，基线 `b3b5ac4`；**PR #102 → main `cbeebbc`**（squash；交付 `0fdf181`；CI 三 job 全绿 api 5m42s / web 25s / transcribe 8s，日志实取 api **1090 passed in 315.21s**、web **142/0**））：
   背诵页四区块此前：条目表 limit 200 一次取、无分页/学科筛选；默写卷列表无学科参数（P1/P8）。
   按 `docs/frontend-list-spec.md` §六 P8-12 + 决策人裁定 **A 形态**落地：R1 后端 `list_dictation_sheets` +

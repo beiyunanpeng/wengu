@@ -1,0 +1,93 @@
+// P8-13 家长区（ParentPage）静态守卫：三区承载（背诵维护/默写卷/清空）+ unlocked 门控
+// + 维护功能全部落地（P8-12 列表规范随迁）+ 不得两处重复。
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const WEB_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (rel: string) => readFileSync(join(WEB_ROOT, rel), "utf8");
+
+test("三区 + unlocked 门控：背诵维护/默写卷/练习记录清理均在 {unlocked && ( 内（禁取反）", () => {
+  const src = read("src/pages/ParentPage.tsx");
+  assert.match(src, /const \{ unlocked \} = useParentSession\(\)/);
+  const gate = src.indexOf("{unlocked && (");
+  assert.ok(gate >= 0, "unlocked 门控必须存在");
+  assert.ok(src.includes("{!unlocked && (") === false, "门控条件不得被反转");
+  // 三区标题都在门控之后（锁定分支不渲染维护操作区；用标题字面避开描述句同名）。
+  for (const zone of [
+    "<Text fw={600}>背诵维护</Text>",
+    "<Text fw={600}>默写卷</Text>",
+    "<Text fw={600}>练习记录清理</Text>",
+  ]) {
+    const idx = src.indexOf(zone);
+    assert.ok(idx >= 0, `缺分区标题：${zone}`);
+    assert.ok(idx > gate, `分区「${zone}」不在 unlocked 门控内`);
+  }
+});
+
+test("维护功能迁入完整（P8-13 DoD2：addItem/runImport/候选/组卷/回录全在）", () => {
+  const src = read("src/pages/ParentPage.tsx");
+  // 断言函数定义形态（调用点同名会掩蔽「函数被删」——子串陷阱）。
+  for (const symbol of [
+    "async function addItem(",
+    "async function runImport(",
+    "async function addSelectedCandidates(",
+    "async function generateSheet(",
+    "async function submitRecording(",
+    "async function toggleStatus(",
+    "createDictationSheet(",
+    "recordDictationResults(",
+  ]) {
+    assert.ok(src.includes(symbol), `ParentPage 缺维护实现：${symbol}`);
+  }
+});
+
+test("迁入后列表规范（P8-12 随迁）：PAGE_SIZE=20 + Pagination + 学科复用 useSubjects", () => {
+  const src = read("src/pages/ParentPage.tsx");
+  assert.match(src, /const PAGE_SIZE = 20;/);
+  assert.match(src, /<Pagination[\s>]/);
+  assert.ok(src.includes("limit: PAGE_SIZE,"));
+  assert.ok(src.includes("setItemsOffset((page - 1) * PAGE_SIZE)"));
+  assert.ok(src.includes("const subjects = useSubjects();"));
+  assert.equal(
+    (src.match(/data={subjects\.map\(/g) ?? []).length,
+    2,
+    "条目表与默写卷区两处筛选必须都从 useSubjects 派生",
+  );
+  // sheets 学科贯通
+  assert.ok(src.includes("sheetsSubject ?? undefined"));
+});
+
+test("已选态 + 空态双态随迁：selectedWords/清空勾选 + 四空态文案", () => {
+  const src = read("src/pages/ParentPage.tsx");
+  assert.ok(src.includes("selectedWords"));
+  assert.ok(src.includes("入库选中的 {selectedWords.length} 个词"));
+  assert.match(
+    src,
+    /onClick=\{\(\) => setSelectedWords\(\[\]\)\}[\s\S]{0,160}清空勾选/,
+    "候选词区「清空勾选」不得被删",
+  );
+  for (const text of [
+    "没有匹配的背诵条目",
+    "还没有背诵条目",
+    "没有匹配的默写卷",
+    "还没有待回录的默写卷",
+  ]) {
+    assert.ok(src.includes(text), `缺空态文案：${text}`);
+  }
+});
+
+test("维护功能不得两处重复（ParentPage 有、RecitationsPage 无）", () => {
+  const parent = read("src/pages/ParentPage.tsx");
+  const child = read("src/pages/RecitationsPage.tsx");
+  assert.ok(
+    parent.includes("async function addSelectedCandidates("),
+    "家长页必须承接抽词入库",
+  );
+  assert.ok(
+    !child.includes("addSelectedCandidates"),
+    "孩子页不得残留抽词入库（两处重复）",
+  );
+});
