@@ -4897,7 +4897,7 @@ seeds/vocab/
 | P8-30 | **白名单入 API**：`/api/subjects` 加 `local_seed_eligible` / `vocab_import_eligible` 标记（或等价端点），收编 LocalSeedPage `SUBJECTS` 与 RecitationsPage `IMPORT_SUBJECTS` 两处前端镜像 + 后端 `MEMORY_SUBJECTS` 与真源不一致欠账（含"道法"别名、缺"科学"） | P8-2 裁定②派生（2026-12-03 折入登记） | P8-1/2 | 零 | 2 |
 | P8-31 | 大字档字号随 scale 放大修复（P8-4 回归 T5）+ 运行时测量守卫 | 台账 T5（12-04 六单并一实测）；§7 第 39 条（第 57 次缺陷） | P8-4 | 零 | 2 |
 | P8-32 | 背诵 due 分科参数（后端 `/api/recitations/due` 补 subject 查询参数 + 孩子页到期复习学科筛选；自 P8-17 拆出含后端部分；纯筛选不改排期） | D29/B4 纯筛选模式 | P8-12 | 零 | 3 |
-| P8-33 | 复习考核队列学科筛选（`/api/reviews/due` 补 subject 查询参数 + 前端按学科筛 due.items；自 P8-17 R5 收窄登记；纯筛选不改 due_total/进度口径） | D29/B4 纯筛选模式 | P8-17 | 零 | 2 |
+| P8-33 | 复习考核队列学科筛选（后端 `/api/reviews/due` 复用 `_resolve_subject` 派生 subject + DueReviewItem 补 subject + 端点加 subject 过滤 + 前端 ReviewPage 学科筛选；自 P8-17 R5 收窄登记；**含后端**、零迁移、纯筛选不改排期、due_total 与筛后 items 一致） | D29/B4 纯筛选模式 | P8-1 | 零 | 2 |
 
 另线小票（不占 P8 号，随批插队）：I3 自建知识点批量导入。
 J3 退役缓存清理属**运维动作**（只读清单→批准→可回收删除），不出工单卡。
@@ -5898,6 +5898,31 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **必改清单**：`wengu-api/app/api/recitations.py`（due 端点）、`wengu-api/app/services/recitation*.py`（due_items 过滤）、`wengu-api/tests/integration/test_recitations_api.py`、`wengu-web/src/pages/RecitationsPage.tsx`、`wengu-web/tests/recitationsPage.test.ts`、`wengu-web/tests/presentation.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
   **明确不改**：`migrations/**`、`requirements.txt`、`CategoryPicker.tsx`。
 - **禁止**：迁移（查询参数不动 schema）；新依赖；把 subject 写进背诵入库/排期；skip/xfail。
+
+### P8-33 复习考核队列学科筛选（含后端改动；零迁移；批次 3）
+
+- **状态**：**待落盘**（2026-12-05 审核方出卡，自 P8-17 R5 收窄登记；吸取 R5 臆断教训，subject 来源已盘上实读坐实）。
+- **需求出处**：票表 P8-33；D29/B4 纯筛选模式；P8-17 R5 验收发现 DueReviewItem 无 subject（types.ts:184 实为 QuizQuestionView.subject），收窄另立本票（§7 第 49 条第 65 次）。
+- **决策口径（审核方盘上实读坐实，勿臆断）**：
+  - **Mistake 无 subject 列**（`models/mistakes.py:32` 仅 primary_topic_id）；复习题 subject 是**派生**值，权威源 = `_resolve_subject`（`services/review.py:331`，从 problem_bank item.subject / seed.subject / hint 派生；排期时 537 已用它、复习日历 build_calendar 已据此暴露 CalendarPlannedItem.subject，P8-17 R4 靠它筛）。
+  - 本票 = 复用同一 `_resolve_subject` 派生路径给 `/api/reviews/due` 的 DueReviewItem 补 subject + 端点加 subject 过滤，**零迁移**（派生不存列，绝不为筛而加 Mistake.subject 列）。
+  - 纯筛选：subject 只收窄复习队列展示子集，不改排期（review_scheduled/due_date/rung）、不改掌握度、不改 daily_limit 全局上限。
+- **任务**：
+  - R1 后端 due_queue（`services/review.py:937`）：加 keyword-only `subject: str | None = None`；DueReview（186）加 `subject: str | None` 字段；构造 DueReview（1010）时调 `_resolve_subject(session, mistake, version)` 得 subject 填入。subject 非 None 时按派生 subject 等值筛 items。**关键约束**：due_total 须按派生 subject 筛后计——现有 SQL `count().where(due_filter)`（979）无法直接 where subject（Mistake 无该列），须在派生 subject 后计数或子查询 join primary_topic→seed.subject 派生；**严禁「items 已筛、due_total 仍全局」错配**。
+  - R2 后端 due_reviews 端点（`api/reviews.py:160`）：加 `subject: str | None = Query(default=None, max_length=80)` 透传 due_queue；DueReviewItem view（52）加 `subject: str`（派生值）。
+  - R3 前端 endpoints.ts getDueReviews 加 subject 参数；ReviewPage（145 调 getDueReviews）加「按学科筛选」Select（data=useSubjects、clearable），选学科→getDueReviews(reviewDate, subject) 收窄复习队列；清除→全部。goal/daily_limit 仍全局（同 P8-32 边界）。
+- **DoD（含蕴含自检·每靶纸面可推出红）**：
+  | # | 断言 | 变异靶 | 牙 |
+  |---|---|---|---|
+  | 1 | 后端 due subject 过滤：筛不存在学科→due_total=0 且 items=[] | 删 subject 筛（恒真） | 筛不存在仍返全部→红 |
+  | 2 | due_total 与筛后 items 计数一致 | 只筛 items 不改 due_total 计数 | 计数仍全局→红 |
+  | 3 | subject 派生与 _resolve_subject/日历同源；self_eval/redo（无 quiz）也取到 subject | 端点只取 quiz.subject（self_eval/redo 漏） | 无 quiz 任务 subject 空漏筛→红 |
+  | 4 | 纯筛选不改排期：筛前后同题 rung/due_date/scheduled_next 不变 | 筛选误改排期 | 红 |
+  | 5 | 前端选学科只出该科复习队列、清除回全部 | 不接线 subject | 红 |
+  | 6 | 〔不列靶〕窄视口/大字档观感 | — | 人工验收 |
+- **必改清单（含连带，presentation 预先纳入）**：`wengu-api/app/services/review.py`（due_queue + DueReview）、`wengu-api/app/api/reviews.py`（端点 + DueReviewItem view）、`wengu-api/tests/integration/test_reviews_api.py`（补 due subject 命中/不命中/due_total 一致/self_eval-redo 无 quiz 派生用例）、`wengu-web/src/api/endpoints.ts`、`wengu-web/src/pages/ReviewPage.tsx`、`wengu-web/tests/reviewPage.test.ts`、`wengu-web/tests/presentation.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`migrations/**`（零迁移，派生不存列）、`Mistake` 模型（**禁加 subject 列**）、`requirements.txt`、`RecitationsPage.tsx`、`PomodoroTimer.tsx`、`CategoryPicker.tsx`。
+- **禁止**：加迁移或给 Mistake 存 subject 列（违反零迁移，subject 必须派生）；due_total 与筛后 items 错配；self_eval/redo 任务（无 quiz）subject 取空导致漏筛（须复用 _resolve_subject 覆盖无 quiz 情形）；改排期/掌握度/全局上限；另建/硬编码学科清单（须走 useSubjects）；skip/xfail。
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。

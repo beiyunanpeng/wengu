@@ -7530,3 +7530,7 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **纯筛选边界登记 §7 第 51 条（非缺陷）**：due_total 筛后 + goal 全局并存、subject 仅等值匹配（口径同 P8-12）。
 - **无新审核方卡面缺陷**：卡假设投单前已主动复核（due_items 可加 subject 过滤、RecitationDueItem.item 带 subject），施工与卡一致，未复现 P8-17 R5 式臆断。
 - 部署：本票含后端改动，合并后跑 deploy-local.ps1（重启后端载新 due_items subject 过滤）+ 重建 bundle；载最新 main `5ffd637` 部署。
+
+### P8-33 投单块（2026-12-05，审核方出卡，自 P8-17 R5 收窄，含后端）
+
+给施工方：本票**含后端改动·零迁移**。复习题 subject 是**派生值**（Mistake 无 subject 列），权威源 `_resolve_subject`（services/review.py:331，排期/复习日历已用）。R1 due_queue 加 keyword-only subject + DueReview 加 subject 字段 + 构造处（1010）调 _resolve_subject 派生 subject + subject 非 None 按派生值筛 items；**due_total 须按派生 subject 筛后计，严禁 items 筛了 due_total 仍全局错配**（现有 SQL count 无法 where subject，须派生后计或 join primary_topic→seed 子查询）。R2 端点 due_reviews 加 subject Query 透传 + DueReviewItem view 加 subject。R3 前端 getDueReviews 加 subject + ReviewPage「按学科筛选」Select（goal/daily_limit 仍全局，同 P8-32 边界）。**严禁加迁移或给 Mistake 存 subject 列**；self_eval/redo 无 quiz 也须靠 _resolve_subject 取到 subject 不漏筛（勿只取 quiz.subject）。test_reviews_api 补命中/不命中/due_total 一致/无 quiz 派生用例（边界字面钉死）。presentation 预纳入。
