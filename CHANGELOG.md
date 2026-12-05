@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-11 错题本（N1/MistakesPage）+ 练习记录（S3/RecordsPage）列表化落地（纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-11-mistakes-records-list`，基线 `7780081`；**PR→SHA 锚点待合并后回填**）：
+- **P8-11 错题本（N1/MistakesPage）+ 练习记录（S3/RecordsPage）列表化落地（纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-11-mistakes-records-list`，基线 `7780081`；**PR #101 → main `61c3cab`**（squash；交付 `af41cc1`；CI 三 job 全绿 api 4m49s / web 16s / transcribe 9s，日志实取 api **1088 passed in 264.06s**、web **136/0**））：
   两页此前均为卡片流（N1 无列头；S3 双列表无列头、无导出）。按 `docs/frontend-list-spec.md` §六 P8-11
   落地：R1 N1 卡片→表格行 + 六列头（`LIST_COLUMNS` 同源、排序键 id 倒序、题干显式 md），20/页 + Pagination
   保持；R2 N1「导出当前筛选全部」CSV（200/页拉全量、UTF-8 BOM/CRLF 客户端下载）+ PII Alert

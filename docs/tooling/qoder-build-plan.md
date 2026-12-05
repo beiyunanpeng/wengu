@@ -7328,3 +7328,12 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   并入人工验收六单并一。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；白名单
   8→9 的裁定请一并入留痕。
+
+
+### P8-11 合并留痕（2026-12-05，审核方）
+
+- **PR #101 → main `61c3cab`**（squash；交付 `af41cc1`；基线 `7780081`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。
+- CI 三 job 全绿：api 4m49s / web 16s / transcribe 9s；日志本体实取 api **1088 passed in 264.06s**（零后端改动，后端全量不变）、web job **tests 136 / fail 0**。
+- 审核方独立复验（不采信自报）：**零后端改动红线**——wengu-api/**、migrations/**、requirements.txt、print.css、PrintMistakesPage 零命中（diff 实取）；范围 9 文件=白名单 8 + presentation.test.ts 裁定扩面；N1 MistakesPage 卡片→表格列头 LIST_COLUMNS 6列 + CSV 导出 BOM/CRLF + limit200 分页拉全量 + PII Alert 同 BackupPage:125 + 保留「导出打印」PDF 跳转（buildPrintMistakesQuery）；S3 RecordsPage attempts 5列**不摆作答空列**（`!includes("作答")` 守 §三坑1）+ practice 6列含作答 + Td 计数==11 + 双导出计数==2 + 未判态结构正则（null if 块内渲染「未判」，不匹配 CSV 三元助手同名串）；mistakesPage.test.ts（新）+ recordsPage.test.ts（扩展）断言特异性强；node --test 136/0、tsc 0、ruff 全仓绿、守卫 docs+EOL+subject 25 passed；换靶 attempts 加「作答」列 → 「S3 双列表列头」测试红（deepEqual+!includes+Td计数三重抓），git checkout/edit 字节还原 diff 0。
+- **白名单 8→9 扩面裁定追认入留痕 §7 第 44 条**（渠道纪律第五例，非缺陷）：presentation.test.ts 因两页表格化机械连带（sm148→155/sub103→100/compact-sm63→66/md7→9，余五档不变），核实显示内容零删后追认。S3 attempts 空态单态（无筛选控件、固定 source=system_quiz）系合理如实上报、非缺陷。
+- 部署：本票纯前端，合并后只需重建 bundle；与 P8-9/P8-10 后端改动一并在 P8-12 合并后部署载最新 main。
