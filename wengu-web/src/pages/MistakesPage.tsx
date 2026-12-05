@@ -17,7 +17,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
@@ -37,6 +37,12 @@ const PAGE_SIZE = 20;
 // 列头唯一真源：表头与行单元格都由 LIST_COLUMNS 派生（mistakesPage.test 静态断言两侧一致）。
 // 排序键：错题 id 倒序（后端 filtered.sort(id, reverse=True)）；列头不提供点击排序。
 const LIST_COLUMNS = ["编号", "题目", "知识点", "错因", "入本时间", "操作"] as const;
+// D10=A：只对操作列 sticky（行尾固定），标题与其余列随滚动走。
+const STICKY_OPERATION: CSSProperties = {
+  position: "sticky",
+  right: 0,
+  backgroundColor: "var(--mantine-color-body)",
+};
 
 function csvCell(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
@@ -507,7 +513,12 @@ export default function MistakesPage() {
           <Table.Thead>
             <Table.Tr>
               {LIST_COLUMNS.map((column) => (
-                <Table.Th key={column}>{column}</Table.Th>
+                <Table.Th
+                  key={column}
+                  style={column === "操作" ? STICKY_OPERATION : undefined}
+                >
+                  {column}
+                </Table.Th>
               ))}
             </Table.Tr>
           </Table.Thead>
@@ -571,7 +582,7 @@ export default function MistakesPage() {
                     {new Date(item.created_at).toLocaleString()}
                   </Text>
                 </Table.Td>
-                <Table.Td>
+                <Table.Td style={STICKY_OPERATION}>
                   <Group gap="xs" wrap="nowrap">
                     <Button
                       size="compact-sm"

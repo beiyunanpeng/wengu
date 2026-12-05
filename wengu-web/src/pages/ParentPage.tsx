@@ -18,7 +18,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
@@ -64,6 +64,12 @@ const IMPORT_SUBJECTS = [
 ];
 
 const PAGE_SIZE = 20;
+// D10=A：只对操作列 sticky（行尾固定），标题与其余列随滚动走。
+const STICKY_OPERATION: CSSProperties = {
+  position: "sticky",
+  right: 0,
+  backgroundColor: "var(--mantine-color-body)",
+};
 
 export default function ParentPage() {
   const { unlocked } = useParentSession();
@@ -823,7 +829,7 @@ function RecitationMaintenance() {
                     <Table.Th>答案</Table.Th>
                     <Table.Th>单元</Table.Th>
                     <Table.Th>状态</Table.Th>
-                    <Table.Th>操作</Table.Th>
+                    <Table.Th style={STICKY_OPERATION}>操作</Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -845,7 +851,7 @@ function RecitationMaintenance() {
                           {item.status === "active" ? "启用" : "已停用"}
                         </Badge>
                       </Table.Td>
-                      <Table.Td>
+                      <Table.Td style={STICKY_OPERATION}>
                         <Button
                           size="compact-sm"
                           variant="light"
@@ -1030,7 +1036,7 @@ function RecitationMaintenance() {
                     <Table.Th>学科</Table.Th>
                     <Table.Th>单元</Table.Th>
                     <Table.Th>词数</Table.Th>
-                    <Table.Th>操作</Table.Th>
+                    <Table.Th style={STICKY_OPERATION}>操作</Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -1050,7 +1056,7 @@ function RecitationMaintenance() {
                       <Table.Td>{sheet.subject}</Table.Td>
                       <Table.Td>{sheet.unit ?? "—"}</Table.Td>
                       <Table.Td>{sheet.item_ids.length}</Table.Td>
-                      <Table.Td>
+                      <Table.Td style={STICKY_OPERATION}>
                         <Group gap={4}>
                           <Button
                             size="compact-sm"

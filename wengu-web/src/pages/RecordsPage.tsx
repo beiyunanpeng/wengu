@@ -12,7 +12,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
@@ -30,6 +30,12 @@ const UNGROUPED = "__ungrouped__";
 // 考核行 answer_text 恒 NULL（作答不入库）——不摆「作答」空列，改为表下说明。
 const ATTEMPT_COLUMNS = ["时间", "结果", "来源", "题目", "操作"] as const;
 const PRACTICE_COLUMNS = ["时间", "类型", "结果", "题目", "作答", "操作"] as const;
+// D10=A：只对操作列 sticky（行尾固定），标题与其余列随滚动走。
+const STICKY_OPERATION: CSSProperties = {
+  position: "sticky",
+  right: 0,
+  backgroundColor: "var(--mantine-color-body)",
+};
 
 function csvCell(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
@@ -358,7 +364,12 @@ export default function RecordsPage() {
                 <Table.Thead>
                   <Table.Tr>
                     {ATTEMPT_COLUMNS.map((column) => (
-                      <Table.Th key={column}>{column}</Table.Th>
+                      <Table.Th
+                        key={column}
+                        style={column === "操作" ? STICKY_OPERATION : undefined}
+                      >
+                        {column}
+                      </Table.Th>
                     ))}
                   </Table.Tr>
                 </Table.Thead>
@@ -398,7 +409,7 @@ export default function RecordsPage() {
                           />
                         </Text>
                       </Table.Td>
-                      <Table.Td>
+                      <Table.Td style={STICKY_OPERATION}>
                         {item.mistake_id !== null ? (
                           <Button
                             size="compact-sm"
@@ -512,7 +523,14 @@ export default function RecordsPage() {
                   <Table.Thead>
                     <Table.Tr>
                       {PRACTICE_COLUMNS.map((column) => (
-                        <Table.Th key={column}>{column}</Table.Th>
+                        <Table.Th
+                          key={column}
+                          style={
+                            column === "操作" ? STICKY_OPERATION : undefined
+                          }
+                        >
+                          {column}
+                        </Table.Th>
                       ))}
                     </Table.Tr>
                   </Table.Thead>
@@ -542,7 +560,7 @@ export default function RecordsPage() {
                             {item.student_answer || "（未记录）"}
                           </Text>
                         </Table.Td>
-                        <Table.Td>
+                        <Table.Td style={STICKY_OPERATION}>
                           {item.source_mistake_id ? (
                             <Button
                               size="compact-sm"
