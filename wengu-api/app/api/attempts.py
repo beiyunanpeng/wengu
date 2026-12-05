@@ -18,7 +18,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
-from app.models import Attempt, LearningEvent, MistakeVersion, ProblemBankItem
+from app.models import (
+    Attempt,
+    KnowledgeSeed,
+    LearningEvent,
+    Mistake,
+    MistakeVersion,
+    ProblemBankItem,
+)
 from app.services.bank import get_runtime_bank
 
 router = APIRouter(tags=["attempts"])
@@ -35,6 +42,7 @@ class AttemptInfo(BaseModel):
     answer_text: str | None
     is_correct: bool
     problem_text: str | None
+    subject: str | None
     created_at: datetime
 
 
@@ -59,10 +67,32 @@ def _payload(event: LearningEvent | None) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def _subject_expr():
+    """学科三路派生（取先命中）：mistake_id→primary_topic→seed.subject 优先于
+    problem_bank_id→ProblemBankItem.subject；全落空为 NULL（前端显「未分科」，不丢行）。"""
+
+    seed_subject = (
+        select(KnowledgeSeed.subject)
+        .join(Mistake, Mistake.primary_topic_id == KnowledgeSeed.id)
+        .where(Mistake.id == Attempt.mistake_id)
+        .limit(1)
+        .scalar_subquery()
+    )
+    bank_subject = (
+        select(ProblemBankItem.subject)
+        .where(ProblemBankItem.id == Attempt.problem_bank_id)
+        .limit(1)
+        .scalar_subquery()
+    )
+    return func.coalesce(seed_subject, bank_subject)
+
+
 @router.get("/api/attempts", response_model=AttemptListResponse)
 async def list_attempts(
     source: Literal["manual", "student_self", "system_quiz"] | None = None,
     mistake_id: int | None = Query(default=None, ge=1),
+    subject: str | None = Query(default=None, max_length=80),
+    q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_session),
@@ -72,21 +102,30 @@ async def list_attempts(
         conditions.append(Attempt.source == source)
     if mistake_id is not None:
         conditions.append(Attempt.mistake_id == mistake_id)
+    subject_expr = _subject_expr()
+    subject_value = (subject or "").strip() or None
+    if subject_value is not None:
+        conditions.append(subject_expr == subject_value)
+    keyword = (q or "").strip()
 
-    total = (
-        await session.execute(
-            select(func.count()).select_from(Attempt).where(*conditions)
-        )
-    ).scalar_one()
-    rows = (
-        await session.execute(
-            select(Attempt)
-            .where(*conditions)
-            .order_by(Attempt.id.desc())
-            .limit(limit)
-            .offset(offset)
-        )
-    ).scalars().all()
+    base = (
+        select(Attempt, subject_expr.label("subject"))
+        .where(*conditions)
+        .order_by(Attempt.id.desc())
+    )
+    if keyword:
+        # 题面是派生展示值（题库正文 / 事件 payload 的运行时 bank 题面 / 当前版本题干），
+        # 按列表实际展示口径（_problem_text）在内存中对齐，total 按筛后重算。
+        pairs = (await session.execute(base)).all()
+        total = 0
+    else:
+        total = (
+            await session.execute(
+                select(func.count()).select_from(Attempt).where(*conditions)
+            )
+        ).scalar_one()
+        pairs = (await session.execute(base.limit(limit).offset(offset))).all()
+    rows = [row for row, _ in pairs]
 
     bank_ids = {row.problem_bank_id for row in rows if row.problem_bank_id}
     bank_texts = (
@@ -155,8 +194,12 @@ async def list_attempts(
             return mistake_texts.get(row.mistake_id)
         return None
 
-    return AttemptListResponse(
-        items=[
+    items: list[AttemptInfo] = []
+    for row, resolved_subject in pairs:
+        text = _problem_text(row)
+        if keyword and keyword.casefold() not in (text or "").casefold():
+            continue
+        items.append(
             AttemptInfo(
                 id=row.id,
                 mistake_id=row.mistake_id,
@@ -167,11 +210,16 @@ async def list_attempts(
                 topic_id=topic_ids.get(row.id),
                 answer_text=row.answer_text,
                 is_correct=row.is_correct,
-                problem_text=_problem_text(row),
+                problem_text=text,
+                subject=resolved_subject,
                 created_at=_naive_utc(row.created_at),
             )
-            for row in rows
-        ],
+        )
+    if keyword:
+        total = len(items)
+        items = items[offset : offset + limit]
+    return AttemptListResponse(
+        items=items,
         total=total,
         limit=limit,
         offset=offset,

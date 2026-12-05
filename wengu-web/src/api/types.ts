@@ -539,6 +539,7 @@ export interface AttemptInfo {
   problem_text: string | null;
   question_id: string | null;
   topic_id: string | null;
+  subject: string | null;
   created_at: string;
 }
 
@@ -559,6 +560,7 @@ export interface PracticeRecordInfo {
   is_correct: boolean | null;
   topic_id: string | null;
   seed: number | null;
+  subject: string | null;
   created_at: string;
 }
 

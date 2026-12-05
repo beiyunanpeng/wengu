@@ -47,7 +47,7 @@ test("/parent 路由已注册且指向 ParentPage（DoD6 静态）", () => {
   );
 });
 
-test("S3 双列表列头：attempts 5 列（不摆作答空列）+ practice 6 列（含作答）", () => {
+test("S3 双列表列头：attempts 6 列（不摆作答空列）+ practice 7 列（含作答）", () => {
   const src = read("src/pages/RecordsPage.tsx");
   const attempt = src.match(/const ATTEMPT_COLUMNS = \[([\s\S]*?)\] as const;/);
   const practice = src.match(/const PRACTICE_COLUMNS = \[([\s\S]*?)\] as const;/);
@@ -58,8 +58,16 @@ test("S3 双列表列头：attempts 5 列（不摆作答空列）+ practice 6 �
   const practiceNames = [...practice[1].matchAll(/"([^"]+)"/g)].map(
     (match) => match[1],
   );
-  assert.deepEqual(attemptNames, ["时间", "结果", "来源", "题目", "操作"]);
-  assert.deepEqual(practiceNames, ["时间", "类型", "结果", "题目", "作答", "操作"]);
+  assert.deepEqual(attemptNames, ["时间", "结果", "来源", "学科", "题目", "操作"]);
+  assert.deepEqual(practiceNames, [
+    "时间",
+    "类型",
+    "结果",
+    "学科",
+    "题目",
+    "作答",
+    "操作",
+  ]);
   assert.ok(
     !attemptNames.includes("作答"),
     "考核行 answer_text 恒 NULL，不摆作答空列",
@@ -117,4 +125,22 @@ test("空态双态（S3 practice）：有类型筛选 → 没有匹配；无 →
   assert.ok(src.includes("没有匹配的变式/加练记录"));
   assert.ok(src.includes("还没有变式/加练记录"));
   assert.ok(src.includes('practiceKind !== "all" ? ('));
+});
+
+
+test("P8-20：两表学科筛选/搜索接线 + 未分科徽标（useSubjects）", () => {
+  const src = read("src/pages/RecordsPage.tsx");
+  assert.ok(src.includes('import { useSubjects } from "../lib/useSubjects";'));
+  assert.ok(src.includes("const subjects = useSubjects();"));
+  assert.equal(
+    (src.match(/label="按学科筛选"/g) ?? []).length,
+    2,
+    "两表各一个学科筛选",
+  );
+  assert.equal((src.match(/label="题目关键词"/g) ?? []).length, 2);
+  assert.ok(src.includes("subject: attemptSubject ?? undefined,"));
+  assert.ok(src.includes("q: attemptQ || undefined,"));
+  assert.ok(src.includes("subject: practiceSubject ?? undefined,"));
+  assert.ok(src.includes("q: practiceQ || undefined,"));
+  assert.ok(src.includes("未分科"), "subject=None 行必须显「未分科」徽标");
 });

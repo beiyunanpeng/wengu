@@ -5926,7 +5926,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-20 练习记录学科过滤 + 搜索（含后端改动；零迁移；批次 3）
 
-- **状态**：**待落盘**（2026-12-05 审核方出卡；「三路解析」口径经决策人 AskUserQuestion 确认 = 学科归属三路派生）。
+- **状态**：**已交付待审**（2026-12-05 交付分支 `feat/p8-20-records-subject-search`，基线 `7782311` 实取复核；**PR→SHA 锚点待合并后回填**。实跑：后端全量 1094（1092+2）、前端 155/0、tsc 0、ruff 绿、守卫 25；靶 1/2/3/4 各自见红；attempts 题面 q 走列表实际展示口径（题库正文→事件 payload 运行时题面→当前版本题干，经既有 `_problem_text` 内存对齐）。**盘上备注**：`test_attempts_api.py` 盘上原无该文件，按卡面落点新建。投单块见 `docs/tooling/qoder-build-plan.md` 末尾，交付补记见该文件末尾追加段）。
 - **需求出处**：票表 P8-20；D18=A（学科经 topic 映射、映射不到显「未分科」禁止丢弃，见 TICKETS 5061/5080）。
 - **决策口径（审核方盘上实读坐实，勿臆断）**：
   - **attempts + practice_records 均无 subject 列**（`Attempt` events.py:35 仅 mistake_id/problem_bank_id、**无 topic_id 列**、无 problem_text 列；`PracticeRecord` mistakes.py:90 仅 topic_id/problem_bank_id）；学科是**三路派生值**，取先命中者：

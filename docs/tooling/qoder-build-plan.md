@@ -7566,3 +7566,23 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 ### P8-20 投单块（2026-12-05，审核方出卡，含后端·三路派生学科）
 
 给施工方：本票**含后端改动·零迁移**。attempts + practice_records 均无 subject 列，学科是**三路派生值**取先命中：路1 attempts `mistake_id→Mistake.primary_topic_id→KnowledgeSeed.subject`；路2 practice_records `topic_id→KnowledgeSeed.subject`；路3 两表 `problem_bank_id→ProblemBankItem.subject`。可 SQL join（join Mistake/KnowledgeSeed/ProblemBankItem，COALESCE 三路优先级）后 where subject，比 P8-33 逐行派生简单。R1 list_attempts（api/attempts.py:63）加 subject + q 参数、view 加 subject；R2 list_practice_records（api/practice.py:227）同；R3 前端 endpoints.ts 两函数加 subject+q、RecordsPage 两表各加「按学科筛选」Select（useSubjects）+ 关键词搜索框、subject=None 行显「未分科」徽标。**三个必须守住**：① 三路全空→subject=None 显未分科、**禁止丢弃行**（D18=A）；② 三路优先级 mistake→seed 优先于 problem_bank；③ **attempts 无 problem_text 列**，q 搜索题面须按现有 attempts 列表实际展示口径定位来源（join ProblemBankItem.problem_text 或读事件 payload），**勿臆断**、交付报告注明。q 通配符转义同 P8-9/P8-10。**禁加迁移或给两表存 subject 列**。test_attempts_api + test_practice_api 补三路派生/未分科不丢/q 转义用例（边界字面钉死）。presentation 预纳入。
+
+### P8-20 交付补记（2026-12-05，施工方）
+
+- 分支 `feat/p8-20-records-subject-search`（基线 `7782311` 实取复核；本机 git-over-HTTPS 拉取被重置，
+  基线经本地对象核实后建分支），含后端改动零迁移。
+- 实现：R1/R2 两列表 subject/q——学科三路派生（scalar 子查询 + COALESCE；attempts mistake→seed 优先于
+  bank、practice topic→seed 优先于 bank；三路全空 NULL 不丢行）；q：practice SQL ilike + 转义；attempts
+  无 problem_text 列，按列表实际展示口径（既有 `_problem_text`：题库正文→事件 payload 运行时题面→当前版本
+  题干）内存对齐、total 按筛后重算；两 view 加 `subject: str | None`。R3 前端两函数加 subject/q；RecordsPage
+  两表各加学科 Select（useSubjects）+ 关键词搜索 + 学科列（未分科灰徽标）、导出含筛选。
+- 实跑：后端全量 `pytest -q` **1094 passed**（1092+2；config 移开后立即字节还原，sha256 `4e5eafbd…` 前后
+  一致）；前端 `node --test` **155/0**（154+1）；`tsc` 0；`ruff` 全仓绿；守卫 25；presentation
+  compact-sm 66→68（预纳入，零删显示）。
+- 蕴含靶：1（三路优先级错：bank 提到 seed 前）/2（丢弃 subject=None 行）/3（删 subject where）/4（q 不转义）
+  各单独见红后字节还原（sha256 一致）复绿。
+- DoD 截图：三张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8167 + vite 5174，未触在线服务）：
+  attempts 4 行（数学/英语/未分科×2）→ 选英语 1 行；practice 数学筛选；含 q 搜索框与导出。存工作区外
+  `.scratch-p820/shots/`。
+- 盘上备注：`test_attempts_api.py` 盘上原本不存在（卡面列为必改测试文件），按卡面落点新建，如实上报。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
