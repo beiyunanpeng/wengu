@@ -7424,3 +7424,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **第 64 次审核方缺陷登记 §7 第 47 条（连续复发）**：P8-13 卡面白名单再次漏预 test_subject_source.py（IMPORT_SUBJECTS 数组随迁致守卫映射连带）——P8-12 第 62 次刚记漏同一文件、P8-13 再漏。已固化「凡碰含学科字面数组的页面必先 grep test_subject_source 映射并预纳入白名单」进审核方取证步骤。白名单实际构成 = 卡面 9 + test_subject_source.py（顶上第10），核实数组内容未变后追认（渠道纪律第七例）。
 - 施工疏漏连续第二票（0702e48 误落本地 main，已移到 feat 头、本地/远端 main 均 d5d400f 未污染）：非审核方缺陷，反馈决策人要求施工方「开工先建分支」入检查表。
 - 部署：本票纯前端（后端零改动），合并后只需重建 bundle；与 P8-9/10/11/12 一并载最新 main `d8b19ae` 部署。
+
+
+### P8-14 投单（2026-12-05 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-4/P8-8/P8-9~13/P8-24 已合并。零后端改动、零迁移。D10=A 只操作区 sticky、D11=A 番茄钟挂 AppLayout 全局（决策人裁定）。
+【任务】A) 各已表格化列表页操作列 position:sticky（只操作区，禁整条头部）；B) PomodoroTimer 从 ReviewPage 局部挂载迁到 AppLayout（或等价全局壳）全局浮层、ReviewPage 移除局部挂载（后端 active 端点已跨页，零后端改动）；C) 大字档叠加人工验收项写入；D) 测试 + 治理留痕（test_subject_source/presentation 预先纳入，若连带按零删核实）。
+【DoD】1. 零后端改动 wengu-api/** diff 全空、migrations 无新增、后端1090不变；2. 操作列 sticky 静态断言（无sticky/整条头部→红）；3. AppLayout 挂 PomodoroTimer + ReviewPage 移除局部挂载（两处都挂/都没挂/ReviewPage残留→红）；4. 大字档叠加人工验收；5. test_subject_source/presentation 预先纳入核实零删；6. 前端143+新增、tsc0、ruff绿、守卫25；7. LF/UTF-8/无BOM+截图。
+【蕴含表】误改后端/无sticky/整条头部sticky/番茄钟两处都挂或都没挂/ReviewPage残留局部挂载/新增迁移 → 各自红；sticky×大字档挤压不列靶人工验收。
+【必改清单】wengu-web/src/AppLayout.tsx（或等价全局壳）、wengu-web/src/components/PomodoroTimer.tsx、wengu-web/src/pages/ReviewPage.tsx、各列表页(BankPage/MistakesPage/RecordsPage/IntakePage/RecitationsPage/ParentPage 操作列sticky)、wengu-web/tests/(sticky/全局番茄钟断言)、wengu-web/tests/presentation.test.ts、wengu-api/tests/unit/test_subject_source.py、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（presentation/test_subject_source 预先纳入）。明确不改：wengu-api/**、migrations/requirements/print.css/PrintMistakesPage/typography/list-spec。
+【禁止】改后端（active已跨页）；整条头部sticky（D10=A只操作区）；番茄钟两处都挂或都没挂；加迁移；另建学科清单；误改打印域；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-14-sticky-pomodoro-global origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单见必改清单，presentation/test_subject_source 预先纳入）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。

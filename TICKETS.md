@@ -5818,6 +5818,46 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **禁止**：改后端门禁/加迁移（本票零后端零迁移，4866 误列已纠正）；维护功能两处重复或两处皆无；把到期复习自评迁到家长页（孩子须能复习）；家长页维护区无解锁门控；另建学科清单；误改打印域；新依赖；skip/xfail。
 
 
+### P8-14 悬浮操作区（操作列 sticky）+ 番茄钟全局浮层（纯前端；零后端改动；零迁移；批次 2）
+
+- **状态**：待落盘出卡（2026-12-05）。
+- **需求出处**：票表 P8-14；D10=A（只操作区 sticky）、D11=A（番茄钟挂 AppLayout 全局）；规范 §六 P8-14 + §2.3。
+- **依赖**：P8-4、P8-8（§2.3 操作列）、P8-9~13（已表格化列表页）、P8-24（番茄钟端点）。**迁移：零；后端：零改动**。
+- **盘上实读（2026-12-05 审核方实取；投单时施工方须复取）**：
+  ① sticky 全站无先例（grep `position.*sticky` 零命中）。
+  ② 番茄钟：`components/PomodoroTimer.tsx` 已存在，读 `getActivePomodoro`（75/145）；**全站唯一挂载点 = ReviewPage:433**（只复习页能开）。后端 pomodoro 端点全在（start/active/complete/abandon，active 跨页查进行中轮次、服务端推导剩余秒）→ 全局化不需改后端。
+  ③ 已表格化列表页（操作列 sticky 目标）：BankPage / MistakesPage / RecordsPage（attempts+practice）/ IntakePage / RecitationsPage 条目表 / ParentPage 三区。
+  ④ **第 64 次固化教训**：test_subject_source.py BACKEND_WHITELIST_ARRAYS 现况 `{LocalSeedPage:[35], ParentPage:[56]}`——P8-14 若改 ParentPage 操作列致含数组行号漂移会连带该守卫，**预先纳入白名单**；presentation.test.ts 若 sticky 触动 size= 亦预先纳入。
+  ⑤ 基线：后端 1090、前端 143/0、tsc 0、ruff 绿、守卫 25、main `b139d0e`。
+- **口径裁定（D10=A/D11=A，不重开）**：
+  R1 操作列 sticky（D10=A 只操作区）：已表格化列表页的操作列加 `position: sticky`（行尾固定，标题与其余列随滚动走），窄屏高度可控；不整条头部 sticky。
+  R2 番茄钟全局浮层（D11=A）：PomodoroTimer 从 ReviewPage 局部挂载改为挂 AppLayout（或等价全局壳，施工方实读定位）全局浮层（Portal/悬浮，任何页可开、跨页读 active 保持进行中轮次）；ReviewPage 移除局部挂载。后端零改动（active 端点已跨页）。
+  R3 大字档叠加：sticky 操作区 × 大字档（1.25）挤压属**人工验收项**（D10=A 明示不能只看截图）。
+  R4 零后端改动、零迁移、零新端点。
+- **任务**：A) 各列表页操作列 sticky（R1）；B) PomodoroTimer 迁 AppLayout 全局浮层 + ReviewPage 移除局部挂载（R2）；C) 测试 + 治理留痕（test_subject_source/presentation 若连带按预先纳入处理）。
+- **DoD（运行态证据；每条附「因不 X 而红」靶）**：
+  1. **零后端改动**：`wengu-api/**` diff 全空（active 端点已跨页，全局化纯前端）；`migrations/**` 无新增（零迁移）；后端全量 1090 不变。
+  2. 操作列 sticky：目标列表页操作列含 `position: sticky`（grep 静态断言，至少覆盖已表格化页）；标题/其余列不整条 sticky（靶：整条头部 sticky 或无 sticky → 红）。
+  3. 番茄钟全局：AppLayout 挂载 PomodoroTimer（grep 断言 AppLayout 含 PomodoroTimer）；ReviewPage 不再局部挂载（靶：两处都挂/都没挂 → 红）；跨页 active 保持（getActivePomodoro 仍调用）。
+  4. 大字档叠加人工验收项写入规范/交付（D10=A 明示）。
+  5. test_subject_source/presentation 若连带，核实显示内容/数组内容零删后按预先纳入处理（不判越界）。
+  6. node --test 143 + 新增数、tsc 0、ruff 全仓绿、守卫 25。
+  7. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 「审核方需复核的点」+ CDP/真机截图（操作列 sticky 滚动、番茄钟跨页浮层、大字档叠加观感）。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 误改后端 | 红 | R4 + DoD1（wengu-api diff 须空） |
+  | 2 | 操作列无 sticky | 红 | R1 + DoD2 |
+  | 3 | 整条头部 sticky（违 D10=A） | 红 | R1 + DoD2 |
+  | 4 | 番茄钟两处都挂/都没挂 | 红 | R2 + DoD3 |
+  | 5 | ReviewPage 仍局部挂载未移除 | 红 | R2 + DoD3 |
+  | 6 | 新增迁移 | 红 | R4 + DoD1（零迁移） |
+  | 7 | 〔不列靶〕sticky×大字档挤压观感 | — | ③ 兜底：人工验收（D10=A 明示） |
+- **必改清单（含连带，test_subject_source + presentation 预先纳入）**：`wengu-web/src/AppLayout.tsx`（或等价全局壳）、`wengu-web/src/components/PomodoroTimer.tsx`、`wengu-web/src/pages/ReviewPage.tsx`、各列表页（BankPage/MistakesPage/RecordsPage/IntakePage/RecitationsPage/ParentPage 操作列 sticky）、`wengu-web/tests/`（sticky/全局番茄钟断言，新建或扩展）、`wengu-web/tests/presentation.test.ts`、`wengu-api/tests/unit/test_subject_source.py`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`wengu-api/**`（后端零改动）、`migrations/**`（零迁移）、`requirements.txt`、`print.css`、`PrintMistakesPage.tsx`、`frontend-typography.md`、`frontend-list-spec.md`。
+- **禁止**：改后端（active 端点已跨页，全局化纯前端）；整条头部 sticky（D10=A 只操作区）；番茄钟两处都挂或都没挂；加迁移；另建学科清单；误改打印域；新依赖；skip/xfail。
+
+
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
 - **P1-2c 按 task 配 VLM/OCR 模型**：模型调用外移 → 不适用。
