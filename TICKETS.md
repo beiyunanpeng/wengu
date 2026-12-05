@@ -5901,7 +5901,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-33 复习考核队列学科筛选（含后端改动；零迁移；批次 3）
 
-- **状态**：**已交付待审**（2026-12-05 交付分支 `feat/p8-33-review-due-subject`，基线 `9e833ec` 实取复核；**PR→SHA 锚点待合并后回填**。实跑：后端全量 1092（1091+1）、前端 154/0、tsc 0、ruff 绿、守卫 25；靶 1/2/3/5 各自见红、靶 4 只读证明；进度分母仍全局、due_total 按筛后重算（截图为证）。投单块见 `docs/tooling/qoder-build-plan.md` 末尾，交付补记见该文件末尾追加段）。
+- **状态**：**已合并**（2026-12-05 出卡落盘、投单、交付后审核方独立验收通过并合并：**PR #107 → main `42a5e4d`**（squash；交付 `2cb67a0`；基线 `9e833ec`；无审核方折入）。实跑：后端全量 1092（1091+1）、前端 154/0、tsc 0、ruff 绿、守卫 25；靶 1/2/3/5 各自见红、靶 4 只读证明；进度分母仍全局、due_total 按筛后重算（截图为证）。投单块见 `docs/tooling/qoder-build-plan.md` 末尾，交付补记见该文件末尾追加段）。
 - **需求出处**：票表 P8-33；D29/B4 纯筛选模式；P8-17 R5 验收发现 DueReviewItem 无 subject（types.ts:184 实为 QuizQuestionView.subject），收窄另立本票（§7 第 49 条第 65 次）。
 - **决策口径（审核方盘上实读坐实，勿臆断）**：
   - **Mistake 无 subject 列**（`models/mistakes.py:32` 仅 primary_topic_id）；复习题 subject 是**派生**值，权威源 = `_resolve_subject`（`services/review.py:331`，从 problem_bank item.subject / seed.subject / hint 派生；排期时 537 已用它、复习日历 build_calendar 已据此暴露 CalendarPlannedItem.subject，P8-17 R4 靠它筛）。

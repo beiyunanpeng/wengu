@@ -7552,3 +7552,13 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   全部学科「到期 2 道 / 今日任务 0/2」、选英语「到期 1 道 / 今日任务 0/2」（分母全局不变）；存工作区外
   `.scratch-p833/shots/`。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-33 合并留痕（2026-12-05，审核方）
+
+- **PR #107 → main `42a5e4d`**（squash；交付 `2cb67a0`；基线 `9e833ec`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。第 3 批已出卡三票 P8-17/P8-32/P8-33 全部合并部署。
+- CI 三 job 全绿：api 5m23s / web 19s / transcribe 7s；日志实取 api **1092 passed in 295.68s**（含新 subject 用例、干净环境无红）、web **154/0**。
+- 审核方独立复验：Mistake 模型零碰 diff 0、migrations/requirements diff 0（零迁移派生不存列，没为筛加列）；due_queue 删全局 SQL count 改 `due_total=len(items)` 筛后计 + `items[:effective]` 截断（due_total 与筛后 items 一致，错配风险解决）、逐行 `_resolve_subject` 派生覆盖 self_eval/redo 无 quiz；端点 subject Query 透传 + DueReviewItem view `subject: str|None`；前端 getDueReviews 加 subject query、ReviewPage 筛时另取未筛 globalDueTotal、goal 分母全局、removeDue 递减；node --test 154/0、tsc 0、ruff 全仓绿、守卫 25、后端定向 test_reviews_api 16 passed；换靶（自造筛方向 !=→==）→ test_due_subject_filter_derived_and_due_total 红、字节还原 diff 0、复跑 16 passed。
+- **审核方卡面偏差 §7 第 52 条（第 67 次，轻微）**：R2 写 subject: str，施工方按盘上派生可失败修正 str|None；**架构变化边界 §7 第 53 条（非缺陷）**：到期查询 SQL 截断→全量取回派生筛（家庭量级可接受、due_total 更准）。
+- 吸取 R5 教训：本票出卡前已盘实 subject 派生路径（Mistake 无列、_resolve_subject 权威源），未复现 R5 级数据源臆断；两风险点（due_total 错配、self_eval/redo 无 quiz）在卡 DoD 蕴含靶预设，施工方均正确处理并经审核方换靶独立坐实。
+- 部署：本票含后端改动，合并后跑 deploy-local.ps1（重启后端载新 due_queue）+ 重建 bundle；载最新 main `42a5e4d` 部署。

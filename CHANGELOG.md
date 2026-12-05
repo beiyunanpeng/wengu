@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-33 复习考核队列学科筛选（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-33-review-due-subject`，基线 `9e833ec`；**PR→SHA 锚点待合并后回填**）：
+- **P8-33 复习考核队列学科筛选（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-33-review-due-subject`，基线 `9e833ec`；**PR #107 → main `42a5e4d`**（squash；交付 `2cb67a0`；CI 三 job 全绿 api 5m23s / web 19s / transcribe 7s，日志实取 api **1092 passed in 295.68s**、web **154/0**））：
   复习队列此前无学科维度（Mistake 无 subject 列，subject 为派生值）。R1 `due_queue` 加 keyword-only
   `subject`；`DueReview.subject` 由 `_resolve_subject` 权威派生（problem_bank→category seed→hint；
   **self_eval/redo 无 quiz 也覆盖**）；筛后 `due_total = len(筛后 items)` **重算**（替换无法 where subject
