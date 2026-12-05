@@ -224,6 +224,7 @@ async def list_sheets(
     session: AsyncSession,
     *,
     status: str | None = None,
+    subject: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> SheetList:
@@ -238,6 +239,9 @@ async def list_sheets(
     if status is not None:
         stmt = stmt.where(DictationSheet.status == status)
         count_stmt = count_stmt.where(DictationSheet.status == status)
+    if subject is not None and subject.strip():
+        stmt = stmt.where(DictationSheet.subject == subject.strip())
+        count_stmt = count_stmt.where(DictationSheet.subject == subject.strip())
     total = (await session.execute(count_stmt)).scalar_one()
     rows = (
         (

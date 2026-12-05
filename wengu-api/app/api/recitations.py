@@ -519,6 +519,7 @@ async def create_dictation_sheet(
 @router.get("/api/recitations/sheets", response_model=SheetListResponse)
 async def list_dictation_sheets(
     status: SheetStatus | None = Query(default=None),
+    subject: str | None = Query(default=None, max_length=20),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_session),
@@ -526,7 +527,11 @@ async def list_dictation_sheets(
     async with session.begin():
         try:
             result = await list_sheets(
-                session, status=status, limit=limit, offset=offset
+                session,
+                status=status,
+                subject=subject,
+                limit=limit,
+                offset=offset,
             )
         except RecitationInvalid as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None

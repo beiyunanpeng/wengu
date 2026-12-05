@@ -325,7 +325,7 @@ _SUBJECT_ARRAY_PATTERN = re.compile(r"\bconst\b[^\n]*SUBJECTS?\b[^\n]*=\s*\[")
 # 统一收编，本票不预支。
 BACKEND_WHITELIST_ARRAYS = {
     "pages/LocalSeedPage.tsx": [35],
-    "pages/RecitationsPage.tsx": [65],
+    "pages/RecitationsPage.tsx": [66],
 }
 
 

@@ -9,6 +9,21 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-12 背诵列表（P1/RecitationsPage）+ 默写卷按学科（P8）落地（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-12-recitation-dictation-list`，基线 `b3b5ac4`；**PR→SHA 锚点待合并后回填**）：
+  背诵页四区块此前：条目表 limit 200 一次取、无分页/学科筛选；默写卷列表无学科参数（P1/P8）。
+  按 `docs/frontend-list-spec.md` §六 P8-12 + 决策人裁定 **A 形态**落地：R1 后端 `list_dictation_sheets` +
+  `list_sheets` 加 `subject`（sheet.subject 等值、与 status AND）+ 用例（命中/不命中/组合）；R2 前端
+  `listDictationSheets(status, subject)` + 默写卷区学科筛选（useSubjects）；R3 背诵条目管理表 `PAGE_SIZE=20`
+  字面 + Pagination + limit/offset（组卷选择池改由独立 activePool 供给，组卷功能零丢失）+ 学科筛选；
+  R4 **A 形态护栏**：到期复习卡片流与「记得/没记住」自评原样保留（禁表格化）；R5 已选态沿用
+  （selectedWords + 「入库选中的 N 个词」+「清空勾选」）；R6 空态双态；R7 `presentation.test.ts`
+  **预先纳入白名单且零变动**（未新增 size=，分布表原样绿、零删显示）。**白名单 12+1 裁定**：
+  `test_subject_source.py` 行号机械连带（65→66，数组内容未变），经决策人 AskUserQuestion 裁定、待审核方
+  确认入留痕（§7 第 32 条）。验证：后端全量 `pytest -q` **1090**（1088+2）、前端 `node --test` **142/0**
+  （136+6）、`tsc` 0、`ruff` 全仓绿、守卫 25；蕴含表靶 1–7 各单独见红后字节还原；DoD10 十张 headless CDP
+  截图（scratch 隔离实例）并入人工验收六单并一。**守卫自检**：靶 5 首轮未红（「没记住」在说明文案同字样）
+  → 改按钮结构断言后红。残留：条目表与 sheets 筛选为独立状态（未联动）。
+
 - **P8-11 错题本（N1/MistakesPage）+ 练习记录（S3/RecordsPage）列表化落地（纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-11-mistakes-records-list`，基线 `7780081`；**PR #101 → main `61c3cab`**（squash；交付 `af41cc1`；CI 三 job 全绿 api 4m49s / web 16s / transcribe 9s，日志实取 api **1088 passed in 264.06s**、web **136/0**））：
   两页此前均为卡片流（N1 无列头；S3 双列表无列头、无导出）。按 `docs/frontend-list-spec.md` §六 P8-11
   落地：R1 N1 卡片→表格行 + 六列头（`LIST_COLUMNS` 同源、排序键 id 倒序、题干显式 md），20/页 + Pagination
