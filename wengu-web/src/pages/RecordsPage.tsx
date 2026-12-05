@@ -6,10 +6,12 @@ import {
   Loader,
   Pagination,
   SegmentedControl,
+  Select,
   Stack,
   Table,
   Tabs,
   Text,
+  TextInput,
   Title,
 } from "@mantine/core";
 import { useEffect, useState, type CSSProperties } from "react";
@@ -19,6 +21,7 @@ import { errorMessage } from "../api/client";
 import { listAttempts, listPractice } from "../api/endpoints";
 import type { AttemptInfo, PracticeRecordInfo } from "../api/types";
 import MathText from "../components/MathText";
+import { useSubjects } from "../lib/useSubjects";
 
 const PAGE_SIZE = 20;
 const PRACTICE_KIND_LABELS: Record<string, string> = {
@@ -28,8 +31,8 @@ const PRACTICE_KIND_LABELS: Record<string, string> = {
 const UNGROUPED = "__ungrouped__";
 // 双列表列头唯一真源（recordsPage.test 静态断言与渲染一致）。排序键：记录 id 倒序。
 // 考核行 answer_text 恒 NULL（作答不入库）——不摆「作答」空列，改为表下说明。
-const ATTEMPT_COLUMNS = ["时间", "结果", "来源", "题目", "操作"] as const;
-const PRACTICE_COLUMNS = ["时间", "类型", "结果", "题目", "作答", "操作"] as const;
+const ATTEMPT_COLUMNS = ["时间", "结果", "来源", "学科", "题目", "操作"] as const;
+const PRACTICE_COLUMNS = ["时间", "类型", "结果", "学科", "题目", "作答", "操作"] as const;
 // D10=A：只对操作列 sticky（行尾固定），标题与其余列随滚动走。
 const STICKY_OPERATION: CSSProperties = {
   position: "sticky",
@@ -46,7 +49,7 @@ function correctnessLabel(correct: boolean | null): string {
 }
 
 function attemptCsv(items: AttemptInfo[]): string {
-  const header = ["ID", "时间", "结果", "来源", "错题ID", "考点", "题目"];
+  const header = ["ID", "时间", "结果", "来源", "学科", "错题ID", "考点", "题目"];
   const lines = [header.map(csvCell).join(",")];
   for (const item of items) {
     lines.push(
@@ -55,6 +58,7 @@ function attemptCsv(items: AttemptInfo[]): string {
         item.created_at,
         correctnessLabel(item.is_correct),
         item.mistake_id !== null ? `错题 #${item.mistake_id}` : "手动组卷",
+        item.subject ?? "未分科",
         item.mistake_id !== null ? String(item.mistake_id) : "",
         item.topic_id ?? "",
         item.problem_text ?? "",
@@ -72,6 +76,7 @@ function practiceCsv(items: PracticeRecordInfo[]): string {
     "时间",
     "类型",
     "结果",
+    "学科",
     "题目",
     "作答",
     "考点",
@@ -85,6 +90,7 @@ function practiceCsv(items: PracticeRecordInfo[]): string {
         item.created_at,
         PRACTICE_KIND_LABELS[item.kind] ?? item.kind,
         correctnessLabel(item.is_correct),
+        item.subject ?? "未分科",
         item.problem_text,
         item.student_answer ?? "",
         item.topic_id ?? "",
@@ -126,6 +132,17 @@ function groupPractice(records: PracticeRecordInfo[]): PracticeGroup[] {
   return [...groups.values()];
 }
 
+function SubjectBadge({ subject }: { subject: string | null }) {
+  if (subject === null) {
+    return (
+      <Badge color="gray" variant="light">
+        未分科
+      </Badge>
+    );
+  }
+  return <Badge variant="outline">{subject}</Badge>;
+}
+
 function CorrectnessBadge({ correct }: { correct: boolean | null }) {
   if (correct === null) {
     return (
@@ -143,6 +160,7 @@ function CorrectnessBadge({ correct }: { correct: boolean | null }) {
 
 export default function RecordsPage() {
   const navigate = useNavigate();
+  const subjects = useSubjects();
   const [tab, setTab] = useState<string | null>("quiz");
 
   const [attempts, setAttempts] = useState<AttemptInfo[]>([]);
@@ -161,6 +179,13 @@ export default function RecordsPage() {
   const [practiceError, setPracticeError] = useState<string | null>(null);
   const [attemptExporting, setAttemptExporting] = useState(false);
   const [practiceExporting, setPracticeExporting] = useState(false);
+  // P8-20：纯筛选/搜索（学科三路派生由后端；未分科行照常展示不丢弃）。
+  const [attemptSubject, setAttemptSubject] = useState<string | null>(null);
+  const [attemptQInput, setAttemptQInput] = useState("");
+  const [attemptQ, setAttemptQ] = useState("");
+  const [practiceSubject, setPracticeSubject] = useState<string | null>(null);
+  const [practiceQInput, setPracticeQInput] = useState("");
+  const [practiceQ, setPracticeQ] = useState("");
 
   useEffect(() => {
     if (tab !== "quiz") {
@@ -170,6 +195,8 @@ export default function RecordsPage() {
     setAttemptLoading(true);
     listAttempts({
       source: "system_quiz",
+      subject: attemptSubject ?? undefined,
+      q: attemptQ || undefined,
       limit: PAGE_SIZE,
       offset: attemptOffset,
     })
@@ -194,7 +221,7 @@ export default function RecordsPage() {
     return () => {
       active = false;
     };
-  }, [tab, attemptOffset]);
+  }, [tab, attemptOffset, attemptSubject, attemptQ]);
 
   useEffect(() => {
     if (tab !== "practice") {
@@ -204,6 +231,8 @@ export default function RecordsPage() {
     setPracticeLoading(true);
     listPractice({
       kind: practiceKind === "all" ? undefined : practiceKind,
+      subject: practiceSubject ?? undefined,
+      q: practiceQ || undefined,
       limit: PAGE_SIZE,
       offset: practiceOffset,
     })
@@ -228,7 +257,7 @@ export default function RecordsPage() {
     return () => {
       active = false;
     };
-  }, [tab, practiceKind, practiceOffset]);
+  }, [tab, practiceKind, practiceOffset, practiceSubject, practiceQ]);
 
   async function handleExportAttempts() {
     if (attemptExporting) {
@@ -241,6 +270,8 @@ export default function RecordsPage() {
       while (true) {
         const page = await listAttempts({
           source: "system_quiz",
+          subject: attemptSubject ?? undefined,
+          q: attemptQ || undefined,
           limit: 200,
           offset: fetched,
         });
@@ -277,6 +308,8 @@ export default function RecordsPage() {
       while (true) {
         const page = await listPractice({
           kind: practiceKind === "all" ? undefined : practiceKind,
+          subject: practiceSubject ?? undefined,
+          q: practiceQ || undefined,
           limit: 200,
           offset: fetched,
         });
@@ -344,6 +377,43 @@ export default function RecordsPage() {
             <Alert color="orange" variant="light" title="导出含题目全文">
               导出含全部题目与作答全文，请勿上传到任何外部服务。
             </Alert>
+            <Group align="flex-end" gap="sm" wrap="wrap">
+              <Select
+                label="按学科筛选"
+                data={subjects.map((name) => ({ value: name, label: name }))}
+                value={attemptSubject}
+                onChange={(value) => {
+                  setAttemptSubject(value);
+                  setAttemptOffset(0);
+                }}
+                clearable
+                placeholder="全部学科"
+                w={160}
+              />
+              <TextInput
+                label="题目关键词"
+                placeholder="按题干搜索"
+                value={attemptQInput}
+                onChange={(event) => setAttemptQInput(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    setAttemptQ(attemptQInput.trim());
+                    setAttemptOffset(0);
+                  }
+                }}
+                w={240}
+              />
+              <Button
+                size="compact-sm"
+                variant="light"
+                onClick={() => {
+                  setAttemptQ(attemptQInput.trim());
+                  setAttemptOffset(0);
+                }}
+              >
+                搜索
+              </Button>
+            </Group>
             {attemptLoading && (
               <Group justify="center" py="xl">
                 <Loader />
@@ -401,6 +471,9 @@ export default function RecordsPage() {
                             </Badge>
                           )}
                         </Stack>
+                      </Table.Td>
+                      <Table.Td>
+                        <SubjectBadge subject={item.subject} />
                       </Table.Td>
                       <Table.Td>
                         <Text size="md" component="div">
@@ -477,6 +550,43 @@ export default function RecordsPage() {
             <Alert color="orange" variant="light" title="导出含题目全文">
               导出含全部题目与作答全文，请勿上传到任何外部服务。
             </Alert>
+            <Group align="flex-end" gap="sm" wrap="wrap">
+              <Select
+                label="按学科筛选"
+                data={subjects.map((name) => ({ value: name, label: name }))}
+                value={practiceSubject}
+                onChange={(value) => {
+                  setPracticeSubject(value);
+                  setPracticeOffset(0);
+                }}
+                clearable
+                placeholder="全部学科"
+                w={160}
+              />
+              <TextInput
+                label="题目关键词"
+                placeholder="按题干搜索"
+                value={practiceQInput}
+                onChange={(event) => setPracticeQInput(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    setPracticeQ(practiceQInput.trim());
+                    setPracticeOffset(0);
+                  }
+                }}
+                w={240}
+              />
+              <Button
+                size="compact-sm"
+                variant="light"
+                onClick={() => {
+                  setPracticeQ(practiceQInput.trim());
+                  setPracticeOffset(0);
+                }}
+              >
+                搜索
+              </Button>
+            </Group>
             {practiceLoading && (
               <Group justify="center" py="xl">
                 <Loader />
@@ -549,6 +659,9 @@ export default function RecordsPage() {
                         </Table.Td>
                         <Table.Td>
                           <CorrectnessBadge correct={item.is_correct} />
+                        </Table.Td>
+                        <Table.Td>
+                          <SubjectBadge subject={item.subject} />
                         </Table.Td>
                         <Table.Td>
                           <Text size="md" component="div">

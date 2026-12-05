@@ -703,6 +703,8 @@ export function unvoidBankItem(
 export interface AttemptFilters {
   source?: "manual" | "student_self" | "system_quiz";
   mistakeId?: number | null;
+  subject?: string;
+  q?: string;
   limit?: number;
   offset?: number;
 }
@@ -717,6 +719,12 @@ export function listAttempts(
   if (filters.mistakeId) {
     params.set("mistake_id", String(filters.mistakeId));
   }
+  if (filters.subject) {
+    params.set("subject", filters.subject);
+  }
+  if (filters.q) {
+    params.set("q", filters.q);
+  }
   params.set("limit", String(filters.limit ?? 50));
   params.set("offset", String(filters.offset ?? 0));
   return apiRequest<AttemptListResponse>(`/api/attempts?${params.toString()}`);
@@ -727,6 +735,8 @@ export interface PracticeFilters {
   sourceMistakeId?: number;
   topicId?: string;
   seed?: number;
+  subject?: string;
+  q?: string;
   limit?: number;
   offset?: number;
 }
@@ -746,6 +756,12 @@ export function listPractice(
   }
   if (filters.seed !== undefined) {
     params.set("seed", String(filters.seed));
+  }
+  if (filters.subject) {
+    params.set("subject", filters.subject);
+  }
+  if (filters.q) {
+    params.set("q", filters.q);
   }
   params.set("limit", String(filters.limit ?? 50));
   params.set("offset", String(filters.offset ?? 0));

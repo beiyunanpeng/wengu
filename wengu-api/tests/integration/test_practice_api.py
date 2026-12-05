@@ -720,3 +720,108 @@ async def test_practice_records_problem_bank_id_for_parent_question(
         assert len(records) == 1
         assert records[0]["problem_bank_id"] == bank_pk
         assert records[0]["is_correct"] is True
+
+
+@pytest.mark.integration
+async def test_practice_subject_derivation_filter_and_search(tmp_path) -> None:
+    """P8-20：练习记录学科三路派生（topic→seed 优先于 problem_bank）+ 未分科不丢 + q 转义。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory, topic_id="cnm_en", subject="英语", name="词汇")
+    await _seed_topic(factory, topic_id="cnm_math", subject="数学", name="有理数")
+
+    now = datetime.now(UTC)
+    async with _client(factory, unlock=True) as client:
+        mismatch = await client.post(
+            "/api/bank/items",
+            json={
+                "topic_id": "cnm_en",
+                "type": "numeric",
+                "prompt": "椭圆焦点演示（题面搜索靶）",
+                "answer": "1",
+                "verify": "1",
+            },
+        )
+        assert mismatch.status_code == 201, mismatch.text
+        mismatch_id = int(mismatch.json()["problem_bank_id"])
+        math_bank = await client.post(
+            "/api/bank/items",
+            json={
+                "topic_id": "cnm_math",
+                "type": "numeric",
+                "prompt": "计算 1+1",
+                "answer": "2",
+                "verify": "1+1",
+            },
+        )
+        assert math_bank.status_code == 201, math_bank.text
+        math_bank_id = int(math_bank.json()["problem_bank_id"])
+
+    async with factory() as session, session.begin():
+        item = await session.get(ProblemBankItem, mismatch_id)
+        assert item is not None
+        item.subject = "数学"
+        rows = [
+            PracticeRecord(
+                topic_id="cnm_en",
+                kind="variant",
+                problem_text="practice english 题",
+                is_correct=True,
+                created_at=now,
+            ),
+            PracticeRecord(
+                topic_id="cnm_en",
+                problem_bank_id=mismatch_id,
+                kind="variant",
+                problem_text="practice mismatch",
+                is_correct=True,
+                created_at=now,
+            ),
+            PracticeRecord(
+                topic_id=None,
+                problem_bank_id=math_bank_id,
+                kind="extra",
+                problem_text="practice math",
+                is_correct=False,
+                created_at=now,
+            ),
+            PracticeRecord(
+                topic_id=None,
+                problem_bank_id=None,
+                kind="extra",
+                problem_text="practice unclassified",
+                is_correct=None,
+                created_at=now,
+            ),
+        ]
+        session.add_all(rows)
+        await session.flush()
+        ids = [row.id for row in rows]
+
+    async with _client(factory) as client:
+        all_body = (await client.get("/api/practice")).json()
+        assert all_body["total"] == 4
+        by_id = {item["id"]: item for item in all_body["items"]}
+        # topic→seed 优先于 problem_bank；三路全空 → None 未分科、不丢行
+        assert by_id[ids[0]]["subject"] == "英语"
+        assert by_id[ids[1]]["subject"] == "英语"
+        assert by_id[ids[2]]["subject"] == "数学"
+        assert by_id[ids[3]]["subject"] is None
+
+        english = (await client.get("/api/practice", params={"subject": "英语"})).json()
+        assert english["total"] == 2
+        assert {item["id"] for item in english["items"]} == {ids[0], ids[1]}
+        miss = (
+            await client.get("/api/practice", params={"subject": "不存在的学科"})
+        ).json()
+        assert miss["total"] == 0
+        assert miss["items"] == []
+
+        hit = (await client.get("/api/practice", params={"q": "english"})).json()
+        assert [item["id"] for item in hit["items"]] == [ids[0]]
+        wildcard = (await client.get("/api/practice", params={"q": "%"})).json()
+        assert wildcard["total"] == 0
+        combo = (
+            await client.get("/api/practice", params={"subject": "英语", "q": "mismatch"})
+        ).json()
+        assert [item["id"] for item in combo["items"]] == [ids[1]]

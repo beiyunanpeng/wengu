@@ -9,6 +9,18 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-20 练习记录学科过滤 + 搜索（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-20-records-subject-search`，基线 `7782311`；**PR→SHA 锚点待合并后回填**）：
+  attempts/practice_records 无 subject 列，学科改**三路 SQL 派生**（scalar 子查询 + COALESCE）：attempts
+  `mistake→primary_topic→seed` 优先于 `problem_bank`；practice `topic→seed` 优先于 `problem_bank`；三路全空
+  NULL 显「未分科」、**过滤时绝不丢行**（D18=A）。两列表加 `subject`/`q`；practice 的 q SQL ilike + 通配符
+  转义；attempts 无 problem_text 列，q 按**列表实际展示口径**（题库正文→事件 payload 运行时题面→当前版本
+  题干）内存对齐、total 按筛后重算。前端两表各加学科 Select（useSubjects）+ 关键词搜索 + 学科列（未分科灰
+  徽标），导出沿用筛选。验证：`test_attempts_api.py` 新建（盘上原无）：4/2/1/0 字面钉死 + 优先级 + 未分科
+  不丢 + q 展示口径 + `%` 字面；practice 新增同族用例；后端全量 **1094**、前端 **155/0**、`tsc` 0、`ruff` 绿、
+  守卫 25、presentation compact-sm 66→68（预纳入）；蕴含表靶 1/2/3/4 各单独见红后字节还原；DoD 三张 headless
+  CDP 截图（scratch 隔离实例）并入人工验收六单并一。残留：attempts q 为内存对齐（total/分页筛后重算）；
+  未命中派生行按学科筛选时被排除。
+
 - **P8-33 复习考核队列学科筛选（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-33-review-due-subject`，基线 `9e833ec`；**PR #107 → main `42a5e4d`**（squash；交付 `2cb67a0`；CI 三 job 全绿 api 5m23s / web 19s / transcribe 7s，日志实取 api **1092 passed in 295.68s**、web **154/0**））：
   复习队列此前无学科维度（Mistake 无 subject 列，subject 为派生值）。R1 `due_queue` 加 keyword-only
   `subject`；`DueReview.subject` 由 `_resolve_subject` 权威派生（problem_bank→category seed→hint；

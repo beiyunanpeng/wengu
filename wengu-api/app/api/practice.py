@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.session import require_parent
 from app.core.database import get_session
-from app.models import Mistake, PracticeRecord, ProblemBankItem
+from app.models import KnowledgeSeed, Mistake, PracticeRecord, ProblemBankItem
 from app.schemas.quiz import QuizQuestionView, quiz_view
 from app.services.practice import (
     MAX_PRACTICE_COUNT,
@@ -50,6 +50,7 @@ class PracticeRecordInfo(BaseModel):
     is_correct: bool | None
     topic_id: str | None
     seed: int | None
+    subject: str | None
     created_at: datetime
 
 
@@ -121,7 +122,28 @@ def _naive_utc(value: datetime) -> datetime:
     return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
 
 
-def _info(row: PracticeRecord) -> PracticeRecordInfo:
+def _subject_expr():
+    """学科三路派生（取先命中）：topic_id→seed.subject 优先于
+    problem_bank_id→ProblemBankItem.subject；全落空为 NULL（前端显「未分科」，不丢行）。"""
+
+    seed_subject = (
+        select(KnowledgeSeed.subject)
+        .where(KnowledgeSeed.id == PracticeRecord.topic_id)
+        .limit(1)
+        .scalar_subquery()
+    )
+    bank_subject = (
+        select(ProblemBankItem.subject)
+        .where(ProblemBankItem.id == PracticeRecord.problem_bank_id)
+        .limit(1)
+        .scalar_subquery()
+    )
+    return func.coalesce(seed_subject, bank_subject)
+
+
+def _info(
+    row: PracticeRecord, subject: str | None = None
+) -> PracticeRecordInfo:
     return PracticeRecordInfo(
         id=row.id,
         source_mistake_id=row.source_mistake_id,
@@ -132,6 +154,7 @@ def _info(row: PracticeRecord) -> PracticeRecordInfo:
         is_correct=row.is_correct,
         topic_id=row.topic_id,
         seed=row.seed,
+        subject=subject,
         created_at=_naive_utc(row.created_at),
     )
 
@@ -184,10 +207,25 @@ async def _fetch_records(
     kind: str | None,
     topic_id: str | None,
     seed: int | None,
+    subject: str | None = None,
+    q: str | None = None,
     limit: int,
     offset: int,
 ) -> PracticeListResponse:
     conditions = []
+    subject_value = (subject or "").strip() or None
+    if subject_value is not None:
+        conditions.append(_subject_expr() == subject_value)
+    keyword = (q or "").strip()
+    if keyword:
+        escaped = (
+            keyword.replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+        conditions.append(
+            PracticeRecord.problem_text.ilike(f"%{escaped}%", escape="\\")
+        )
     if source_mistake_id is not None:
         conditions.append(PracticeRecord.source_mistake_id == source_mistake_id)
     if problem_bank_id is not None:
@@ -206,17 +244,17 @@ async def _fetch_records(
             .where(*conditions)
         )
     ).scalar_one()
-    rows = (
+    pairs = (
         await session.execute(
-            select(PracticeRecord)
+            select(PracticeRecord, _subject_expr().label("subject"))
             .where(*conditions)
             .order_by(PracticeRecord.id.desc())
             .limit(limit)
             .offset(offset)
         )
-    ).scalars().all()
+    ).all()
     return PracticeListResponse(
-        items=[_info(row) for row in rows],
+        items=[_info(row, resolved) for row, resolved in pairs],
         total=total,
         limit=limit,
         offset=offset,
@@ -228,6 +266,8 @@ async def list_practice_records(
     source_mistake_id: int | None = Query(default=None, ge=1),
     problem_bank_id: int | None = Query(default=None, ge=1),
     kind: Literal["variant", "extra"] | None = None,
+    subject: str | None = Query(default=None, max_length=80),
+    q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_session),
@@ -239,6 +279,8 @@ async def list_practice_records(
         kind=kind,
         topic_id=None,
         seed=None,
+        subject=subject,
+        q=q,
         limit=limit,
         offset=offset,
     )
@@ -355,6 +397,8 @@ async def list_practice(
     kind: Literal["variant", "extra"] | None = None,
     topic_id: str | None = Query(default=None, min_length=1, max_length=64),
     seed: int | None = Query(default=None, ge=0, le=MAX_SEED),
+    subject: str | None = Query(default=None, max_length=80),
+    q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_session),
@@ -368,6 +412,8 @@ async def list_practice(
         kind=kind,
         topic_id=topic_id,
         seed=seed,
+        subject=subject,
+        q=q,
         limit=limit,
         offset=offset,
     )
