@@ -1,0 +1,55 @@
+// P8-11 错题本（N1/MistakesPage）静态守卫：表格列头 / CSV 导出+PII / 保留导出打印 / 20 分页 / 空态双态。
+// 表格观感与大字档叠加不写自动靶——见卡面截图人工验收。
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const WEB_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (rel: string) => readFileSync(join(WEB_ROOT, rel), "utf8");
+
+test("LIST_COLUMNS 列头字面集合与行单元格一致（表头由集合派生）", () => {
+  const src = read("src/pages/MistakesPage.tsx");
+  const columns = src.match(/const LIST_COLUMNS = \[([\s\S]*?)\] as const;/);
+  assert.ok(columns, "缺 LIST_COLUMNS 定义");
+  const names = [...columns[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(names, ["编号", "题目", "知识点", "错因", "入本时间", "操作"]);
+  assert.ok(
+    src.includes("{LIST_COLUMNS.map((column) => ("),
+    "表头必须由 LIST_COLUMNS 派生",
+  );
+  assert.equal((src.match(/<Table\.Td>/g) ?? []).length, names.length);
+  assert.ok(src.includes("排序键：错题 id 倒序"), "缺排序键声明");
+});
+
+test("导出当前筛选全部：CSV BOM/CRLF + 分页拉全量 + PII 提醒与备份页同口径", () => {
+  const src = read("src/pages/MistakesPage.tsx");
+  assert.ok(src.includes("导出当前筛选全部"));
+  assert.ok(src.includes("请勿上传到任何外部服务"));
+  assert.ok(src.includes("URL.createObjectURL(blob)"));
+  assert.ok(src.includes("\\uFEFF"), "CSV 需 UTF-8 BOM");
+  assert.ok(src.includes('"\\r\\n"'), "CSV 行尾需 CRLF");
+  assert.ok(src.includes("limit: 200,"), "导出需按 200/页 循环拉全量");
+});
+
+test("保留「导出打印」PDF 跳转（与 CSV 导出两按钮并存）", () => {
+  const src = read("src/pages/MistakesPage.tsx");
+  assert.ok(src.includes("导出打印"));
+  assert.ok(src.includes("buildPrintMistakesQuery"));
+  assert.ok(src.includes("/print/mistakes"));
+});
+
+test("分页：PAGE_SIZE = 20 字面 + Pagination 保持", () => {
+  const src = read("src/pages/MistakesPage.tsx");
+  assert.match(src, /const PAGE_SIZE = 20;/);
+  assert.match(src, /<Pagination[\s>]/);
+  assert.ok(src.includes("setOffset((page - 1) * PAGE_SIZE)"));
+});
+
+test("空态双态：有筛选 → 没有匹配的错题；无 → 还没有错题", () => {
+  const src = read("src/pages/MistakesPage.tsx");
+  assert.ok(src.includes("没有匹配的错题"));
+  assert.ok(src.includes("还没有错题"));
+  assert.ok(src.includes("hasFilters"));
+});

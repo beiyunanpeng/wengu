@@ -7304,3 +7304,27 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单】wengu-web/src/pages/MistakesPage.tsx、wengu-web/src/pages/RecordsPage.tsx、wengu-web/tests/mistakesPage.test.ts（新）、wengu-web/tests/recordsPage.test.ts、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（白名单 8 文件，presentation 若连带追加）。明确不改：wengu-api/**、migrations/requirements/print.css/PrintMistakesPage/typography/list-spec/CategoryPicker 语义。
 【禁止】改后端（参数已全）；删导出打印 PDF；导出无 PII；is_correct null 判对/answer_text null 摆空列；误改打印域；迁移；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-11-mistakes-records-list origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 8 文件，presentation 若连带追加）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
+
+### P8-11 交付补记（2026-12-05，施工方）
+
+- 分支 `feat/p8-11-mistakes-records-list`（基线 `7780081` 实取复核），纯前端零后端改动零迁移；白名单 8→9。
+- 实现：R1 N1 表格六列头（LIST_COLUMNS 同源、id 倒序注释、题干 md）；R2 N1 CSV 导出（200/页拉全量、BOM/CRLF）
+  + PII，保留导出打印；R3 S3 attempts 五列（不摆作答空列、保留「作答不入库」说明）/practice 六列（含作答）
+  双列表 + 分组保留 + 各 CSV+PII；R4 未判态 null→「未判」结构断言；R5 空态双态（attempts 无筛选单态）；
+  R6 零后端。
+- **白名单 8→9 裁定（§7 第 32 条渠道纪律）**：`presentation.test.ts` 分布表机械连更（sm 148→155、
+  sub 103→100、compact-sm 63→66、md 7→9、其余五档不变、零删显示），经决策人 AskUserQuestion 确认后更新，
+  标注"待审核方确认入留痕"。
+- 实跑：后端全量 `pytest -q` **1088 passed**（零后端改动不变；config 移开后立即字节还原，sha256 `4e5eafbd…`
+  前后一致）；前端 `node --test` **136/0**（126+10）；`tsc` 0；`ruff` 全仓绿；守卫 25（EOL 6+docs 13+subject 6）。
+- 蕴含靶：1（删 N1 列头集合）/2（删 N1 PII）/3（删 N1 导出打印）/4a（删 S3 考核导出）/4b（删 S3 考核 PII）/
+  5（未判分支替换）/6（PAGE_SIZE 改值）各单独见红后字节还原（sha256 一致）复绿；靶 7（误改后端）以
+  `wengu-api/**` diff 全空证明。**自检发现并修正**：靶 5 首轮未红（「未判」在 CSV 助手处同字样，子串断言
+  失准）→ 改为 CorrectnessBadge null 分支内结构正则后红，如实上报。
+- DoD9 截图：七张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8100 + vite 5174，未触在线服务；
+  数据经真实 API 链路：错题=导入+确认、考核=组卷+提交、变式=加练 start/submit，另以 sqlite 直写 fixture
+  将一条 practice 置 NULL 展示「未判」）：N1 表格 3 行 + PII + 双按钮、N1 筛选空态、S3 考核表 2 行 + PII、
+  S3 变式表含「未判」、S3 加练筛选空态、N1/S3 空库无筛选空态；存工作区外 `.scratch-p811/shots/`；真机观感
+  并入人工验收六单并一。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；白名单
+  8→9 的裁定请一并入留痕。
