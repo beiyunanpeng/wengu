@@ -4884,7 +4884,7 @@ seeds/vocab/
 | P8-17 | 学科筛选控件落地（**纯前端·5 页**：BankPage 手填主考点纯筛选下拉 / MistakesPage 页面级学科筛选 / SchedulePage 课表 / ReviewCalendarPage 复习日历 / ReviewPage 复习队列；纯筛选不写库，D29/B4） | D29/B4（2026-12-04 拍板） | P8-1 | 零 | 2 |
 | P8-18 | 背诵单元释放：灌库写 unit + 排序单元优先 + 历史行回填 | D12=B | P8-1 | **有**（回填） | 3 |
 | P8-19 | 课表日期区间制 + 节次上限 16 + copy 端点 + 两消费点 + 迁移测试三断言同轮 | D15=B、D16=B（无全局开关）、D17=16 | 无 | **有** | 3 |
-| P8-20 | 练习记录学科过滤 + 搜索（三路解析 + 未分科显式） | D18=A | P8-1 | 零 | 3 |
+| P8-20 | 练习记录学科过滤 + 搜索（学科**三路派生**：attempts `mistake→primary_topic_id→seed.subject` / practice_records `topic_id→seed.subject` / 两表 `problem_bank_id→ProblemBankItem.subject`，取先命中；q 题干关键词搜索；三路全空→「未分科」徽标禁止丢弃；含后端、零迁移） | D18=A | P8-1 | 零 | 3 |
 | P8-21 | 练习效果聚合（每套卷/每知识点/每学科；已答正确率+卷面完成度；自评分列；覆盖率=作用域内） | D19=A、D20=B、D27=A | P8-20 | 零 | 3 |
 | P8-22 | 套卷持久实体（不存题面、完成写事件）+ 孩子按学科选套 | D23=B | P8-6/1 | **有** | 3 |
 | P8-23 | 日历整天顺延窄版（写事件、可重算） | D22=C | P8-7 | 零 | 3 |
@@ -5923,6 +5923,36 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **必改清单（含连带，presentation 预先纳入）**：`wengu-api/app/services/review.py`（due_queue + DueReview）、`wengu-api/app/api/reviews.py`（端点 + DueReviewItem view）、`wengu-api/tests/integration/test_reviews_api.py`（补 due subject 命中/不命中/due_total 一致/self_eval-redo 无 quiz 派生用例）、`wengu-web/src/api/endpoints.ts`、`wengu-web/src/pages/ReviewPage.tsx`、`wengu-web/tests/reviewPage.test.ts`、`wengu-web/tests/presentation.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
   **明确不改**：`migrations/**`（零迁移，派生不存列）、`Mistake` 模型（**禁加 subject 列**）、`requirements.txt`、`RecitationsPage.tsx`、`PomodoroTimer.tsx`、`CategoryPicker.tsx`。
 - **禁止**：加迁移或给 Mistake 存 subject 列（违反零迁移，subject 必须派生）；due_total 与筛后 items 错配；self_eval/redo 任务（无 quiz）subject 取空导致漏筛（须复用 _resolve_subject 覆盖无 quiz 情形）；改排期/掌握度/全局上限；另建/硬编码学科清单（须走 useSubjects）；skip/xfail。
+
+### P8-20 练习记录学科过滤 + 搜索（含后端改动；零迁移；批次 3）
+
+- **状态**：**待落盘**（2026-12-05 审核方出卡；「三路解析」口径经决策人 AskUserQuestion 确认 = 学科归属三路派生）。
+- **需求出处**：票表 P8-20；D18=A（学科经 topic 映射、映射不到显「未分科」禁止丢弃，见 TICKETS 5061/5080）。
+- **决策口径（审核方盘上实读坐实，勿臆断）**：
+  - **attempts + practice_records 均无 subject 列**（`Attempt` events.py:35 仅 mistake_id/problem_bank_id、**无 topic_id 列**、无 problem_text 列；`PracticeRecord` mistakes.py:90 仅 topic_id/problem_bank_id）；学科是**三路派生值**，取先命中者：
+    - 路1（attempts）：`mistake_id → Mistake.primary_topic_id → KnowledgeSeed.subject`（knowledge.py:20）
+    - 路2（practice_records）：`topic_id → KnowledgeSeed.subject`
+    - 路3（两表）：`problem_bank_id → ProblemBankItem.subject`（grading.py:42，非空）
+  - 三路全落空 → `subject=None` → 前端显「未分科」徽标，**禁止静默丢弃**（D18=A）。
+  - 学科过滤可 SQL join 实现（join Mistake/KnowledgeSeed/ProblemBankItem，COALESCE 三路优先级定学科再 where），比 P8-33 逐行 `_resolve_subject` 简单。
+  - 搜索 q = 题干关键词 ilike、通配符转义，与 P8-9/P8-10 口径一致。**attempts 题面来源**：Attempt 无 problem_text 列，题面须经 `problem_bank_id→ProblemBankItem.problem_text` 或读 learning_event payload——施工方按现有 attempts 列表实际展示口径定位题面来源，**勿臆断**，交付报告注明。
+  - 纯过滤/搜索不改数据、不写库、零迁移。
+- **任务**：
+  - R1 后端 `list_attempts`（api/attempts.py:63）：加 `subject: str | None = Query(default=None, max_length=80)` + `q: str | None = Query(default=None)`；学科三路派生（join 路1/路3，COALESCE 优先级）后 where subject；q 匹配题面（按上述 attempts 题面来源）；返回 view 加 `subject: str | None`（派生值可空）。
+  - R2 后端 `list_practice_records`（api/practice.py:227）：同 R1 加 subject + q；学科三路派生（join 路2/路3）后 where；q 匹配 `PracticeRecord.problem_text`；view 加 subject。
+  - R3 前端 `endpoints.ts` listAttempts/listPractice 加 subject + q 参数；`RecordsPage.tsx` 两表各加「按学科筛选」Select（data=useSubjects、clearable）+ 关键词搜索框（与现有 kind 筛选并存）；subject=None 行显「未分科」徽标。
+- **DoD（含蕴含自检·每靶纸面可推出红）**：
+  | # | 断言 | 变异靶 | 牙 |
+  |---|---|---|---|
+  | 1 | 学科三路派生取先命中（mistake→seed 优先于 problem_bank） | 只取 problem_bank.subject | 有 primary_topic 的题学科取错→红 |
+  | 2 | 三路全空→subject=None 显未分科、**不丢行** | 过滤时丢弃 subject=None 行 | 未分科行消失→红（D18=A） |
+  | 3 | subject 过滤正确（筛英语只出英语、筛不存在→空且 due 计数一致） | 删 subject where | 筛不存在仍返全部→红 |
+  | 4 | q 搜索题干 + 通配符转义 | q 不转义 %_ | 注入/误匹配→红 |
+  | 5 | 前端两表筛选控件 data 走 useSubjects | 硬编码学科清单 | 红 |
+  | 6 | 〔不列靶〕窄视口/大字档观感 | — | 人工验收 |
+- **必改清单（含连带，presentation 预先纳入）**：`wengu-api/app/api/attempts.py`、`wengu-api/app/api/practice.py`（+ 对应 services）、`wengu-api/tests/integration/test_attempts_api.py` + `test_practice_api.py`（补 subject 三路派生/未分科不丢/q 转义用例，边界字面钉死）、`wengu-web/src/api/endpoints.ts`、`wengu-web/src/pages/RecordsPage.tsx`、`wengu-web/tests/recordsPage.test.ts`、`wengu-web/tests/presentation.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`migrations/**`（零迁移）、`Attempt`/`PracticeRecord` 模型（**禁加 subject 列**，学科必须三路派生）、`requirements.txt`、`CategoryPicker.tsx`、`RecitationsPage.tsx`。
+- **禁止**：加迁移或给 attempts/practice_records 存 subject 列；丢弃 subject=None 未分科行（违反 D18=A）；q 不转义通配符；三路派生优先级错（须 mistake→seed 优先于 problem_bank）；硬编码学科清单（须走 useSubjects）；skip/xfail。
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。

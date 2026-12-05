@@ -7562,3 +7562,7 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **审核方卡面偏差 §7 第 52 条（第 67 次，轻微）**：R2 写 subject: str，施工方按盘上派生可失败修正 str|None；**架构变化边界 §7 第 53 条（非缺陷）**：到期查询 SQL 截断→全量取回派生筛（家庭量级可接受、due_total 更准）。
 - 吸取 R5 教训：本票出卡前已盘实 subject 派生路径（Mistake 无列、_resolve_subject 权威源），未复现 R5 级数据源臆断；两风险点（due_total 错配、self_eval/redo 无 quiz）在卡 DoD 蕴含靶预设，施工方均正确处理并经审核方换靶独立坐实。
 - 部署：本票含后端改动，合并后跑 deploy-local.ps1（重启后端载新 due_queue）+ 重建 bundle；载最新 main `42a5e4d` 部署。
+
+### P8-20 投单块（2026-12-05，审核方出卡，含后端·三路派生学科）
+
+给施工方：本票**含后端改动·零迁移**。attempts + practice_records 均无 subject 列，学科是**三路派生值**取先命中：路1 attempts `mistake_id→Mistake.primary_topic_id→KnowledgeSeed.subject`；路2 practice_records `topic_id→KnowledgeSeed.subject`；路3 两表 `problem_bank_id→ProblemBankItem.subject`。可 SQL join（join Mistake/KnowledgeSeed/ProblemBankItem，COALESCE 三路优先级）后 where subject，比 P8-33 逐行派生简单。R1 list_attempts（api/attempts.py:63）加 subject + q 参数、view 加 subject；R2 list_practice_records（api/practice.py:227）同；R3 前端 endpoints.ts 两函数加 subject+q、RecordsPage 两表各加「按学科筛选」Select（useSubjects）+ 关键词搜索框、subject=None 行显「未分科」徽标。**三个必须守住**：① 三路全空→subject=None 显未分科、**禁止丢弃行**（D18=A）；② 三路优先级 mistake→seed 优先于 problem_bank；③ **attempts 无 problem_text 列**，q 搜索题面须按现有 attempts 列表实际展示口径定位来源（join ProblemBankItem.problem_text 或读事件 payload），**勿臆断**、交付报告注明。q 通配符转义同 P8-9/P8-10。**禁加迁移或给两表存 subject 列**。test_attempts_api + test_practice_api 补三路派生/未分科不丢/q 转义用例（边界字面钉死）。presentation 预纳入。
