@@ -40,6 +40,7 @@ import type {
 import CategoryPicker from "../components/CategoryPicker";
 import MathText from "../components/MathText";
 import { QuestionFigure } from "../components/QuizQuestionCard";
+import { useSubjects } from "../lib/useSubjects";
 import { useParentSession } from "../parent/ParentSession";
 
 const TYPE_LABELS: Record<string, string> = {
@@ -300,7 +301,12 @@ function DraftCard({
 }
 
 function ManualEntryForm({ onCreated }: { onCreated: () => void }) {
+  const subjects = useSubjects();
   const [topicId, setTopicId] = useState<string | null>(null);
+  // P8-17/D29：手填「主考点」的纯筛选学科——只收窄考点候选，不进入库 payload。
+  const [handSubjectFilter, setHandSubjectFilter] = useState<string | null>(
+    null,
+  );
   const [type, setType] = useState<string>("numeric");
   const [difficulty, setDifficulty] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -366,16 +372,26 @@ function ManualEntryForm({ onCreated }: { onCreated: () => void }) {
         </Text>
 
         <Grid gutter="sm">
-          <Grid.Col span={{ base: 12, md: 5 }}>
+          <Grid.Col span={{ base: 12, md: 3 }}>
+            <Select
+              label="学科（筛选考点）"
+              data={subjects.map((name) => ({ value: name, label: name }))}
+              value={handSubjectFilter}
+              onChange={(value) => setHandSubjectFilter(value)}
+              clearable
+              placeholder="全部学科"
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, md: 4 }}>
             <CategoryPicker
               value={topicId}
               onChange={setTopicId}
               label="主考点"
               required
-              // 手填表单无学科状态（createBankItem 只收 topic_id，学科随考点定），不传 subject。
+              subject={handSubjectFilter ?? undefined}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, md: 3 }}>
+          <Grid.Col span={{ base: 6, md: 2 }}>
             <Select
               label="题型"
               data={TYPE_OPTIONS}
@@ -384,7 +400,7 @@ function ManualEntryForm({ onCreated }: { onCreated: () => void }) {
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, md: 4 }}>
+          <Grid.Col span={{ base: 6, md: 3 }}>
             <TextInput
               label="难度（可选）"
               value={difficulty}

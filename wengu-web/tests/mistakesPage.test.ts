@@ -53,3 +53,18 @@ test("空态双态：有筛选 → 没有匹配的错题；无 → 还没有错�
   assert.ok(src.includes("还没有错题"));
   assert.ok(src.includes("hasFilters"));
 });
+test("P8-17 R2：学科筛选 Select 走 URL 真源 + 主考点按学科收窄", () => {
+  const src = read("src/pages/MistakesPage.tsx");
+  assert.ok(src.includes('import { useSubjects } from "../lib/useSubjects";'));
+  assert.ok(src.includes('label="按学科筛选"'));
+  assert.match(
+    src,
+    /function writeSubject\(value: string \| null\)[\s\S]{0,260}next\.set\("subject", value\)/,
+    "writeSubject 必须写 URL",
+  );
+  assert.ok(src.includes("onChange={(value) => {\n                  writeSubject(value);"));
+  assert.ok(
+    src.includes("subject={subject ?? undefined}"),
+    "主考点 CategoryPicker 未接线学科",
+  );
+});

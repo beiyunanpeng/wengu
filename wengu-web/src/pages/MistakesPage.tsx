@@ -31,6 +31,7 @@ import type { ErrorCauseOption, MistakeDetail } from "../api/types";
 import CategoryPicker from "../components/CategoryPicker";
 import MathText from "../components/MathText";
 import { buildPrintMistakesQuery } from "../lib/printQuery";
+import { useSubjects } from "../lib/useSubjects";
 import { useParentSession } from "../parent/ParentSession";
 
 const PAGE_SIZE = 20;
@@ -93,6 +94,7 @@ export default function MistakesPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { unlocked } = useParentSession();
+  const subjects = useSubjects();
   const [view, setView] = useState<MistakeView>("active");
   const [items, setItems] = useState<MistakeDetail[]>([]);
   const [total, setTotal] = useState(0);
@@ -136,6 +138,18 @@ export default function MistakesPage() {
       next.set("error_cause", value);
     } else {
       next.delete("error_cause");
+    }
+    setSearchParams(next, { replace: true });
+    setOffset(0);
+  }
+
+  // P8-17/D29：学科筛选同以 URL 为唯一真源（纯筛选，不入库）。
+  function writeSubject(value: string | null) {
+    const next = new URLSearchParams(searchParams);
+    if (value) {
+      next.set("subject", value);
+    } else {
+      next.delete("subject");
     }
     setSearchParams(next, { replace: true });
     setOffset(0);
@@ -403,7 +417,19 @@ export default function MistakesPage() {
                 }}
                 label="按知识点筛选"
                 placeholder="搜索知识点"
-                // 页面无学科筛选状态（学科筛选归 P8-17），本处不传 subject。
+                subject={subject ?? undefined}
+              />
+            </div>
+            <div style={{ flex: "1 1 160px", minWidth: 150 }}>
+              <Select
+                label="按学科筛选"
+                data={subjects.map((name) => ({ value: name, label: name }))}
+                value={subject}
+                onChange={(value) => {
+                  writeSubject(value);
+                }}
+                clearable
+                placeholder="全部学科"
               />
             </div>
             <div style={{ flex: "1 1 180px", minWidth: 160 }}>

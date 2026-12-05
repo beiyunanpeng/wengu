@@ -7471,3 +7471,27 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 ### P8-32 投单块（2026-12-05，审核方出卡，自 P8-17 拆出含后端部分）
 
 给施工方：本票**含后端改动·零迁移**。后端 `get_due_recitations`（`recitations.py:433`）补 `subject: str | None = Query(default=None, max_length=80)`，透传 `due_items` 按学科过滤、`due_total` 按筛后计（查询参数不动 schema，零迁移）；前端 `RecitationsPage` 加学科筛选 Select 调 `getDueRecitations(today, subject)`。纯筛选不改背诵排期/掌握度。`test_recitations_api` 补命中/不命中/组合用例。presentation 连带预先纳入。
+
+### P8-17 交付补记（2026-12-05，施工方）
+
+- 分支 `feat/p8-17-subject-filters`（基线 `68dcf1b` 实取复核），纯前端零后端改动零迁移；presentation 预先
+  纳入但**零变动**（本票未新增 size=）。
+- 实现：R1 BankPage 手填「学科（筛选考点）」Select（useSubjects）→ CategoryPicker subject，入库 payload
+  无 subject（仍 topic_id）；R2 MistakesPage「按学科筛选」URL 真源（writeSubject）+ 主考点同步收窄；R3
+  SchedulePage 同时收窄 visibleSlots/visibleEvents；R4 ReviewCalendarPage 收窄 planned/events 与格内计数。
+- **R5 按盘上收窄（经决策人 AskUserQuestion 裁定，§7 第 32 条）**：`DueReviewItem` 无 subject 字段（卡面
+  引用的 types.ts:184 实为 `QuizQuestionView.subject`），纯前端无法筛复习队列；本票不做，另登记 **P8-33**
+  （`/api/reviews/due` 补 subject + 前端筛 due.items，含后端）。`ReviewCalendarDone` 同样无 subject，done
+  照实不筛并在测试中钉死。
+- 机械连带（经裁定）：P8-3 接线普查 `categoryPicker.test.ts` 随 MistakesPage 由不传转传更新（8 实例、
+  透传 5→7、保留 1 处不传=BankPage 列表筛选）。
+- 实跑：后端全量 `pytest -q` **1090 passed**（零后端改动；config 移开后立即字节还原，sha256 `4e5eafbd…`
+  前后一致）；前端 `node --test` **150/0**（146+4：bank/mistakes 扩展 + schedule/reviewCalendar 新建）；
+  `tsc` 0；`ruff` 全仓绿；守卫 25。
+- 蕴含靶：1（Bank 不接线）/1b（筛选学科塞 payload）/2（Mistakes 不写 URL）/3（Schedule 不按学科筛）/
+  4（Calendar 计划不筛）/5（误筛 done）各单独见红后字节还原（sha256 一致）复绿；后端零改动由 diff 证明。
+- DoD 截图：四张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8164 + vite 5174，未触在线服务）：
+  Bank 手填选数学、Mistakes URL `?subject=英语` 1 行、Schedule 数学事件隐去、Calendar 学科筛选；存工作区外
+  `.scratch-p817/shots/`；真机观感并入人工验收六单并一。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；R5 收窄与
+  P8-33 登记请一并入留痕。
