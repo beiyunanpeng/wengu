@@ -2,12 +2,12 @@ import {
   Alert,
   Badge,
   Button,
-  Card,
   Group,
   Loader,
   Pagination,
   SegmentedControl,
   Stack,
+  Table,
   Tabs,
   Text,
   Title,
@@ -26,6 +26,70 @@ const PRACTICE_KIND_LABELS: Record<string, string> = {
   extra: "加练",
 };
 const UNGROUPED = "__ungrouped__";
+// 双列表列头唯一真源（recordsPage.test 静态断言与渲染一致）。排序键：记录 id 倒序。
+// 考核行 answer_text 恒 NULL（作答不入库）——不摆「作答」空列，改为表下说明。
+const ATTEMPT_COLUMNS = ["时间", "结果", "来源", "题目", "操作"] as const;
+const PRACTICE_COLUMNS = ["时间", "类型", "结果", "题目", "作答", "操作"] as const;
+
+function csvCell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+function correctnessLabel(correct: boolean | null): string {
+  return correct === null ? "未判" : correct ? "答对" : "答错";
+}
+
+function attemptCsv(items: AttemptInfo[]): string {
+  const header = ["ID", "时间", "结果", "来源", "错题ID", "考点", "题目"];
+  const lines = [header.map(csvCell).join(",")];
+  for (const item of items) {
+    lines.push(
+      [
+        String(item.id),
+        item.created_at,
+        correctnessLabel(item.is_correct),
+        item.mistake_id !== null ? `错题 #${item.mistake_id}` : "手动组卷",
+        item.mistake_id !== null ? String(item.mistake_id) : "",
+        item.topic_id ?? "",
+        item.problem_text ?? "",
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return lines.join("\r\n") + "\r\n";
+}
+
+function practiceCsv(items: PracticeRecordInfo[]): string {
+  const header = [
+    "ID",
+    "时间",
+    "类型",
+    "结果",
+    "题目",
+    "作答",
+    "考点",
+    "seed",
+  ];
+  const lines = [header.map(csvCell).join(",")];
+  for (const item of items) {
+    lines.push(
+      [
+        String(item.id),
+        item.created_at,
+        PRACTICE_KIND_LABELS[item.kind] ?? item.kind,
+        correctnessLabel(item.is_correct),
+        item.problem_text,
+        item.student_answer ?? "",
+        item.topic_id ?? "",
+        item.seed !== null ? String(item.seed) : "",
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return lines.join("\r\n") + "\r\n";
+}
 
 interface PracticeGroup {
   key: string;
@@ -89,6 +153,8 @@ export default function RecordsPage() {
   const [practiceOffset, setPracticeOffset] = useState(0);
   const [practiceLoading, setPracticeLoading] = useState(false);
   const [practiceError, setPracticeError] = useState<string | null>(null);
+  const [attemptExporting, setAttemptExporting] = useState(false);
+  const [practiceExporting, setPracticeExporting] = useState(false);
 
   useEffect(() => {
     if (tab !== "quiz") {
@@ -158,6 +224,78 @@ export default function RecordsPage() {
     };
   }, [tab, practiceKind, practiceOffset]);
 
+  async function handleExportAttempts() {
+    if (attemptExporting) {
+      return;
+    }
+    setAttemptExporting(true);
+    try {
+      const all: AttemptInfo[] = [];
+      let fetched = 0;
+      while (true) {
+        const page = await listAttempts({
+          source: "system_quiz",
+          limit: 200,
+          offset: fetched,
+        });
+        all.push(...page.items);
+        fetched += page.items.length;
+        if (page.items.length === 0 || fetched >= page.total) {
+          break;
+        }
+      }
+      const blob = new Blob([`\uFEFF${attemptCsv(all)}`], {
+        type: "text/csv;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `attempts-${all.length}-${Date.now()}.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setAttemptError(errorMessage(cause));
+    } finally {
+      setAttemptExporting(false);
+    }
+  }
+
+  async function handleExportPractice() {
+    if (practiceExporting) {
+      return;
+    }
+    setPracticeExporting(true);
+    try {
+      const all: PracticeRecordInfo[] = [];
+      let fetched = 0;
+      while (true) {
+        const page = await listPractice({
+          kind: practiceKind === "all" ? undefined : practiceKind,
+          limit: 200,
+          offset: fetched,
+        });
+        all.push(...page.items);
+        fetched += page.items.length;
+        if (page.items.length === 0 || fetched >= page.total) {
+          break;
+        }
+      }
+      const blob = new Blob([`\uFEFF${practiceCsv(all)}`], {
+        type: "text/csv;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `practice-${all.length}-${Date.now()}.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setPracticeError(errorMessage(cause));
+    } finally {
+      setPracticeExporting(false);
+    }
+  }
+
   return (
     <Stack gap="md">
       <Title order={2}>练习记录</Title>
@@ -173,14 +311,33 @@ export default function RecordsPage() {
 
         <Tabs.Panel value="quiz" pt="md">
           <Stack gap="sm">
-            <Group justify="space-between">
-              <Text size="sm" c="dimmed">
-                共 {attemptTotal} 条（source=system_quiz）
-              </Text>
-              <Badge color="blue" variant="light">
-                考核结果计入掌握度，不新建错题
-              </Badge>
+            <Group justify="space-between" align="flex-end" wrap="wrap">
+              <Group gap="xs" wrap="wrap">
+                <Text size="sm" c="dimmed">
+                  共 {attemptTotal} 条（source=system_quiz）
+                </Text>
+                <Text size="sm" c="dimmed">
+                  作答不入库（考核只记对错）
+                </Text>
+              </Group>
+              <Group gap="xs" wrap="wrap">
+                <Badge color="blue" variant="light">
+                  考核结果计入掌握度，不新建错题
+                </Badge>
+                <Button
+                  size="compact-sm"
+                  variant="light"
+                  onClick={() => void handleExportAttempts()}
+                  loading={attemptExporting}
+                  disabled={attemptTotal === 0}
+                >
+                  导出当前筛选全部
+                </Button>
+              </Group>
             </Group>
+            <Alert color="orange" variant="light" title="导出含题目全文">
+              导出含全部题目与作答全文，请勿上传到任何外部服务。
+            </Alert>
             {attemptLoading && (
               <Group justify="center" py="xl">
                 <Loader />
@@ -196,51 +353,73 @@ export default function RecordsPage() {
                 到期考核或手动组卷提交后，服务端判分结果会出现在这里。
               </Alert>
             )}
-            {attempts.map((item) => (
-              <Card key={item.id} withBorder>
-                <Stack gap="xs">
-                  <Group justify="space-between" align="flex-start" wrap="wrap">
-                    <Group gap="xs">
-                      <CorrectnessBadge correct={item.is_correct} />
-                      {item.mistake_id !== null ? (
-                        <Badge variant="outline">错题 #{item.mistake_id}</Badge>
-                      ) : (
-                        <Badge color="blue" variant="outline">
-                          手动组卷
-                        </Badge>
-                      )}
-                      {item.topic_id && (
-                        <Badge color="gray" variant="light">
-                          {item.topic_id}
-                        </Badge>
-                      )}
-                    </Group>
-                    <Text size="sub" c="dimmed">
-                      {new Date(item.created_at).toLocaleString()}
-                    </Text>
-                  </Group>
-                  <Text size="md" component="div">
-                    <MathText text={item.problem_text || "（题目文本缺失）"} />
-                  </Text>
-                  <Text size="sm" c="dimmed">
-                    {item.answer_text
-                      ? `孩子的作答：${item.answer_text}`
-                      : "作答不入库（考核只记对错）"}
-                  </Text>
-                  {item.mistake_id !== null && (
-                    <Group>
-                      <Button
-                        size="compact-sm"
-                        variant="subtle"
-                        onClick={() => navigate(`/mistakes/${item.mistake_id}`)}
-                      >
-                        查看来源错题
-                      </Button>
-                    </Group>
-                  )}
-                </Stack>
-              </Card>
-            ))}
+            {attempts.length > 0 && (
+              <Table striped highlightOnHover verticalSpacing="sm">
+                <Table.Thead>
+                  <Table.Tr>
+                    {ATTEMPT_COLUMNS.map((column) => (
+                      <Table.Th key={column}>{column}</Table.Th>
+                    ))}
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {attempts.map((item) => (
+                    <Table.Tr key={item.id}>
+                      <Table.Td>
+                        <Text size="sm">
+                          {new Date(item.created_at).toLocaleString()}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <CorrectnessBadge correct={item.is_correct} />
+                      </Table.Td>
+                      <Table.Td>
+                        <Stack gap={2} align="flex-start">
+                          {item.mistake_id !== null ? (
+                            <Badge variant="outline">
+                              错题 #{item.mistake_id}
+                            </Badge>
+                          ) : (
+                            <Badge color="blue" variant="outline">
+                              手动组卷
+                            </Badge>
+                          )}
+                          {item.topic_id && (
+                            <Badge color="gray" variant="light">
+                              {item.topic_id}
+                            </Badge>
+                          )}
+                        </Stack>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="md" component="div">
+                          <MathText
+                            text={item.problem_text || "（题目文本缺失）"}
+                          />
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        {item.mistake_id !== null ? (
+                          <Button
+                            size="compact-sm"
+                            variant="subtle"
+                            onClick={() =>
+                              navigate(`/mistakes/${item.mistake_id}`)
+                            }
+                          >
+                            查看来源错题
+                          </Button>
+                        ) : (
+                          <Text size="sm" c="dimmed">
+                            —
+                          </Text>
+                        )}
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            )}
             {attemptTotal > PAGE_SIZE && (
               <Group justify="center">
                 <Pagination
@@ -273,8 +452,20 @@ export default function RecordsPage() {
                     { value: "extra", label: "加练" },
                   ]}
                 />
+                <Button
+                  size="compact-sm"
+                  variant="light"
+                  onClick={() => void handleExportPractice()}
+                  loading={practiceExporting}
+                  disabled={practiceTotal === 0}
+                >
+                  导出当前筛选全部
+                </Button>
               </Group>
             </Group>
+            <Alert color="orange" variant="light" title="导出含题目全文">
+              导出含全部题目与作答全文，请勿上传到任何外部服务。
+            </Alert>
             {practiceLoading && (
               <Group justify="center" py="xl">
                 <Loader />
@@ -286,9 +477,15 @@ export default function RecordsPage() {
               </Alert>
             )}
             {!practiceLoading && !practiceError && practice.length === 0 && (
-              <Alert color="gray" variant="light" title="还没有变式/加练记录">
-                这些记录只作回看，不影响错题本与复习排期。
-              </Alert>
+              practiceKind !== "all" ? (
+                <Alert color="gray" variant="light" title="没有匹配的变式/加练记录">
+                  换个类型筛选（或切回「全部」）再看。
+                </Alert>
+              ) : (
+                <Alert color="gray" variant="light" title="还没有变式/加练记录">
+                  这些记录只作回看，不影响错题本与复习排期。
+                </Alert>
+              )
             )}
             {groupPractice(practice).map((group) => (
               <Stack key={group.key} gap="xs">
@@ -311,44 +508,61 @@ export default function RecordsPage() {
                     </Badge>
                   )}
                 </Group>
-                {group.items.map((item) => (
-                  <Card key={item.id} withBorder>
-                    <Stack gap="xs">
-                      <Group
-                        justify="space-between"
-                        align="flex-start"
-                        wrap="wrap"
-                      >
-                        <Group gap="xs">
+                <Table striped highlightOnHover verticalSpacing="sm">
+                  <Table.Thead>
+                    <Table.Tr>
+                      {PRACTICE_COLUMNS.map((column) => (
+                        <Table.Th key={column}>{column}</Table.Th>
+                      ))}
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {group.items.map((item) => (
+                      <Table.Tr key={item.id}>
+                        <Table.Td>
+                          <Text size="sm">
+                            {new Date(item.created_at).toLocaleString()}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
                           <Badge variant="light">
                             {PRACTICE_KIND_LABELS[item.kind] ?? item.kind}
                           </Badge>
+                        </Table.Td>
+                        <Table.Td>
                           <CorrectnessBadge correct={item.is_correct} />
-                        </Group>
-                        <Text size="sub" c="dimmed">
-                          {new Date(item.created_at).toLocaleString()}
-                        </Text>
-                      </Group>
-                      <MathText text={item.problem_text} />
-                      <Text size="sm" c="dimmed">
-                        作答：{item.student_answer || "（未记录）"}
-                      </Text>
-                      {item.source_mistake_id && (
-                        <Group>
-                          <Button
-                            size="compact-sm"
-                            variant="subtle"
-                            onClick={() =>
-                              navigate(`/mistakes/${item.source_mistake_id}`)
-                            }
-                          >
-                            查看来源错题 #{item.source_mistake_id}
-                          </Button>
-                        </Group>
-                      )}
-                    </Stack>
-                  </Card>
-                ))}
+                        </Table.Td>
+                        <Table.Td>
+                          <Text size="md" component="div">
+                            <MathText text={item.problem_text} />
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text size="sm" c="dimmed">
+                            {item.student_answer || "（未记录）"}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          {item.source_mistake_id ? (
+                            <Button
+                              size="compact-sm"
+                              variant="subtle"
+                              onClick={() =>
+                                navigate(`/mistakes/${item.source_mistake_id}`)
+                              }
+                            >
+                              查看来源错题 #{item.source_mistake_id}
+                            </Button>
+                          ) : (
+                            <Text size="sm" c="dimmed">
+                              —
+                            </Text>
+                          )}
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
               </Stack>
             ))}
             {practiceTotal > PAGE_SIZE && (

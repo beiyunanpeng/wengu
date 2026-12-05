@@ -46,3 +46,75 @@ test("/parent 路由已注册且指向 ParentPage（DoD6 静态）", () => {
     "App.tsx 缺 /parent 路由",
   );
 });
+
+test("S3 双列表列头：attempts 5 列（不摆作答空列）+ practice 6 列（含作答）", () => {
+  const src = read("src/pages/RecordsPage.tsx");
+  const attempt = src.match(/const ATTEMPT_COLUMNS = \[([\s\S]*?)\] as const;/);
+  const practice = src.match(/const PRACTICE_COLUMNS = \[([\s\S]*?)\] as const;/);
+  assert.ok(attempt && practice, "缺双列表列头定义");
+  const attemptNames = [...attempt[1].matchAll(/"([^"]+)"/g)].map(
+    (match) => match[1],
+  );
+  const practiceNames = [...practice[1].matchAll(/"([^"]+)"/g)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual(attemptNames, ["时间", "结果", "来源", "题目", "操作"]);
+  assert.deepEqual(practiceNames, ["时间", "类型", "结果", "题目", "作答", "操作"]);
+  assert.ok(
+    !attemptNames.includes("作答"),
+    "考核行 answer_text 恒 NULL，不摆作答空列",
+  );
+  assert.ok(src.includes("作答不入库（考核只记对错）"), "作答不入库说明必须保留");
+  assert.ok(
+    src.includes("{ATTEMPT_COLUMNS.map((column) => ("),
+    "考核表头必须由集合派生",
+  );
+  assert.ok(
+    src.includes("{PRACTICE_COLUMNS.map((column) => ("),
+    "变式表头必须由集合派生",
+  );
+  assert.equal(
+    (src.match(/<Table\.Td>/g) ?? []).length,
+    attemptNames.length + practiceNames.length,
+  );
+  assert.ok(src.includes("排序键：记录 id 倒序"), "缺排序键声明");
+});
+
+test("S3 双列表各自导出当前筛选全部：CSV BOM/CRLF + PII 提醒（两处）", () => {
+  const src = read("src/pages/RecordsPage.tsx");
+  assert.equal((src.match(/导出当前筛选全部/g) ?? []).length, 2);
+  assert.equal((src.match(/请勿上传到任何外部服务/g) ?? []).length, 2);
+  assert.equal((src.match(/URL\.createObjectURL\(blob\)/g) ?? []).length, 2);
+  assert.ok(src.includes("\\uFEFF"), "CSV 需 UTF-8 BOM");
+  assert.ok(src.includes('"\\r\\n"'), "CSV 行尾需 CRLF");
+});
+
+test("未判态回归：CorrectnessBadge null → 「未判」；answer_text 不摆空列", () => {
+  const src = read("src/pages/RecordsPage.tsx");
+  // 结构断言：null 分支内部必须渲染「未判」（全文出现不够——CSV 助手也有「未判」字样）。
+  assert.match(
+    src,
+    /correct === null\)\s*\{[\s\S]*?未判[\s\S]*?<\/Badge>/,
+    "null 分支必须渲染「未判」徽标",
+  );
+  assert.ok(
+    !src.includes("孩子的作答："),
+    "逐行摆「孩子的作答」属旧卡片形态，已由表下说明替代",
+  );
+  assert.ok(src.includes("作答不入库（考核只记对错）"));
+});
+
+test("S3 分页保持：PAGE_SIZE=20 + 两个 Pagination", () => {
+  const src = read("src/pages/RecordsPage.tsx");
+  assert.match(src, /const PAGE_SIZE = 20;/);
+  assert.equal((src.match(/<Pagination[\s>]/g) ?? []).length, 2);
+  assert.ok(src.includes("setAttemptOffset((page - 1) * PAGE_SIZE)"));
+  assert.ok(src.includes("setPracticeOffset((page - 1) * PAGE_SIZE)"));
+});
+
+test("空态双态（S3 practice）：有类型筛选 → 没有匹配；无 → 还没有", () => {
+  const src = read("src/pages/RecordsPage.tsx");
+  assert.ok(src.includes("没有匹配的变式/加练记录"));
+  assert.ok(src.includes("还没有变式/加练记录"));
+  assert.ok(src.includes('practiceKind !== "all" ? ('));
+});

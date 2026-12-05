@@ -9,6 +9,21 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-11 错题本（N1/MistakesPage）+ 练习记录（S3/RecordsPage）列表化落地（纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-11-mistakes-records-list`，基线 `7780081`；**PR→SHA 锚点待合并后回填**）：
+  两页此前均为卡片流（N1 无列头；S3 双列表无列头、无导出）。按 `docs/frontend-list-spec.md` §六 P8-11
+  落地：R1 N1 卡片→表格行 + 六列头（`LIST_COLUMNS` 同源、排序键 id 倒序、题干显式 md），20/页 + Pagination
+  保持；R2 N1「导出当前筛选全部」CSV（200/页拉全量、UTF-8 BOM/CRLF 客户端下载）+ PII Alert
+  「导出含全部题目与作答全文，请勿上传到任何外部服务。」，**保留「导出打印」PDF 跳转（两按钮并存）**；
+  R3 S3 attempts（五列，**不摆作答空列**，表下保留「作答不入库（考核只记对错）」说明）与 practice（六列含
+  作答）双列表表格化 + 分组合并保留 + 各加 CSV 导出+PII；R4 未判态回归（`CorrectnessBadge` null→「未判」
+  结构断言、answer_text 不摆空列）；R5 空态双态；R6 零后端零迁移。**白名单 8→9 裁定**：`presentation.test.ts`
+  分布表机械连带（sm 148→155、sub 103→100、compact-sm 63→66、md 7→9（题干 md wrap）、其余五档不变、
+  零删显示内容），经决策人 AskUserQuestion 裁定、待审核方确认入留痕（§7 第 32 条）。验证：后端零改动
+  （`wengu-api/**` diff 全空，全量 **1088** 不变）、前端 `node --test` **136/0**（126+10）、`tsc` 0、`ruff`
+  全仓绿、守卫 25；蕴含表靶 1/2/3/4a/4b/5/6 各单独见红后字节还原、靶 7 零后端 diff 证明；DoD9 七张
+  headless CDP 截图（scratch 隔离实例）并入人工验收六单并一。**守卫自检**：靶 5 首轮未红（「未判」在 CSV
+  助手同字样）→ 改 null 分支内结构正则后红。残留：列宽未设提示（观感人工验收）；attempts 无筛选故空态单态。
+
 - **P8-10 核对列表（M2/IntakePage）落地 + 后端补 subject/q（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-10-intake-list-subject-q`，基线 `2da5610`；**PR #100 → main `7aa15c8`**（squash；交付 `5630e53`；CI 三 job 全绿 api 4m23s / web 27s / transcribe 7s，日志实取 api **1088 passed in 242.76s**、web **126/0**））：
   核对页此前是 50 条封顶卡片流（无 Pagination、无学科/关键词筛选）。按 `docs/frontend-list-spec.md`
   §六 P8-10 + 决策人裁定 **A 双层**落地：R1 后端 `list_intake_drafts`+`list_drafts` 加 `subject`

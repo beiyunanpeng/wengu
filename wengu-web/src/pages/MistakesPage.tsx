@@ -11,6 +11,7 @@ import {
   SegmentedControl,
   Select,
   Stack,
+  Table,
   Text,
   TextInput,
   Title,
@@ -33,6 +34,46 @@ import { buildPrintMistakesQuery } from "../lib/printQuery";
 import { useParentSession } from "../parent/ParentSession";
 
 const PAGE_SIZE = 20;
+// 列头唯一真源：表头与行单元格都由 LIST_COLUMNS 派生（mistakesPage.test 静态断言两侧一致）。
+// 排序键：错题 id 倒序（后端 filtered.sort(id, reverse=True)）；列头不提供点击排序。
+const LIST_COLUMNS = ["编号", "题目", "知识点", "错因", "入本时间", "操作"] as const;
+
+function csvCell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+function mistakesCsv(items: MistakeDetail[]): string {
+  const header = [
+    "ID",
+    "题目",
+    "错答",
+    "正答",
+    "学科",
+    "知识点",
+    "细概念",
+    "错因",
+    "入本时间",
+  ];
+  const lines = [header.map(csvCell).join(",")];
+  for (const item of items) {
+    lines.push(
+      [
+        String(item.id),
+        item.problem_text ?? "",
+        item.student_answer ?? "",
+        item.standard_answer ?? "",
+        item.primary_topic_subject || "",
+        item.labels.category_name ?? "",
+        item.labels.concepts.map((concept) => concept.name).join("、"),
+        item.labels.error_cause_label ?? "",
+        item.created_at,
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return lines.join("\r\n") + "\r\n";
+}
 
 type MistakeView = "active" | "voided";
 
@@ -69,6 +110,7 @@ export default function MistakesPage() {
   const [restoring, setRestoring] = useState<MistakeDetail | null>(null);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   // 学科筛选的唯一真源是 URL：看板卡片深链进来即已筛选，清除时回写 URL。
   const subject = searchParams.get("subject");
@@ -214,6 +256,48 @@ export default function MistakesPage() {
     }
   }
 
+  async function handleExport() {
+    if (exporting) {
+      return;
+    }
+    setExporting(true);
+    try {
+      const all: MistakeDetail[] = [];
+      let fetched = 0;
+      while (true) {
+        const page = await listMistakes({
+          status: isTrash ? "voided" : "active",
+          categoryId,
+          errorCause,
+          subject,
+          q: debouncedSearch || null,
+          masteryState,
+          limit: 200,
+          offset: fetched,
+        });
+        all.push(...page.items);
+        fetched += page.items.length;
+        if (page.items.length === 0 || fetched >= page.total) {
+          break;
+        }
+      }
+      const blob = new Blob([`\uFEFF${mistakesCsv(all)}`], {
+        type: "text/csv;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `mistakes-${all.length}-${Date.now()}.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setNotice(`已导出 ${all.length} 条（当前筛选）`);
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <Stack gap="md">
       <Group justify="space-between" align="center" wrap="wrap">
@@ -245,6 +329,15 @@ export default function MistakesPage() {
           <Text size="sm" c="dimmed">
             共 {total} 道
           </Text>
+          <Button
+            size="compact-sm"
+            variant="light"
+            onClick={() => void handleExport()}
+            loading={exporting}
+            disabled={total === 0}
+          >
+            导出当前筛选全部
+          </Button>
           {!isTrash && (
             <Button
               size="compact-sm"
@@ -370,6 +463,10 @@ export default function MistakesPage() {
         </Stack>
       </Card>
 
+      <Alert color="orange" variant="light" title="导出含题目全文">
+        导出含全部题目与作答全文，请勿上传到任何外部服务。
+      </Alert>
+
       {loading && (
         <Group justify="center" py="xl">
           <Loader />
@@ -405,75 +502,104 @@ export default function MistakesPage() {
         </Alert>
       )}
 
-      {items.map((item) => (
-        <Card key={item.id} withBorder>
-          <Stack gap="xs">
-            <Group justify="space-between" align="flex-start" wrap="nowrap">
-              <Group gap="xs">
-                <Badge variant="light">#{item.id}</Badge>
-                {isTrash && (
-                  <Badge color="gray" variant="light">
-                    已作废
-                  </Badge>
-                )}
-              </Group>
-              <Text size="sub" c="dimmed">
-                {new Date(item.created_at).toLocaleString()}
-              </Text>
-            </Group>
-            <div style={{ maxHeight: 96, overflow: "hidden" }}>
-              <MathText text={item.problem_text || "（无题目文本）"} />
-            </div>
-            <Group gap="xs" wrap="wrap">
-              {item.labels.category_name ? (
-                <Badge color="blue" variant="light">
-                  {item.labels.category_name}
-                </Badge>
-              ) : item.suggestion.category_name ? (
-                <Badge color="gray" variant="light">
-                  建议：{item.suggestion.category_name}
-                </Badge>
-              ) : (
-                <Badge color="yellow" variant="light">
-                  未挂知识点
-                </Badge>
-              )}
-              {item.labels.concepts.map((concept) => (
-                <Badge key={concept.id} variant="outline">
-                  {concept.name}
-                </Badge>
+      {items.length > 0 && (
+        <Table striped highlightOnHover verticalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              {LIST_COLUMNS.map((column) => (
+                <Table.Th key={column}>{column}</Table.Th>
               ))}
-              {item.labels.error_cause_label && (
-                <Badge color="orange" variant="light">
-                  {item.labels.error_cause_label}
-                </Badge>
-              )}
-            </Group>
-            <Group>
-              <Button
-                size="compact-sm"
-                variant="light"
-                onClick={() => navigate(`/mistakes/${item.id}`)}
-              >
-                {isTrash ? "查看" : "查看 / 补标签"}
-              </Button>
-              {isTrash && (
-                <Button
-                  size="compact-sm"
-                  variant="light"
-                  color="green"
-                  onClick={() => {
-                    setRestoreError(null);
-                    setRestoring(item);
-                  }}
-                >
-                  恢复
-                </Button>
-              )}
-            </Group>
-          </Stack>
-        </Card>
-      ))}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {items.map((item) => (
+              <Table.Tr key={item.id}>
+                <Table.Td>
+                  <Group gap={6} wrap="nowrap">
+                    <Text size="sm" fw={600}>
+                      #{item.id}
+                    </Text>
+                    {isTrash && (
+                      <Badge color="gray" variant="light">
+                        已作废
+                      </Badge>
+                    )}
+                  </Group>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="md" component="div">
+                    <div style={{ maxHeight: 96, overflow: "hidden" }}>
+                      <MathText text={item.problem_text || "（无题目文本）"} />
+                    </div>
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Group gap={4} wrap="wrap">
+                    {item.labels.category_name ? (
+                      <Badge color="blue" variant="light">
+                        {item.labels.category_name}
+                      </Badge>
+                    ) : item.suggestion.category_name ? (
+                      <Badge color="gray" variant="light">
+                        建议：{item.suggestion.category_name}
+                      </Badge>
+                    ) : (
+                      <Badge color="yellow" variant="light">
+                        未挂知识点
+                      </Badge>
+                    )}
+                    {item.labels.concepts.map((concept) => (
+                      <Badge key={concept.id} variant="outline">
+                        {concept.name}
+                      </Badge>
+                    ))}
+                  </Group>
+                </Table.Td>
+                <Table.Td>
+                  {item.labels.error_cause_label ? (
+                    <Badge color="orange" variant="light">
+                      {item.labels.error_cause_label}
+                    </Badge>
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      —
+                    </Text>
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm">
+                    {new Date(item.created_at).toLocaleString()}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Group gap="xs" wrap="nowrap">
+                    <Button
+                      size="compact-sm"
+                      variant="light"
+                      onClick={() => navigate(`/mistakes/${item.id}`)}
+                    >
+                      {isTrash ? "查看" : "查看 / 补标签"}
+                    </Button>
+                    {isTrash && (
+                      <Button
+                        size="compact-sm"
+                        variant="light"
+                        color="green"
+                        onClick={() => {
+                          setRestoreError(null);
+                          setRestoring(item);
+                        }}
+                      >
+                        恢复
+                      </Button>
+                    )}
+                  </Group>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
 
       {total > PAGE_SIZE && (
         <Group justify="center">
