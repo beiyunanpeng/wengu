@@ -160,10 +160,26 @@ async def list_drafts(
     session: AsyncSession,
     *,
     status: Literal["draft", "promoted", "all"] = "draft",
+    subject: str | None = None,
+    q: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[DraftInfo], int]:
     conditions = [] if status == "all" else [IngestionDraft.status == status]
+    if subject and subject.strip():
+        conditions.append(
+            func.json_extract(IngestionDraft.normalized_json, "$.subject")
+            == subject.strip()
+        )
+    if q and q.strip():
+        escaped = (
+            q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
+        conditions.append(
+            func.json_extract(IngestionDraft.normalized_json, "$.problem_text").ilike(
+                f"%{escaped}%", escape="\\"
+            )
+        )
     total = (
         await session.execute(
             select(func.count()).select_from(IngestionDraft).where(*conditions)

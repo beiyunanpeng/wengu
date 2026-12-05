@@ -74,7 +74,7 @@
 
   | 页 | 现状 |
   |---|---|
-  | IntakePage | `PAGE_SIZE = 50`，有 Pagination |
+  | IntakePage | `PAGE_SIZE = 20`，有 Pagination（P8-10 落地：表格队列 + 展开回显） |
   | MistakesPage | `PAGE_SIZE = 20`，有 Pagination |
   | RecordsPage | `PAGE_SIZE = 20`，有 Pagination |
   | BankPage | `limit: 200 / 100` 取数，无 Pagination 组件 |

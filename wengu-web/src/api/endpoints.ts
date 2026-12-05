@@ -517,6 +517,8 @@ export function submitQuizPaper(payload: {
 
 export interface IntakeDraftFilters {
   status?: "draft" | "promoted" | "all";
+  subject?: string;
+  q?: string;
   limit?: number;
   offset?: number;
 }
@@ -528,6 +530,12 @@ export function listIntakeDrafts(
   params.set("status", filters.status ?? "draft");
   params.set("limit", String(filters.limit ?? 50));
   params.set("offset", String(filters.offset ?? 0));
+  if (filters.subject) {
+    params.set("subject", filters.subject);
+  }
+  if (filters.q) {
+    params.set("q", filters.q);
+  }
   return apiRequest<IntakeDraftListResponse>(
     `/api/imports/drafts?${params.toString()}`,
   );

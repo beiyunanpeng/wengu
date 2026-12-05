@@ -178,15 +178,26 @@ async def import_json(
 @router.get("/api/imports/drafts", response_model=IntakeDraftList)
 async def list_intake_drafts(
     status: Literal["draft", "promoted", "all"] = "draft",
+    subject: str | None = Query(default=None, max_length=20),
+    q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_session),
 ) -> IntakeDraftList:
-    """核对页草稿队列：并排回显题目/错答/正答 + 建议值；纯查询。"""
+    """核对页草稿队列：并排回显题目/错答/正答 + 建议值；纯查询。
+
+    `subject` 对 normalized.subject 等值匹配；`q` 对 normalized.problem_text 做大小写不敏感
+    包含匹配（`%`/`_` 转义按字面），与 status 等其余筛选 AND 并存。
+    """
 
     async with session.begin():
         items, total = await list_drafts(
-            session, status=status, limit=limit, offset=offset
+            session,
+            status=status,
+            subject=subject,
+            q=q,
+            limit=limit,
+            offset=offset,
         )
         return IntakeDraftList(
             items=[
