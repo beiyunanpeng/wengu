@@ -9,6 +9,17 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-17 学科筛选控件落地（4 页；R5 按裁定收窄；纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-17-subject-filters`，基线 `68dcf1b`；**PR→SHA 锚点待合并后回填**）：
+  D29/B4 纯筛选模式：R1 BankPage 手填「学科（筛选考点）」Select→CategoryPicker subject（**入库 payload
+  无 subject、仍 topic_id**，第 53 次裁定延伸）；R2 MistakesPage「按学科筛选」URL 真源（writeSubject）+
+  主考点同步收窄；R3 SchedulePage 同时收窄 slots/events；R4 ReviewCalendarPage 收窄 planned/events 与格内
+  计数。**R5 按盘上收窄（经决策人裁定）**：DueReviewItem 无 subject（卡面引用 types.ts:184 实为
+  QuizQuestionView.subject），本票不做、另登记 P8-33（含后端 subject）；ReviewCalendarDone 无 subject，
+  done 照实不筛。机械连带（经裁定）：P8-3 接线普查随 MistakesPage 转传更新（8 实例、透传 7）；presentation
+  零变动。验证：`wengu-api/**` diff 全空、全量 **1090** 不变；前端 `node --test` **150/0**（146+4）、`tsc` 0、
+  `ruff` 全仓绿、守卫 25；蕴含表靶 1/1b/2/3/4/5 各单独见红后字节还原；DoD 四张 headless CDP 截图（scratch
+  隔离实例）并入人工验收六单并一。残留：默认列表偏科根治归 P8-26；筛选控件观感人工验收。
+
 - **P8-14 悬浮操作区（操作列 sticky）+ 番茄钟全局浮层（纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-14-sticky-pomodoro-global`，基线 `53e548b`；**PR #104 → main `97cea32`**（squash；交付 `3f37f3b`；CI 三 job 全绿 api 3m54s / web 32s / transcribe 16s，日志实取 api **1090 passed in 214.97s**、web **146/0**））：
   按 D10=A/D11=A 落地：R1 五个已表格化列表页（Bank/Mistakes/Records 双表/Intake/Parent 双表）操作列
   `position: sticky; right: 0`（只操作区、非整条头部；运行态计算样式实测 `sticky/0px`）；R2 PomodoroTimer

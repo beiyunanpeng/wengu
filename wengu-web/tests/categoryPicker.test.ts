@@ -31,7 +31,7 @@ test("CategoryPicker 空态文案按有无关键词双态", () => {
   assert.match(src, /nothingFoundMessage=\{query \? "没有匹配的知识点" : "该学科暂无知识点"\}/);
 });
 
-test("接线普查：4 文件 8 实例恰 5 处透传 subject", () => {
+test("接线普查：4 文件 8 实例恰 7 处透传 subject（P8-17 后）", () => {
   let total = 0;
   let withSubject = 0;
   for (const file of [
@@ -45,11 +45,11 @@ test("接线普查：4 文件 8 实例恰 5 处透传 subject", () => {
     withSubject += stats.withSubject;
   }
   assert.equal(total, 8);
-  assert.equal(withSubject, 5);
+  assert.equal(withSubject, 7);
 });
 
-test("MistakesPage 不传 subject 且注释指回 P8-17", () => {
+test("MistakesPage 主考点传 subject（P8-17 接线；URL 真源收窄考点候选）", () => {
   const src = readSrc("src/pages/MistakesPage.tsx");
-  assert.equal(categoryPickerStats(src).withSubject, 0);
-  assert.match(src, /P8-17/);
+  assert.equal(categoryPickerStats(src).withSubject, 1);
+  assert.ok(src.includes("subject={subject ?? undefined}"));
 });

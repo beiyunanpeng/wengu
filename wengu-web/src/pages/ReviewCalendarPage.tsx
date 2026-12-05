@@ -8,6 +8,7 @@ import {
   Divider,
   Group,
   Loader,
+  Select,
   SimpleGrid,
   Stack,
   Text,
@@ -21,6 +22,7 @@ import { errorMessage } from "../api/client";
 import { getReviewCalendar } from "../api/endpoints";
 import type { ReviewCalendarResponse, ReviewTask } from "../api/types";
 import { shiftDays, toISODate, weekdayNumber } from "../lib/dates";
+import { useSubjects } from "../lib/useSubjects";
 
 const WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 
@@ -74,11 +76,14 @@ function dayLabel(iso: string): string {
 
 export default function ReviewCalendarPage() {
   const navigate = useNavigate();
+  const subjects = useSubjects();
   const [anchor, setAnchor] = useState<Date>(() => firstOfMonth(new Date()));
   const [data, setData] = useState<ReviewCalendarResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // P8-17/D29：纯筛选（只收窄展示与格内计数；done 无 subject 字段，照实不筛）。
+  const [calendarSubject, setCalendarSubject] = useState<string | null>(null);
 
   const { cells, gridStartISO, gridEndISO, monthLabel } = useMemo(() => {
     const year = anchor.getFullYear();
@@ -142,6 +147,12 @@ export default function ReviewCalendarPage() {
   const selectedDay = selected ? dayMap.get(selected) : undefined;
   const todayISO = toISODate(new Date());
 
+  const bySubject = <T extends { subject: string | null }>(items: T[]) =>
+    calendarSubject ? items.filter((item) => item.subject === calendarSubject) : items;
+  // 格子与选中日面板共用同一筛选；done 条目无 subject 字段，不能按学科筛。
+  const selectedPlanned = selectedDay ? bySubject(selectedDay.planned) : [];
+  const selectedEvents = selectedDay ? bySubject(selectedDay.events) : [];
+
   function goToday() {
     setAnchor(firstOfMonth(new Date()));
     setSelected(todayISO);
@@ -162,6 +173,18 @@ export default function ReviewCalendarPage() {
           {error}
         </Alert>
       )}
+
+      <Group align="flex-end" gap="sm" wrap="wrap">
+        <Select
+          label="按学科筛选"
+          data={subjects.map((name) => ({ value: name, label: name }))}
+          value={calendarSubject}
+          onChange={setCalendarSubject}
+          clearable
+          placeholder="全部学科"
+          w={160}
+        />
+      </Group>
 
       <Group justify="space-between" align="center" wrap="nowrap">
         <Button
@@ -208,11 +231,12 @@ export default function ReviewCalendarPage() {
             {cells.map((date) => {
               const iso = toISODate(date);
               const day = dayMap.get(iso);
-              const planned = day?.planned ?? [];
+              const planned = bySubject(day?.planned ?? []);
               const plannedCount = planned.length;
               const overdueCount = planned.filter((p) => p.overdue).length;
+              // done 条目无 subject 字段：完成计数保持全量（卡面与盘上不符，已上报）。
               const doneCount = day?.done.length ?? 0;
-              const events = day?.events ?? [];
+              const events = bySubject(day?.events ?? []);
               const hasLeave = events.some((event) => event.kind === "leave");
               const inMonth = date.getMonth() === anchor.getMonth();
               const isToday = iso === (data?.today ?? todayISO);
@@ -325,7 +349,7 @@ export default function ReviewCalendarPage() {
                   <Group gap="xs">
                     <Text fw={600}>{dayLabel(selectedDay.date)}</Text>
                     <Badge variant="light" color="blue">
-                      {selectedDay.planned.length} 道计划
+                      {selectedPlanned.length} 道计划
                     </Badge>
                   </Group>
                   <Button
@@ -336,13 +360,13 @@ export default function ReviewCalendarPage() {
                   </Button>
                 </Group>
 
-                {selectedDay.planned.length === 0 ? (
+                {selectedPlanned.length === 0 ? (
                   <Text size="sm" c="dimmed">
-                    当日无计划排期。
+                    {calendarSubject ? "该学科当日无计划排期。" : "当日无计划排期。"}
                   </Text>
                 ) : (
                   <Stack gap={6}>
-                    {selectedDay.planned.map((item) => (
+                    {selectedPlanned.map((item) => (
                       <Stack
                         key={`${item.mistake_id}-${item.due_date}`}
                         gap={4}
@@ -395,14 +419,14 @@ export default function ReviewCalendarPage() {
                   </Stack>
                 )}
 
-                {selectedDay.events.length > 0 && (
+                {selectedEvents.length > 0 && (
                   <>
                     <Divider />
                     <Text fw={600} size="sm">
                       当日事件
                     </Text>
                     <Stack gap={6}>
-                      {selectedDay.events.map((event, index) => (
+                      {selectedEvents.map((event, index) => (
                         <Group
                           key={`${event.kind}-${event.title}-${index}`}
                           gap="xs"

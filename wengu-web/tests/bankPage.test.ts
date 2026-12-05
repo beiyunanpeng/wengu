@@ -77,3 +77,20 @@ test("空态双态：有筛选/搜索 → 没有匹配的题目；无 → 还没
   assert.ok(src.includes("还没有题目"));
   assert.ok(src.includes("hasFilter ? ("));
 });
+test("P8-17 R1：手填主考点纯筛选学科（useSubjects → CategoryPicker subject；不进入库 payload）", () => {
+  const src = read("src/pages/BankPage.tsx");
+  assert.ok(src.includes('import { useSubjects } from "../lib/useSubjects";'));
+  assert.ok(src.includes("const subjects = useSubjects();"));
+  assert.ok(src.includes('label="学科（筛选考点）"'));
+  assert.ok(
+    src.includes("subject={handSubjectFilter ?? undefined}"),
+    "主考点 CategoryPicker 未接线筛选学科",
+  );
+  // 纯筛选：入库 payload 不得含 subject（学科由后端按考点回填，第 53 次裁定延伸）。
+  const start = src.indexOf("await createBankItem({");
+  assert.ok(start >= 0, "缺 createBankItem 调用");
+  const end = src.indexOf("});", start);
+  const payload = src.slice(start, end);
+  assert.ok(!payload.includes("subject"), "筛选学科误入 createBankItem payload");
+  assert.ok(payload.includes("topic_id: topicId"));
+});

@@ -54,6 +54,8 @@ export default function SchedulePage() {
   const subjects = useSubjects();
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  // P8-17/D29：视图级纯筛选（只影响展示，不改课表/事件数据）。
+  const [subjectFilter, setSubjectFilter] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -184,6 +186,14 @@ export default function SchedulePage() {
   const periodValid =
     Number.isInteger(periodValue) && periodValue >= 1 && periodValue <= 12;
 
+  // 纯筛选：只收窄两个视图的展示子集（不改数据、不写库）。
+  const visibleSlots = subjectFilter
+    ? slots.filter((slot) => slot.subject === subjectFilter)
+    : slots;
+  const visibleEvents = subjectFilter
+    ? events.filter((event) => event.subject === subjectFilter)
+    : events;
+
   return (
     <Stack gap="md">
       <Stack gap={4}>
@@ -216,6 +226,17 @@ export default function SchedulePage() {
         </Group>
       ) : (
         <>
+          <Group align="flex-end" gap="sm" wrap="wrap">
+            <Select
+              label="按学科筛选"
+              data={subjects.map((name) => ({ value: name, label: name }))}
+              value={subjectFilter}
+              onChange={setSubjectFilter}
+              clearable
+              placeholder="全部学科"
+              w={160}
+            />
+          </Group>
           <Card withBorder>
             <Stack gap="sm">
               <Group justify="space-between" align="center">
@@ -225,9 +246,9 @@ export default function SchedulePage() {
                 </Text>
               </Group>
 
-              {slots.length === 0 ? (
+              {visibleSlots.length === 0 ? (
                 <Text size="sm" c="dimmed">
-                  还没有课表。
+                  {subjectFilter ? "该学科下没有课表。" : "还没有课表。"}
                 </Text>
               ) : (
                 <Table striped withTableBorder>
@@ -241,7 +262,7 @@ export default function SchedulePage() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {slots.map((slot) => (
+                    {visibleSlots.map((slot) => (
                       <Table.Tr key={slot.id}>
                         <Table.Td>
                           {WEEKDAY_LABELS[slot.weekday - 1] ?? slot.weekday}
@@ -326,9 +347,11 @@ export default function SchedulePage() {
                 </Text>
               </Group>
 
-              {events.length === 0 ? (
+              {visibleEvents.length === 0 ? (
                 <Text size="sm" c="dimmed">
-                  未来 30 天没有事件。
+                  {subjectFilter
+                    ? "该学科下未来 30 天没有事件。"
+                    : "未来 30 天没有事件。"}
                 </Text>
               ) : (
                 <Table striped withTableBorder>
@@ -343,7 +366,7 @@ export default function SchedulePage() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {events.map((event) => (
+                    {visibleEvents.map((event) => (
                       <Table.Tr key={event.id}>
                         <Table.Td>{event.date}</Table.Td>
                         <Table.Td>
