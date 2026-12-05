@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-14 悬浮操作区（操作列 sticky）+ 番茄钟全局浮层（纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-14-sticky-pomodoro-global`，基线 `53e548b`；**PR→SHA 锚点待合并后回填**）：
+- **P8-14 悬浮操作区（操作列 sticky）+ 番茄钟全局浮层（纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-14-sticky-pomodoro-global`，基线 `53e548b`；**PR #104 → main `97cea32`**（squash；交付 `3f37f3b`；CI 三 job 全绿 api 3m54s / web 32s / transcribe 16s，日志实取 api **1090 passed in 214.97s**、web **146/0**））：
   按 D10=A/D11=A 落地：R1 五个已表格化列表页（Bank/Mistakes/Records 双表/Intake/Parent 双表）操作列
   `position: sticky; right: 0`（只操作区、非整条头部；运行态计算样式实测 `sticky/0px`）；R2 PomodoroTimer
   自 ReviewPage 局部挂载迁至 AppLayout 全局 `Affix` 浮层（右下角可展开/收起，任何页可开；ReviewPage 零

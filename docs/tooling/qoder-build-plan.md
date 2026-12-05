@@ -7453,3 +7453,13 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   窄视口横向滚动下操作列钉右（运行态 `sticky/0px`）、非复习页全局浮层展开、跨页进行中（开始专注→切看板
   →仍倒计时）；存工作区外 `.scratch-p814/shots/`；真机与 sticky×大字档观感并入人工验收六单并一。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-14 合并留痕（2026-12-05，审核方）
+
+- **PR #104 → main `97cea32`**（squash；交付 `3f37f3b`；基线 `53e548b`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。**第 2 批列表落地票 P8-9…14 全部收官**。
+- CI 三 job 全绿：api 3m54s / web 32s / transcribe 16s；日志本体实取 api **1090 passed in 214.97s**（零后端改动 + 全量无红）、web job **tests 146 / fail 0**。
+- 审核方独立复验（不采信自报）：**零后端改动红线**——wengu-api/**、migrations/**、requirements.txt 零命中（P8-14 红线）；AppLayout `<Affix position={{bottom:16,right:16}}>` 挂 PomodoroTimer、ReviewPage 移除局部挂载（含 `mistakeId={due?.items[0]?.mistake_id}`）；各列表页 `STICKY_OPERATION {position:sticky,right:0}` 只挂操作列、禁整条头部；stickyPomodoro.test.ts 双向断言（有 sticky + `!<Table.Thead style=` 禁整条头部；AppLayout 挂 + `!ReviewPage.includes("PomodoroTimer")` 不残留）；test_subject_source.py + PomodoroTimer.tsx 预先纳入但零连带（sticky 未动含数组行号、组件本身零改动），守卫 25 passed 证；presentation sm155→156/compact-xs2→3 + 4 列头测试 Td 计数机械连带核实显示内容零删；node --test 146/0、tsc 0、ruff 全仓绿、守卫 25；换靶 BankPage Thead 加 style → test1「禁整条头部」红（D10=A 有牙），git checkout/edit 字节还原 diff 0。
+- **D11=A 全局化已知边界登记 §7 第 48 条（非缺陷）**：mistake_id 不关联首题（合理）+ ReviewPage 番茄统计下次进页刷新（小回归、影响轻）；STICKY_OPERATION 逐页定义可接受（后续 sticky 面扩大应抽 utils）。
+- **第 64 次固化教训本票生效**：出卡预先纳入 test_subject_source.py + presentation.test.ts，实际零连带核验成立，未再漏预（P8-12/13 连续复发到此止住）。施工纪律无复发：先建分支后施工，本地/远端 main 均 `53e548b` 未污染。
+- 部署：本票纯前端（零后端改动），合并后只需重建 bundle；与 P8-9~13 一并载最新 main `97cea32` 部署。
