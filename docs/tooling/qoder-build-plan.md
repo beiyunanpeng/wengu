@@ -7380,3 +7380,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 审核方独立复验（不采信自报）：后端改动面仅 recitations.py+dictation.py+test_dictation_api+test_recitations_api+test_subject_source，migrations/requirements 零碰、presentation 零变动（预先纳入核验成立）；后端 `list_dictation_sheets`+`list_sheets` 对 `DictationSheet.subject` 等值过滤 stmt+count_stmt 双带（total 正确）、零迁移；前端 `listDictationSheets` 函数体内 params.set subject + RecitationsPage 背诵条目表 PAGE_SIZE=20+Pagination、activePool（limit200 active）独立供给组卷池防分页毁组卷、到期复习 `due?.items.map` Card + 记得/没记住保留（A 护栏）、useSubjects 计数==2、已选态清空结构正则、空态双态；recitationsPage.test.ts 断言特异性强；node --test 142/0、tsc 0、ruff 全仓绿、守卫 25 passed；换靶 删后端 subject→test_sheet_list_filters_by_subject 红、自评 forgot 改坏→A 护栏红，字节还原 diff 0。
 - **第 62 次审核方缺陷登记 §7 第 45 条**：卡面白名单漏预 test_subject_source.py 连带（背诵表 PAGE_SIZE 插入致 RecitationsPage 学科数组行号 65→66），第 28/30/33/52/54 次「必改清单漏连带」同族，施工方经决策人裁定补入。白名单实际构成 = 卡面 11（presentation 零变动）+ test_subject_source.py（连带顶上），核实数组内容未变后追认（渠道纪律第六例）。
 - 部署：本票含后端改动（list_dictation_sheets/list_sheets 补 subject），合并后需重启后端 + 重建 bundle；与 P8-9/P8-10/P8-11 一并载最新 main `cbeebbc` 部署。
+
+
+### P8-13 投单（2026-12-05 落盘；完整卡见 TICKETS.md Phase 8）
+
+【依赖】P8-6 已合并（ParentPage 壳+清空已落）。零迁移（4866 误列已纠正，门禁已在）。形态=A 三区（背诵维护/默写卷/清空，决策人裁定）。
+【任务】A) ParentPage 三区承载（迁入背诵手填/导入/候选灌库/状态 + 默写卷组卷回录，unlocked 门控内）；B) RecitationsPage 移除维护类函数与 JSX、仅留到期复习自评；C) 迁入后列表规范（操作列/已选/空态）+ 纠正 TICKETS 4866；D) 测试 + 治理留痕。
+【DoD】1. 零迁移（migrations 无新增、最新0026）、后端 wengu-api/** 零改动（门禁已在）、后端1090不变；2. 迁移完整性不重复不丢失（RecitationsPage 不含 addItem/runImport/addSelectedCandidates/generateSheet，ParentPage 含之，两处都有或都无→红）；3. 复习自评留孩子页（due?.items Card+mark 保留，误迁/删→红）；4. ParentPage 三区 unlocked 门控（三元式禁取反）；5. 后端门禁不变（改后端须回审核方）；6. 迁入后列表规范；7. 4866 纠正；8. presentation 预先纳入核实零删、前端142+新增、tsc0、ruff绿、守卫25；9. LF/UTF-8/无BOM+截图。
+【蕴含表】维护两处重复/两处皆无/复习被迁走/无unlocked门控/擅改后端门禁/新增迁移/4866未纠正 → 各自红；三区观感不列靶人工验收。
+【必改清单】wengu-web/src/pages/ParentPage.tsx、wengu-web/src/pages/RecitationsPage.tsx、wengu-web/tests/parentPage.test.ts、wengu-web/tests/recitationsPage.test.ts、wengu-web/tests/presentation.test.ts、TICKETS.md（4866纠正+状态行）、docs/STATUS.md、CHANGELOG.md、docs/tooling/qoder-build-plan.md（白名单9文件，presentation预先纳入）。明确不改：wengu-api/**（门禁已在零后端）、migrations/requirements/print.css/endpoints(除非调封装须回审核方)/nav/list-spec。
+【禁止】改后端门禁/加迁移（零后端零迁移，4866误列已纠正）；维护两处重复或皆无；复习自评迁家长页；家长维护区无解锁门控；另建学科清单；误改打印域；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-13-parent-maintenance origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 9 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。

@@ -4863,7 +4863,7 @@ seeds/vocab/
 
 > 登记纪律：本 Phase 只登记**目标与口径锚点**；完整卡逐批出（一批一过目一落盘），
 > 未出完整卡的票**不得投单**。票组→工单映射与依赖见规划文档 §2/§3。
-> 含迁移的票（P8-13/14/16/19/22/24）各自独立 PR，开工前必须有 2026-12-03 备份
+> 含迁移的票（P8-16/19/22/24）各自独立 PR，开工前必须有 2026-12-03 备份（P8-13/14 系 UI 搬迁票、门禁已在、无新迁移文件，票表迁移列「零」为准，2026-12-05 P8-13 出卡纠正——第 63 次审核方缺陷，合并留痕登 §7 第 46 条）
 > （`wengu-backup-20261203T014403943583Z.zip`，sha256 `0467fadb…3345`）。
 
 | 工单 | 目标 | 口径锚点（已确认） | 依赖 | 迁移 | 批次 |
@@ -5769,6 +5769,53 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **必改清单（含连带，presentation 预先纳入）**：`wengu-api/app/api/recitations.py`、`wengu-api/app/services/dictation.py`、`wengu-api/tests/integration/test_recitations_api.py`、`wengu-api/tests/integration/test_dictation_api.py`、`wengu-web/src/api/endpoints.ts`、`wengu-web/src/pages/RecitationsPage.tsx`、`wengu-web/tests/recitationsPage.test.ts`（新）、`wengu-web/tests/presentation.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`（白名单 12 文件）。
   **明确不改**：`migrations/**`、`requirements.txt`、`print.css`、`PrintDictationSheetPage.tsx`（默写卷打印页，打印域豁免）、`dictationPrint.ts`、`frontend-typography.md`、`frontend-list-spec.md`、到期复习卡片流（A 形态保留）。
 - **禁止**：把 P1 到期复习自评列表表格化（选 A 保留卡片流，毁自评交互）；另建学科清单（复用 useSubjects）；limit200 一次性取数残留；PAGE_SIZE 反算；删已选态「清空」；误改默写卷打印页/打印域；迁移；新依赖；skip/xfail。
+
+
+### P8-13 家长维护归位（背诵手填/灌库/组卷迁 ParentPage；纯前端 UI 搬迁；零迁移；批次 2）
+
+- **状态**：待落盘出卡（2026-12-05）。
+- **需求出处**：票表 P8-13；D09=A（新增独立家长页承载维护类）；P4/P6/O3(a)；规范 §六 P8-13。形态经决策人裁定 = **A 分区承载**。
+- **依赖**：P8-6（ParentPage 壳 + 清空已落）。**迁移：零**（见 ⑤ 纠正）。
+- **盘上实读（2026-12-05 审核方实取；投单时施工方须复取）**：
+  ① RecitationsPage（1284 行）维护类函数：addItem(256 手填)、pickImportFile/runImport(284/297 导入)、loadCandidates/addSelectedCandidates/undoBatch(322/340/365 候选灌库)、toggleStatus(386)、generateSheet/openRecording/submitRecording/loadSheets/loadAudio(404/416/426/454/466 默写卷组卷回录)；复习类：mark(234 自评)、toggleCard(220)、load(139 到期)。
+  ② ParentPage（110 行）现状：仅「清空练习记录」区 + 锁定提示 + 占位文案「背诵维护、组卷等将随后续票迁入」。
+  ③ 后端 recitations.py：create_recitation(903)/import_recitations(713)/组卷(483)/回录(605/642)等 POST **全已挂 `require_parent`**；读接口（列表/到期）对孩子开放。
+  ④ 迁移文件最新 `0026_recitation_source`，P8-13 无新数据模型变更 → **零迁移**。
+  ⑤ **纠正 TICKETS 4866 内部矛盾**：4866「含迁移的票（P8-13/14/…）」与票表 4880/4881 迁移列「零」冲突——P8-13/14 系 UI 搬迁票、门禁已在、无新迁移文件，**票表「零」为准**，4866 误列（第 63 次审核方缺陷，合并留痕登 §7 第 46 条）。故 P8-13 **不需 2026-12-03 备份前置**。
+  ⑥ 基线：后端 1090、前端 142/0、tsc 0、ruff 绿、守卫 25、main `777a259`。
+- **口径裁定（A 三区承载，不重开 D09）**：
+  R1 ParentPage 扩为**三区**：① 背诵维护区（手填条目 + 批量导入 + 候选词勾选入库 + 条目状态切换）② 默写卷区（组卷生成 + 回录）③ 练习记录清空区（保留现状）。各区在 `unlocked` 门控内渲染（require_parent 后端门禁已在，前端解锁门控沿用 P8-6 三元式，禁取反）。
+  R2 RecitationsPage **移除**全部维护类 UI 与函数（R1 迁出的），**仅保留**到期复习自评卡片流（mark/toggleCard/load）——孩子页只剩复习，维护全归家长页。
+  R3 迁移完整性：维护功能**不得两处重复、不得两处皆无**——迁出后 RecitationsPage 不再含 addItem/runImport/addSelectedCandidates/generateSheet 等；ParentPage 承接。
+  R4 后端**不改**（门禁已在 require_parent）；读接口仍对孩子开放；零迁移。
+  R5 迁入后列表按 frontend-list-spec（操作列/已选态/空态双态）。
+  R6 presentation.test.ts 因 UI 搬迁机械连带，**预先纳入白名单**（核实显示内容零删）。
+  R7 顺带纠正 TICKETS 4866 汇总行（P8-13/14 移出含迁移列表，注明票表迁移列为准）。
+- **任务**：A) ParentPage 三区承载（迁入维护 UI + 函数 + 门控）；B) RecitationsPage 移除维护类、保留复习自评；C) R5 列表规范 + R7 纠正4866；D) 测试 + 治理留痕。
+- **DoD（运行态证据；每条附「因不 X 而红」靶）**：
+  1. **零迁移**：`migrations/versions/` 无新增（最新仍 0026）；后端改动面 `wengu-api/**` 应**零改动**（门禁已在）——若后端有 diff 须回审核方解释。后端全量 1090 不变。
+  2. 迁移完整性-不重复：RecitationsPage **不含** addItem/runImport/addSelectedCandidates/generateSheet/submitRecording 等维护函数（grep 断言零命中）；ParentPage 含之（靶：两处都有 → 红；两处都无 → 红）。
+  3. 复习自评留孩子页：RecitationsPage 保留 `due?.items.map` Card + mark 记得/没记住（靶：自评被误迁家长页/删 → 红，孩子不能复习=回归）。
+  4. ParentPage 三区 + unlocked 门控：背诵维护/默写卷/清空三区在 `unlocked &&` 内渲染（沿用 P8-6 三元式门控字面，禁取反）。
+  5. 后端门禁不变：recitations.py POST 仍挂 require_parent（本票不改后端）。
+  6. 迁入后列表规范：操作列/已选态「N 项+清空」/空态双态按 frontend-list-spec。
+  7. 纠正 4866：TICKETS 4866 不再含 P8-13/14（或注明 UI 票零迁移、票表为准）（靶：未纠正 → 人工判红）。
+  8. presentation 连带预先纳入核实零删；node --test 142 + 新增数、tsc 0、ruff 全仓绿、守卫 25。
+  9. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 「审核方需复核的点」+ CDP/真机截图（家长页三区、孩子页仅复习、维护功能不重复不丢失）。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 维护函数两处重复 | 红 | R3 + DoD2 |
+  | 2 | 维护函数两处皆无（功能丢失） | 红 | R3 + DoD2 |
+  | 3 | 复习自评被迁走/删（孩子不能复习） | 红 | R2 + DoD3 |
+  | 4 | 家长页维护区无 unlocked 门控 | 红 | R1 + DoD4 |
+  | 5 | 擅自改后端门禁 | 红 | R4 + DoD5（后端须零改动） |
+  | 6 | 新增迁移文件 | 红 | R4 + DoD1（零迁移） |
+  | 7 | 4866 未纠正 | 红 | R7 + DoD7 |
+  | 8 | 〔不列靶〕家长页三区观感/大字档叠加 | — | ③ 兜底：截图人工验收 |
+- **必改清单（含连带，presentation 预先纳入）**：`wengu-web/src/pages/ParentPage.tsx`、`wengu-web/src/pages/RecitationsPage.tsx`、`wengu-web/tests/parentPage.test.ts`（新或扩展）、`wengu-web/tests/recitationsPage.test.ts`、`wengu-web/tests/presentation.test.ts`、`TICKETS.md`（含 4866 纠正 + 状态行）、`docs/STATUS.md`、`CHANGELOG.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`wengu-api/**`（后端门禁已在，本票零后端改动）、`migrations/**`（零迁移）、`requirements.txt`、`print.css`、`endpoints.ts`（除非迁移需调封装，须回审核方）、`lib/nav.ts`、`frontend-list-spec.md`。
+- **禁止**：改后端门禁/加迁移（本票零后端零迁移，4866 误列已纠正）；维护功能两处重复或两处皆无；把到期复习自评迁到家长页（孩子须能复习）；家长页维护区无解锁门控；另建学科清单；误改打印域；新依赖；skip/xfail。
 
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
