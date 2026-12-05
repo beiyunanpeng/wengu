@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-10 核对列表（M2/IntakePage）落地 + 后端补 subject/q（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-10-intake-list-subject-q`，基线 `2da5610`；**PR→SHA 锚点待合并后回填**）：
+- **P8-10 核对列表（M2/IntakePage）落地 + 后端补 subject/q（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-10-intake-list-subject-q`，基线 `2da5610`；**PR #100 → main `7aa15c8`**（squash；交付 `5630e53`；CI 三 job 全绿 api 4m23s / web 27s / transcribe 7s，日志实取 api **1088 passed in 242.76s**、web **126/0**））：
   核对页此前是 50 条封顶卡片流（无 Pagination、无学科/关键词筛选）。按 `docs/frontend-list-spec.md`
   §六 P8-10 + 决策人裁定 **A 双层**落地：R1 后端 `list_intake_drafts`+`list_drafts` 加 `subject`
   （normalized.subject 等值）与 `q`（normalized.problem_text ilike、通配符转义；`json_extract` 只读查询，

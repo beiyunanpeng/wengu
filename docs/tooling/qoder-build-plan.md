@@ -7282,3 +7282,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   并入人工验收六单并一。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；白名单
   11→12 的裁定请一并入留痕。
+
+
+### P8-10 合并留痕（2026-12-05，审核方）
+
+- **PR #100 → main `7aa15c8`**（squash；交付 `5630e53`；基线 `2da5610`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。
+- CI 三 job 全绿：api 4m23s / web 27s / transcribe 7s；日志本体实取 api **1088 passed in 242.76s**（1087+1 新第16用例，证 subject/q 改动未破坏其他）、web job **tests 126 / fail 0**。
+- 审核方独立复验（不采信自报）：范围 12 文件=白名单 11 + presentation.test.ts 裁定扩面；后端 `intake.py` 用 `json_extract(normalized_json,"$.subject")` 等值 + `$.problem_text` ilike 通配符转义，SQL 层过滤 total/offset 正确、零迁移不改存储，test_intake_api **16 passed**（第16：subject/q 命中/不命中/组合/`%_` 字面/q+status 转正交互，审核方独立跑）；前端 endpoints IntakeDraftFilters.subject/q + listIntakeDrafts 函数体内 params.set 贯通；IntakePage A 双层（表格队列 LIST_COLUMNS 5列头 + 展开保留题目｜错答｜正答三列并排回显 + PAGE_SIZE=20 字面 + 补 Pagination + subject/q 筛选 + 空态双态）；intakePage.test.ts 三列回显 `span={{base:12,md:4}}` 恰3个 + 函数体内传参 + 词边界特异性断言；node --test 126/0、tsc 0、ruff 全仓绿、守卫 docs+EOL+subject 25 passed；换靶 错答 label 改坏→「A 双层核心」红、subject 错 key→贯通红（回显存在性真有牙），git checkout/edit 字节还原 diff 0。
+- **第 60 次审核方缺陷登记 §7 第 42 条**：规范 §2.5 现状表 IntakePage「有 Pagination」失实（实无），审核方 P8-8 验收漏核存在性列。
+- **第 61 次审核方缺陷登记 §7 第 43 条**：P8-10 卡面 §五⑤「find 无 intake/import 测试文件」失实——test_intake_api.py/test_imports_api.py 均存在，find 误判未 ls 二次确认。
+- **白名单 11→12 扩面裁定追认入留痕**（§7 第 32 条渠道纪律第四例）：presentation.test.ts 因双层化机械连带（sm145→148/xs27→28/compact-sm60→63，余六档不变），审核方核实回显零删后追认。json_extract SQL 层过滤方案认可（优于 Python 侧，total/offset 正确）。
+- 环境记录：合并链首推 feat 分支时遇 DevSidecar 系统级断（SSH 22 + HTTPS API 全断，宿主侧亦断），只读诊断确认后未刷重试；用户令「再试」时通道恢复，续跑推分支→PR→CI→squash 全链。gh push/PR/merge 走宿主；本地 main 同步走宿主 `git reset --hard origin/main`。**合并后需重建 bundle + 重启后端**（imports.py/intake.py 加 subject/q、IntakePage 双层化，§7 第 37 条双查版本）；与 P8-9 后端改动一并部署。

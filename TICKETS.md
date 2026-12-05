@@ -5636,7 +5636,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-10 核对列表（M2/IntakePage）落地 + 后端补 subject/q（含后端改动；零迁移；批次 2）
 
-- **状态**：**已交付待审**（2026-12-05 交付分支 `feat/p8-10-intake-list-subject-q`，基线 `2da5610` 实取复核；**PR→SHA 锚点待合并后回填**；投单块见 `docs/tooling/qoder-build-plan.md` 末尾，交付补记见该文件末尾追加段。**白名单 11→12 裁定**：presentation.test 分布表机械连带（sm145→148/xs27→28/compact-sm60→63，零删显示），经决策人 AskUserQuestion 裁定、待审核方确认入留痕（§7 第 32 条）。**盘上备注**：卡面⑤「无 *intake* 测试文件」失实——既有 `tests/integration/test_intake_api.py`（新用例并入）。实跑：后端全量 1088（1087+1）、前端 126/0、tsc 0、ruff 绿、守卫 25；靶 1–7 各自见红；DoD9 五张 headless CDP 截图并入人工验收六单并一）。
+- **状态**：**已合并**（2026-12-05 出卡落盘、投单、交付后审核方独立验收通过并合并：**PR #100 → main `7aa15c8`**（squash；交付 `5630e53`；基线 `2da5610`；无审核方折入）；投单块见 `docs/tooling/qoder-build-plan.md` 末尾，交付补记见该文件末尾追加段。**白名单 11→12 裁定**：presentation.test 分布表机械连带（sm145→148/xs27→28/compact-sm60→63，零删显示），经决策人 AskUserQuestion 裁定、待审核方确认入留痕（§7 第 32 条）。**盘上备注**：卡面⑤「无 *intake* 测试文件」失实——既有 `tests/integration/test_intake_api.py`（新用例并入）。实跑：后端全量 1088（1087+1）、前端 126/0、tsc 0、ruff 绿、守卫 25；靶 1–7 各自见红；DoD9 五张 headless CDP 截图并入人工验收六单并一）。
 - **需求出处**：票表 `P8-9…12` 第二张；规范 `docs/frontend-list-spec.md` §六 P8-10 + §2.1/2.4/2.5；§五 M2 现状（缺 subject/q）。形态经决策人裁定 = **A 双层**（表格队列 + 展开三列并排回显）。
 - **依赖**：P8-1/P8-4/P8-8/P8-9（q 转义范式）。**迁移：零**。
 - **盘上实读（2026-12-04 审核方实取；投单时施工方须复取）**：
