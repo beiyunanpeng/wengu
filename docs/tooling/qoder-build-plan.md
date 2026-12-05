@@ -7391,3 +7391,25 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单】wengu-web/src/pages/ParentPage.tsx、wengu-web/src/pages/RecitationsPage.tsx、wengu-web/tests/parentPage.test.ts、wengu-web/tests/recitationsPage.test.ts、wengu-web/tests/presentation.test.ts、TICKETS.md（4866纠正+状态行）、docs/STATUS.md、CHANGELOG.md、docs/tooling/qoder-build-plan.md（白名单9文件，presentation预先纳入）。明确不改：wengu-api/**（门禁已在零后端）、migrations/requirements/print.css/endpoints(除非调封装须回审核方)/nav/list-spec。
 【禁止】改后端门禁/加迁移（零后端零迁移，4866误列已纠正）；维护两处重复或皆无；复习自评迁家长页；家长维护区无解锁门控；另建学科清单；误改打印域；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-13-parent-maintenance origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 9 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
+
+### P8-13 交付补记（2026-12-05，施工方）
+
+- 分支 `feat/p8-13-parent-maintenance`（基线 `d5d400f` 实取复核），纯前端 UI 搬迁零迁移、零后端门禁改动；
+  白名单 9+1（presentation 预先纳入；test_subject_source 映射随迁经裁定）。
+- 实现：ParentPage 三区（背诵维护/默写卷/练习记录清理，unlocked 三元式门控内）承接 addItem/runImport/
+  候选抽词/条目状态/组卷/回录全链（含 P8-12 的 20 页+学科筛选+已选态+空态双态）；RecitationsPage 仅留
+  到期复习自评（A 护栏）；SeedVocabPanel 灌库随迁家长区；组卷池沿用独立 activePool。
+- **白名单 9→10 裁定（§7 第 32 条渠道纪律）**：IMPORT_SUBJECTS 字面数组随迁，`test_subject_source.py`
+  白名单映射 RecitationsPage:[66] → ParentPage:[56]（内容未变），经决策人 AskUserQuestion 确认后机械更新，
+  标注"待审核方确认入留痕"。
+- 实跑：后端全量 `pytest -q` **1090 passed**（首轮唯一红即该守卫映射、更新后复跑全绿；config 移开后立即
+  字节还原，sha256 `4e5eafbd…` 前后一致）；前端 `node --test` **143/0**（recitationsPage 6→2 + parentPage 5 新）；
+  `tsc` 0；`ruff` 全仓绿；守卫 25；presentation 分布表**零变动**（SimpleGrid 落点 RecitationsPage→ParentPage）。
+- 蕴含靶：1（维护两处重复）/2（两处皆无，首轮未红因调用点同名掩蔽→改函数定义形态断言后红）/3（自评按钮删）/
+  4（门控移除）各单独见红后字节还原（sha256 一致）复绿；5（后端门禁）/6（迁移）零 diff 证明；7（4866）
+  以盘上行证明（d5d400f 已纠正）。
+- DoD9 截图：五张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8161 + vite 5174，未触在线服务）：
+  孩子页仅复习+迁出提示、家长页锁定提示（无操作区）、家长页背诵维护区、默写卷区、清空区；存工作区外
+  `.scratch-p813/shots/`；真机观感并入人工验收六单并一。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；白名单
+  9→10 的裁定请一并入留痕。
