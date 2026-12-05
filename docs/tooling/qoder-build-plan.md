@@ -7495,3 +7495,13 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   `.scratch-p817/shots/`；真机观感并入人工验收六单并一。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）；R5 收窄与
   P8-33 登记请一并入留痕。
+
+
+### P8-17 合并留痕（2026-12-05，审核方）
+
+- **PR #105 → main `2f67133`**（squash；交付 `9294890`；基线 `68dcf1b`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。第 3 批「学科筛选与聚合族」首张上线。
+- CI 三 job 全绿：api 5m25s / web 23s / transcribe 7s；日志实取 api **1090 passed in 297.48s**（零后端改动 + 全量无红）、web **150/0**。
+- 审核方独立复验：零后端改动红线 diff 0；R1 BankPage handSubjectFilter→CategoryPicker subject 接线、createBankItem payload 不含 subject 仍 topic_id（第 53 次守住）；R2 MistakesPage writeSubject URL 真源 + CategoryPicker 传 subject + 徽标并存；R3 SchedulePage visibleSlots/visibleEvents 派生不改数据 + 空态双文案；R4 ReviewCalendarPage bySubject 派生收窄 planned/events、done 无 subject 照实不筛（负断言钉死）；categoryPicker.test 透传普查 5→7 连带核实；presentation 零变动；node --test 150/0、tsc 0、ruff 全仓绿、守卫 25；自造换靶（接线改 undefined→R1 红、渲染绕派生→R3 红）字节还原 diff 0、复跑 150/0。
+- **审核方卡面缺陷两处（§7 第 49/50 条）**：第 65 次 R5 前提失实（臆断 DueReviewItem 带 subject，实为 QuizQuestionView.subject，复习队列筛选做不了收窄另立 P8-33）；第 66 次必改清单漏预 categoryPicker.test.ts（接线 subject prop 连带普查断言，第 64 次漏预教训以另一文件复发变体）。三处裁定（R5 收窄、categoryPicker 连带、P8-33 新票）系施工方发现卡缺陷后经决策人 AskUserQuestion 直接通道处理，审核方追认。
+- P8-33 登记确认：复习考核队列学科筛选（/api/reviews/due 补 subject + 前端筛 due.items，含后端、零迁移、纯筛选不改 due_total/进度口径），依赖 P8-17。
+- 部署：本票纯前端，合并后只需重建 bundle；载最新 main `2f67133` 部署。

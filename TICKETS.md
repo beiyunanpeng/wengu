@@ -5861,7 +5861,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-17 学科筛选控件落地（纯前端·5 页；零后端改动；零迁移；批次 3）
 
-- **状态**：**已交付待审**（2026-12-05 交付分支 `feat/p8-17-subject-filters`，基线 `68dcf1b` 实取复核；**PR→SHA 锚点待合并后回填**。**R5 按盘上收窄**：`DueReviewItem` 无 subject 字段（卡面引用的 types.ts:184 实为 `QuizQuestionView.subject`），经决策人 AskUserQuestion 裁定本票不做复习队列筛选、另登记 **P8-33**（含后端 subject）；`ReviewCalendarDone` 无 subject，done 照实不筛。R1–R4 已落地；P8-3 接线普查机械连带（8 实例、透传 7）。实跑：后端 1090 不变、前端 150/0、tsc 0、ruff 绿、守卫 25；靶 1/1b/2/3/4/5 各自见红。投单块见 `docs/tooling/qoder-build-plan.md` 末尾，交付补记见该文件末尾追加段）。
+- **状态**：**已合并**（2026-12-05 出卡落盘、投单、交付后审核方独立验收通过并合并：**PR #105 → main `2f67133`**（squash；交付 `9294890`；基线 `68dcf1b`；无审核方折入）。**R5 按盘上收窄**：`DueReviewItem` 无 subject 字段（卡面引用的 types.ts:184 实为 `QuizQuestionView.subject`），经决策人 AskUserQuestion 裁定本票不做复习队列筛选、另登记 **P8-33**（含后端 subject）；`ReviewCalendarDone` 无 subject，done 照实不筛。R1–R4 已落地；P8-3 接线普查机械连带（8 实例、透传 7）。实跑：后端 1090 不变、前端 150/0、tsc 0、ruff 绿、守卫 25；靶 1/1b/2/3/4/5 各自见红。投单块见 `docs/tooling/qoder-build-plan.md` 末尾，交付补记见该文件末尾追加段）。
 - **需求出处**：票表 P8-17；D29（规划 583 行，2026-12-04 决策人 AskUserQuestion 选「加纯筛选学科下拉（推荐）」）+ 台账 B4（54 行，2026-12-04 11:42 复观截图、审核方盘上实取）。
 - **决策口径（D29/B4 钉死，勿改）**：
   - 「纯筛选」= 只收窄考点候选 / 列表显示范围，**不把学科写进任何入库 payload、不写库**；入库学科仍由后端按最终所选考点回填（`bank_import.py:218`）——第 53 次裁定的合规延伸，不与之打架。

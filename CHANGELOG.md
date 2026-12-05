@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-17 学科筛选控件落地（4 页；R5 按裁定收窄；纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-17-subject-filters`，基线 `68dcf1b`；**PR→SHA 锚点待合并后回填**）：
+- **P8-17 学科筛选控件落地（4 页；R5 按裁定收窄；纯前端；零后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-17-subject-filters`，基线 `68dcf1b`；**PR #105 → main `2f67133`**（squash；交付 `9294890`；CI 三 job 全绿 api 5m25s / web 23s / transcribe 7s，日志实取 api **1090 passed in 297.48s**、web **150/0**））：
   D29/B4 纯筛选模式：R1 BankPage 手填「学科（筛选考点）」Select→CategoryPicker subject（**入库 payload
   无 subject、仍 topic_id**，第 53 次裁定延伸）；R2 MistakesPage「按学科筛选」URL 真源（writeSubject）+
   主考点同步收窄；R3 SchedulePage 同时收窄 slots/events；R4 ReviewCalendarPage 收窄 planned/events 与格内
