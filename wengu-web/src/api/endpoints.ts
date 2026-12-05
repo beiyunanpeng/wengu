@@ -303,10 +303,16 @@ export function mergeConcepts(payload: {
   });
 }
 
-export function getDueReviews(today?: string): Promise<DueReviewResponse> {
+export function getDueReviews(
+  today?: string,
+  subject?: string,
+): Promise<DueReviewResponse> {
   const params = new URLSearchParams();
   if (today) {
     params.set("today", today);
+  }
+  if (subject) {
+    params.set("subject", subject);
   }
   const query = params.toString();
   return apiRequest<DueReviewResponse>(

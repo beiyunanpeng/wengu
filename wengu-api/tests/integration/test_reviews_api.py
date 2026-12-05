@@ -1287,3 +1287,87 @@ async def test_due_queue_self_eval_downgrade_for_figure_topic(tmp_path) -> None:
         assert result["mode"] == "self_eval"
         assert result["verdict"] == "correct"
         assert result["completion"]["source"] == "student_self"
+
+
+@pytest.mark.integration
+async def test_due_subject_filter_derived_and_due_total(tmp_path) -> None:
+    """P8-33：复习队列 subject 纯筛选——派生同源、due_total 与筛后一致、无 quiz 也命中。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+    await _seed_topic(
+        factory, topic_id="cnm_test_english", name="词汇", subject="英语"
+    )
+    today = date.today()
+    async with _client(factory) as client:
+        math = await _confirm_wrong(
+            client, primary_topic_id="cnm_test_equation"
+        )
+        english = await _confirm_wrong(
+            client,
+            subject="英语",
+            problem_text="Fill in: She ___ a book.",
+            student_answer="read",
+            answer="reads",
+            primary_topic_id="cnm_test_english",
+            suggested_topic_id="cnm_test_english",
+        )
+        await _set_due(factory, math["mistake_id"], today)
+        await _set_due(factory, english["mistake_id"], today)
+
+        all_due = (
+            await client.get(
+                "/api/reviews/due", params={"today": today.isoformat()}
+            )
+        ).json()
+        assert all_due["due_total"] == 2
+        assert sorted(item["subject"] for item in all_due["items"]) == [
+            "数学",
+            "英语",
+        ]
+        before = {
+            item["mistake_id"]: (item["rung"], item["due_date"])
+            for item in all_due["items"]
+        }
+
+        english_due = (
+            await client.get(
+                "/api/reviews/due",
+                params={"today": today.isoformat(), "subject": "英语"},
+            )
+        ).json()
+        assert english_due["due_total"] == 1
+        assert len(english_due["items"]) == 1
+        english_item = english_due["items"][0]
+        assert english_item["subject"] == "英语"
+        # 该知识点无题池 → 无 quiz 的 self_eval/redo 任务也必须靠派生 subject 命中
+        assert english_item["quiz"] is None
+        assert english_item["task"] in ("self_eval", "redo")
+
+        math_due = (
+            await client.get(
+                "/api/reviews/due",
+                params={"today": today.isoformat(), "subject": "数学"},
+            )
+        ).json()
+        assert math_due["due_total"] == 1
+        assert len(math_due["items"]) == 1
+        assert math_due["items"][0]["subject"] == "数学"
+        # 纯筛选不改排期：筛前后 rung/due_date 不变
+        assert (
+            math_due["items"][0]["rung"],
+            math_due["items"][0]["due_date"],
+        ) == before[math["mistake_id"]]
+        assert (
+            english_item["rung"],
+            english_item["due_date"],
+        ) == before[english["mistake_id"]]
+
+        miss = (
+            await client.get(
+                "/api/reviews/due",
+                params={"today": today.isoformat(), "subject": "不存在的学科"},
+            )
+        ).json()
+        assert miss["due_total"] == 0
+        assert miss["items"] == []
