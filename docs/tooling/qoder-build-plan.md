@@ -7688,3 +7688,12 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **local_seed_eligible 已知边界**：判据 SOURCE_SEED∈sources，旧 ["语文","化学"] 系"两科空 seed 起步"旧假设（AGENTS §3 已推翻），经决策人裁定以 manifest 为准扩到全部有 seed 学科；只含 SOURCE_LOCAL 的学科不计 local_seed_eligible。
 - 吸取教训闭环：第 68 次「测试文件先 ls-tree 确认」本票生效（localSeedPage.test.ts 新建并标注）；IMPORT_SUBJECTS 位置纠正（ParentPage 非 RecitationsPage）落进卡面。
 - 部署：本票含后端改动，合并后跑 deploy-local.ps1（重启后端载新 eligible 派生）+ 重建 bundle；载最新 main `af160c6` 部署。
+
+### P8-25 投单块（2026-12-06，审核方出卡，纯前端·看板总—分可展开学科表）
+
+给施工方：本票**纯前端·零后端改动·零迁移**。D24=B（决策人贴原文：选 B「一张可展开的学科表」，10 科卡片会撑长看板、表格更宜横向比较）。
+- R1 DashboardPage 学科区：现「每科一张卡」（SubjectCard，点击 onOpen 跳转错题本）改为**一张可展开 Table**（每行一科：subject + 收录/掌握/总 + 未掌握 + Progress + 行尾展开控件）；原「进该科错题本」跳转保留为行内操作（展开看明细与跳转不冲突）。
+- R2 展开行内容 = **仅该科知识点掌握度明细**（决策人 AskUserQuestion 选「纯前端」）：复用现有 `concepts`（ConceptMasteryView 带 subject）按 `subject` 前端过滤渲染该科知识点掌握度，复用现有 ConceptTable 单元格形态；无该科 concepts → 空态。**严禁为展开去后端加按科错因/按科三窗口聚合**（ErrorCauseView 不带 subject、this_week/curve_days 是全局——本票不碰后端）。
+- R3 学科行 data 源自 getDashboard 的 `subjects`（P8-30 真源派生）；**禁在看板写死第四份学科清单**（G12/K2）。
+- **K3 三窗口 = 今日 / 本周（week_start 周一为界）/ 近30天（curve_days，recent_days 即其返回形态）**：沿用现有口径，不新增窗口、不新建参数、不做学期维度（已撤销）。
+连带必改：`wengu-web/tests/dashboard.test.ts`（已 ls-tree 确认存在，扩展学科表可展开断言）、`presentation.test.ts`（卡片改表格连带 size= 计数，预纳入）。零后端改动（wengu-api/** diff 必须为 0）、零迁移、不 skip/xfail。DoD 蕴含靶见 TICKETS 详卡。交付报告注明展开行复用了哪些现有 concepts 字段、未加后端聚合。

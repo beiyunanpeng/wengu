@@ -4889,7 +4889,7 @@ seeds/vocab/
 | P8-22 | 套卷持久实体（不存题面、完成写事件）+ 孩子按学科选套 | D23=B | P8-6/1 | **有** | 3 |
 | P8-23 | 日历整天顺延窄版（写事件、可重算） | D22=C | P8-7 | 零 | 3 |
 | P8-24 | 番茄钟中断事件 + ended_at + tick 可配 + 到点解耦 + 时长现算与服务端校验 + 分档配色 | D26=A、D28=A | P8-14 | **有** | 3 |
-| P8-25 | 看板总—分（可展开学科表；禁硬编码学科清单） | D24=B、K3 沿用三窗口 | P8-1 | 零 | 3 |
+| P8-25 | 看板总—分（**一张可展开学科表**，D24=B；展开行=**仅该科知识点掌握度明细·复用现有 concepts 按 subject 过滤·纯前端零后端**；K3 三窗口=今日/本周/近30天沿用现有不新增；禁硬编码学科清单、消费 P8-30 真源；零后端改动、零迁移） | D24=B、K3 沿用三窗口 | P8-1 | 零 | 3 |
 | P8-26 | 知识点覆盖浏览页（学科→年级→册→章；与覆盖率同分母）+ **I4 更新版本可见**（数据版本/上游 commit 展示，2026-12-03 并入） | D20=B、A2/I2、I4 | P8-1 | 零 | 2/3 |
 | P8-27 | **U4 申诉改判入口**：端点调既有 `append_user_decision(action="appealed")` + 错题详情按钮 + 不重复计数断言（机制/枚举/看板计数已在，只缺入口；盘上实读：全仓无 API 传 `appealed`） | 2026-12-03 决策人确认随批；§6"申诉改判不重复计数" | P8-21 同口径族（自评分列） | 零 | 3 |
 | P8-28 | **U2 掌握度归因**：已确认 concept 写入事实，mastery 不再恒 0.0（无 concept 时间隔只取基础档的现状随之改善） | 2026-12-03 决策人确认随批；STATUS §6 缺口行 | P8-1/2/3（主考点易选对）；P8-21 消费 | 零 | 3 |
@@ -6010,6 +6010,33 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **必改清单（含连带，presentation 预先纳入；测试文件先 ls-tree 确认存在性·第 68 次教训）**：`wengu-api/app/api/subjects.py`（SubjectItem + list_subjects）、`wengu-api/app/services/review_policy.py`（MEMORY_SUBJECTS 派生）、`wengu-api/app/services/recitation_import.py`（校验集合）、`wengu-api/tests/`（subjects/review_policy 相关测试，**先 ls-tree 确认落点、不存在标「新建」**）、`wengu-web/src/pages/LocalSeedPage.tsx`、`wengu-web/src/pages/ParentPage.tsx`、`wengu-web/src/lib/subjects.ts`（useSubjects/eligible 过滤）、对应 test、`wengu-web/tests/presentation.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
   **明确不改**：`migrations/**`（零迁移）、`KnowledgeSeed` 模型、`CategoryPicker.tsx`、`RecitationsPage.tsx`（IMPORT_SUBJECTS 已不在此页）。
 - **禁止**：加迁移；保留硬编码学科清单（LocalSeedPage/ParentPage/MEMORY_SUBJECTS 三处必须收编到派生）；道法作独立学科与道德与法治并存导致重复计数；local_seed_eligible 判据臆断（须坐实 LocalSeedPage 用途）；skip/xfail。
+
+### P8-25 看板总—分可展开学科表（纯前端；零后端改动；零迁移；批次 3）
+
+- **状态**：**待落盘**（2026-12-06 审核方出卡；D24=B/K3 经决策人贴规划原文确认；展开行内容经决策人 AskUserQuestion 定为「仅该科掌握度明细·纯前端」）。
+- **需求出处**：票表 P8-25；D24=B（规划 533，选 B「一张可展开的学科表」，因 10 科卡片会撑长看板、表格更宜横向比较）；K3（规划 635，沿用今日/本周/近30天，学期四问全部撤销、不单独立票）；G12/K2 禁硬编码学科清单消费真源。
+- **决策口径（决策人贴原文 + 审核方盘上实读坐实，勿臆断）**：
+  - **D24=B**：看板学科区从「每科一张卡」（现 `DashboardPage` SubjectCard，点击 `onOpen` 跳转该科错题本）改为**一张可展开的学科表**（Table，每行一科，行可展开）。
+  - **展开行内容 = 仅该科知识点掌握度明细**（决策人选「纯前端」）：复用现有 `concepts`（`ConceptMasteryView` 带 subject，dashboard.py 已返回）按 `subject` 前端过滤，展开在该科行下显示该科知识点掌握度。**零后端改动**——不新增按科错因（ErrorCauseView 现不带 subject）、不新增按科三窗口聚合。
+  - **K3 三窗口 = 今日 / 本周（week_start 周一为界）/ 近30天（curve_days，recent_days 即其返回形态）**：沿用现有口径，**不新增窗口、不新建参数、不单独立票、不做学期维度**（决策人已撤销学期四问）。
+  - **禁硬编码学科清单**（G12/K2）：学科行 data 源自 getDashboard 的 `subjects`（P8-30 已按真源派生），**不得在看板写死第四份学科清单**。
+  - 零后端改动、零迁移。
+- **任务**：
+  - R1 `DashboardPage.tsx` 学科区：SubjectCard 网格 → 可展开 `Table`（每行一科：subject + 收录/掌握/总 + 未掌握 + Progress；行尾展开控件）。原「点击进该科错题本」跳转保留为行内操作（展开看明细、行内按钮进错题本，二者不冲突——票面裁定）。
+  - R2 展开行：按 `subject` 过滤现有 `concepts`（`ConceptMasteryView`）渲染该科知识点掌握度明细（复用现有 `ConceptTable` 单元格形态）；无该科 concepts → 空态。
+  - R3 学科行 data 源自 getDashboard `subjects`（P8-30 真源派生）；禁新增硬编码学科数组。
+- **DoD（含蕴含自检·每靶纸面可推出红）**：
+  | # | 断言 | 变异靶 | 牙 |
+  |---|---|---|---|
+  | 1 | 学科区为可展开 Table（非每科一卡网格） | 改回卡片网格 | 红 |
+  | 2 | 展开行按 subject 过滤现有 concepts、无后端新聚合 | 展开写死全量 concepts 不按科过滤 | 红 |
+  | 3 | 禁硬编码学科清单（行 data 源自 getDashboard subjects） | 看板写死学科数组 | 红（G12/K2/P8-30 真源） |
+  | 4 | 零后端改动 | 改后端 dashboard 聚合 | 红（本票纯前端） |
+  | 5 | K3 三窗口沿用现有、不新增参数 | 新增窗口参数 | 红 |
+  | 6 | 〔不列靶〕展开行窄视口/大字档观感 | — | 人工验收 |
+- **必改清单（含连带，presentation 预先纳入；测试文件已 ls-tree 确认·第 68 次教训）**：`wengu-web/src/pages/DashboardPage.tsx`、`wengu-web/tests/dashboard.test.ts`（**已 ls-tree 确认存在**，扩展学科表可展开断言）、`wengu-web/tests/presentation.test.ts`（卡片改表格连带 size= 计数）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`wengu-api/**`（零后端改动）、`migrations/**`、`requirements.txt`、`getDashboard` 端点、`test_dashboard_api.py`。
+- **禁止**：改后端加按科错因/按科三窗口聚合（展开仅复用现有 concepts）；看板硬编码第四份学科清单（须消费 P8-30 真源）；新增时间窗口/参数（K3 沿用现有）；做学期维度（已撤销）；skip/xfail。
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
