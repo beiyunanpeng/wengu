@@ -7640,3 +7640,13 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **测试覆盖观察（非缺陷）**：换靶 objective 漏 manual 不红——test_practice_stats_api 数据无 manual 题，实现 ("system_quiz","manual") 正确、客观列由 system_quiz 代表有牙，manual 子来源无独立断言，建议后续补。
 - 吸取教训闭环：第 68 次「测试文件先 ls-tree 确认」本票生效（test_practice_stats_api 新建并卡面标注）；formula_fallback/知识点键两个勿臆断点施工方均实读坐实。
 - 部署：本票含后端改动，合并后跑 deploy-local.ps1（重启后端载新 practice_stats 端点）+ 重建 bundle；载最新 main `341d905` 部署。
+
+### P8-30 投单块（2026-12-06，审核方出卡，含后端·eligible manifest 派生）
+
+给施工方：本票**含后端改动·零迁移**。把学科 eligible 白名单收编进 `/api/subjects`，**从 `derive_subject_manifest` 动态派生、不维护硬清单**（决策人选定）。
+- **卡面纠正**：`IMPORT_SUBJECTS` 实际在 **ParentPage.tsx:56**（不是票表原写的 RecitationsPage，P8-13 已迁家长区）。
+- R1 后端 `/api/subjects`（subjects.py:134）SubjectItem 加 `local_seed_eligible: bool` + `vocab_import_eligible: bool`，从 derive_subject_manifest 派生（manifest 每科 sources 含 SOURCE_SEED/SOURCE_LOCAL，英语带 SOURCE_VOCAB）。
+- R2 后端 `MEMORY_SUBJECTS`（review_policy.py:27）改为派生（不再硬编码 frozenset），**道法归并到「道德与法治」、科学按 manifest 纳入**；recitation_import.py:218 校验集合随之。
+- R3 前端 LocalSeedPage.SUBJECTS（:35 硬编码 ["语文","化学"]）改消费 API local_seed_eligible；ParentPage.IMPORT_SUBJECTS（:56 硬编码 7 科）改消费 API vocab_import_eligible。
+- **两个必须坐实、勿臆断**：① `vocab_import_eligible`/`local_seed_eligible` 的判据（manifest 哪个字段/条件）按 derive_subject_manifest 实际语义定，交付报告注明；② 现有 `LocalSeedPage=["语文","化学"]` 的业务含义与「manifest 派生」是否一致——实读 LocalSeedPage 用途，若不符以 manifest 为准并在交付报告说明差异。
+- **禁止**：加迁移；保留三处硬编码清单（必须收编到派生）；道法与道德与法治并存重复计数；local_seed_eligible 判据照搬 ["语文","化学"] 不核对。测试文件先 ls-tree 确认存在性、不存在标「新建」（第 68 次教训）。presentation 预纳入。DoD 蕴含靶见 TICKETS 详卡。

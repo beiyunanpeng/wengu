@@ -4894,7 +4894,7 @@ seeds/vocab/
 | P8-27 | **U4 申诉改判入口**：端点调既有 `append_user_decision(action="appealed")` + 错题详情按钮 + 不重复计数断言（机制/枚举/看板计数已在，只缺入口；盘上实读：全仓无 API 传 `appealed`） | 2026-12-03 决策人确认随批；§6"申诉改判不重复计数" | P8-21 同口径族（自评分列） | 零 | 3 |
 | P8-28 | **U2 掌握度归因**：已确认 concept 写入事实，mastery 不再恒 0.0（无 concept 时间隔只取基础档的现状随之改善） | 2026-12-03 决策人确认随批；STATUS §6 缺口行 | P8-1/2/3（主考点易选对）；P8-21 消费 | 零 | 3 |
 | P8-29 | **U12 便宜半**：备份包只读校验 + 恢复步骤链接化 + J1 文案（写清不含 PIN/音频/退役缓存）；**热恢复/加密云备份仍缓做** | 2026-12-03 决策人确认随批；原另线 J1/J2 转正占号 | 无 | 零 | 2 |
-| P8-30 | **白名单入 API**：`/api/subjects` 加 `local_seed_eligible` / `vocab_import_eligible` 标记（或等价端点），收编 LocalSeedPage `SUBJECTS` 与 RecitationsPage `IMPORT_SUBJECTS` 两处前端镜像 + 后端 `MEMORY_SUBJECTS` 与真源不一致欠账（含"道法"别名、缺"科学"） | P8-2 裁定②派生（2026-12-03 折入登记） | P8-1/2 | 零 | 2 |
+| P8-30 | **白名单入 API**：`/api/subjects` SubjectItem 加 `local_seed_eligible` / `vocab_import_eligible` 标记，**从 `derive_subject_manifest` 动态派生**（决策人确认，不维护硬清单）；收编 LocalSeedPage `SUBJECTS`（["语文","化学"]）与 **ParentPage** `IMPORT_SUBJECTS`（票表原写 RecitationsPage 已过时，P8-13 迁家长区）两处前端镜像 + 后端 `MEMORY_SUBJECTS` 改派生（道法归并道德与法治、科学纳入）；含后端、零迁移 | P8-2 裁定②派生；eligible 规则决策人确认 manifest 派生 | P8-1/2 | 零 | 2 |
 | P8-31 | 大字档字号随 scale 放大修复（P8-4 回归 T5）+ 运行时测量守卫 | 台账 T5（12-04 六单并一实测）；§7 第 39 条（第 57 次缺陷） | P8-4 | 零 | 2 |
 | P8-32 | 背诵 due 分科参数（后端 `/api/recitations/due` 补 subject 查询参数 + 孩子页到期复习学科筛选；自 P8-17 拆出含后端部分；纯筛选不改排期） | D29/B4 纯筛选模式 | P8-12 | 零 | 3 |
 | P8-33 | 复习考核队列学科筛选（后端 `/api/reviews/due` 复用 `_resolve_subject` 派生 subject + DueReviewItem 补 subject + 端点加 subject 过滤 + 前端 ReviewPage 学科筛选；自 P8-17 R5 收窄登记；**含后端**、零迁移、纯筛选不改排期、due_total 与筛后 items 一致） | D29/B4 纯筛选模式 | P8-1 | 零 | 2 |
@@ -5982,6 +5982,34 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **必改清单（含连带，presentation 预先纳入；测试文件先 ls-tree 确认存在性，不存在标「新建」——第 68 次教训）**：新建聚合端点（api/practice.py 或新 api/stats.py）、对应 services、`test_*_stats_api.py`（**先 ls-tree 确认落点文件是否存在，不存在则卡面标「新建」**）、endpoints.ts、RecordsPage.tsx（或看板页）、对应 test、presentation.test.ts、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
   **明确不改**：`migrations/**`（零迁移）、`Attempt`/`PracticeRecord` 模型（禁加列）、套卷实体（归 P8-22）、`requirements.txt`。
 - **禁止**：加迁移或给模型存聚合列；用 (topic_id,seed) 冒充套卷（套卷等 P8-22）；覆盖率分母用全量而非作用域内可见集（D20=B）；客观与自评正确率混算（D27=A）；把未答 attempt 计入正确率分母致虚高/虚低（D19=A）；formula_fallback 归属臆断（按判分链路实读）；硬编码学科清单（须走 useSubjects）；skip/xfail。
+
+### P8-30 白名单入 API（含后端改动；零迁移；批次 3）
+
+- **状态**：**待落盘**（2026-12-06 审核方出卡；eligible 判定规则经决策人 AskUserQuestion 确认 = `derive_subject_manifest` 动态派生）。
+- **需求出处**：票表 P8-30；P8-2 裁定②派生（2026-12-03 折入登记）。
+- **决策口径（审核方盘上实读坐实，勿臆断）**：
+  - **卡面纠正**：票表原写「RecitationsPage `IMPORT_SUBJECTS`」**已过时**——P8-13 迁移后 `IMPORT_SUBJECTS` 实际在 `ParentPage.tsx:56`（家长区背诵/词表灌库学科）。本票按盘上写 ParentPage。
+  - **eligible 从 `derive_subject_manifest` 动态派生，不维护硬清单**（决策人选定）：manifest 按 `KnowledgeSeed.subject` group_by，每科 `sources` 含 `SOURCE_SEED`（非本地 seed 数据）/`SOURCE_LOCAL`（本地自建点）；`VOCAB_SUBJECT`（英语）带 `SOURCE_VOCAB`。
+    - `vocab_import_eligible` = 该科有可背诵/词表灌库的数据源（manifest 有该科 entry 且 sources 非空）——**判据施工方按 manifest 实际语义坐实，勿臆断**。
+    - `local_seed_eligible` = 该科可本地自建章级点——**现有 `LocalSeedPage.SUBJECTS=["语文","化学"]` 的业务含义与「manifest 派生」是否一致须施工方实读 LocalSeedPage 用途坐实，勿直接照搬硬清单**；若 manifest 派生与 ["语文","化学"] 不符，交付报告说明差异并以 manifest 为准。
+  - **后端 `MEMORY_SUBJECTS`（review_policy.py:27）改为派生、不再硬编码 frozenset**：道法别名归并到「道德与法治」、科学按 manifest 自动纳入；`recitation_import.py:218` 校验集合改用派生结果。
+  - 零迁移（eligible 是派生标记，不动 schema）。
+- **任务**：
+  - R1 后端 `/api/subjects`（subjects.py:134）SubjectItem 加 `local_seed_eligible: bool` + `vocab_import_eligible: bool`，从 derive_subject_manifest 派生（判据见上）。
+  - R2 后端 MEMORY_SUBJECTS（review_policy.py:27）改为从派生结果取（不再硬编码 7 科），道法归并、科学纳入；recitation_import 校验集合随之。
+  - R3 前端 LocalSeedPage.SUBJECTS（:35 硬编码 ["语文","化学"]）改消费 API local_seed_eligible；ParentPage.IMPORT_SUBJECTS（:56 硬编码 7 科）改消费 API vocab_import_eligible；经 useSubjects/toSubjectOptions 或新增 eligible 过滤。
+- **DoD（含蕴含自检·每靶纸面可推出红）**：
+  | # | 断言 | 变异靶 | 牙 |
+  |---|---|---|---|
+  | 1 | eligible 标记从 manifest 派生、不再硬编码 | 改回硬清单 | 红 |
+  | 2 | 道法归并到道德与法治、科学纳入 vocab_import_eligible | 保留道法独立/漏科学 | 红 |
+  | 3 | 前端两处镜像改消费 API、无硬编码学科数组 | 留 ["语文","化学"]/7科硬编码 | 红（P8-1 真源） |
+  | 4 | local_seed_eligible 判据与 LocalSeedPage 用途一致（施工方坐实） | 判据与现有语义冲突未处理 | 红 |
+  | 5 | 零迁移（eligible 派生不动 schema） | 加迁移 | 红 |
+  | 6 | 〔不列靶〕窄视口/大字档观感 | — | 人工验收 |
+- **必改清单（含连带，presentation 预先纳入；测试文件先 ls-tree 确认存在性·第 68 次教训）**：`wengu-api/app/api/subjects.py`（SubjectItem + list_subjects）、`wengu-api/app/services/review_policy.py`（MEMORY_SUBJECTS 派生）、`wengu-api/app/services/recitation_import.py`（校验集合）、`wengu-api/tests/`（subjects/review_policy 相关测试，**先 ls-tree 确认落点、不存在标「新建」**）、`wengu-web/src/pages/LocalSeedPage.tsx`、`wengu-web/src/pages/ParentPage.tsx`、`wengu-web/src/lib/subjects.ts`（useSubjects/eligible 过滤）、对应 test、`wengu-web/tests/presentation.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`migrations/**`（零迁移）、`KnowledgeSeed` 模型、`CategoryPicker.tsx`、`RecitationsPage.tsx`（IMPORT_SUBJECTS 已不在此页）。
+- **禁止**：加迁移；保留硬编码学科清单（LocalSeedPage/ParentPage/MEMORY_SUBJECTS 三处必须收编到派生）；道法作独立学科与道德与法治并存导致重复计数；local_seed_eligible 判据臆断（须坐实 LocalSeedPage 用途）；skip/xfail。
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。
