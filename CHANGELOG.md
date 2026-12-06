@@ -9,6 +9,16 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-18 背诵到期队列单元优先排序（收窄版；零迁移·零数据变更）**（2026-12-06，交付分支 `feat/p8-18-due-unit-order`，基线 `fd6182a`；**PR→SHA 锚点待合并后回填**）：
+  `due_items` 排序键改为 `(unit 为空, unit 数值感知自然序, scheduled_next or date.min, item.id)`：有单元
+  聚组排前（Unit 2 < Unit 10，非字典序）、NULL 排最后（现网全 NULL 保持原 id 序、无破坏性变更）、单元内
+  按到期日与 id。`is_due` 判定、排期写入与 `due_total` 零改动，仅展示顺序变；零迁移、无 backfill、unit
+  列/索引零碰。验证：`test_recitations_api` 并入 5 条排序用例（Unit 1/Unit 2×2/Unit 10/NULL + 跨单元
+  到期日；先断言 scheduled_next 与 due_total、再断言新序），本文件 12/12；后端全量 **1098**、前端
+  **163/0**（零前端改动）、`tsc` 0、`ruff` 绿、守卫 25；蕴含靶 1/2/3/4 各单独见红后字节还原，靶 5 由
+  migrations diff 空证明；DoD 两张 headless CDP 截图（scratch 隔离实例）并入人工验收六单并一。残留：
+  全 NULL 旧数据行为不变；同单元同到期回退 id；无数字单元按 casefold 文本自然位序。
+
 - **P8-25 看板总—分可展开学科表**（2026-12-06，交付分支 `feat/p8-25-dashboard-subject-table`，基线 `ebb0429`；**已合并 PR #111 → main `bc6a32b`**）：
   看板「各科错题」由每科一卡网格改为**一张可展开学科表**（学科/收录/已掌握/未掌握/掌握率/操作），
   行尾「展开/收起」+「错题本」行内按钮（原深链跳转保留）。展开行为单开手风琴，内容 = **按

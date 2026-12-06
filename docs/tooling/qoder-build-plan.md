@@ -7746,3 +7746,25 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单】wengu-api/app/services/recitation.py、wengu-api/tests/integration/test_recitations_api.py、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（白名单 6 文件）。明确不改：migrations/**、unit 列定义、灌库/手填逻辑、前端组件、dictation 相关。
 【禁止】加迁移或回填 1775 条历史 unit；为排序加索引；动 is_due；改 unit 列定义；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-18-due-unit-order origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 6 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
+
+### P8-18 交付补记（2026-12-06，施工方）
+
+- **交付分支** `feat/p8-18-due-unit-order`，基线 `fd6182a`（fetch 成功）；**PR→SHA 待审核方推送/合并后回填**。
+- R1 只改 `app/services/recitation.py` 的 `due.sort` 键；新增纯函数 `_unit_sort_key`：空单元主键排最后，
+  非空 casefold 后按数字块 `(0,int)` / 文本块 `(1,str)` 分型比较（Unit 2 < Unit 10；防 "1a"/"a1" 混排
+  TypeError）。单元为**主键**，单元内再按 `scheduled_next or date.min`、同到期按 id。
+- R3：`is_due`、排期写入、`due_total` 零改动；无迁移、无索引、无 backfill（`git diff -- migrations` 空）。
+- 测试：`test_recitations_api.py` 并入 `test_due_queue_orders_by_unit_natural_order_null_last`（5 条
+  Unit 1/Unit 2×2/Unit 10/NULL，跨单元到期日；先断言每条 scheduled_next 字面 + due_total=5，再断言新序）；
+  本文件 **12/12**。
+- 实跑：后端全量 `pytest -q` **1098 passed**（config 移开→跑→字节还原 sha256 `4e5eafbd…` 一致）；
+  前端 `node --test` **163/0**（零前端改动）；`tsc` 0；`ruff` 全仓绿；守卫 25。
+- 蕴含靶：1（删 unit 键→混序）/2（NULL 排前）/3（纯字典序 Unit10<Unit2）/4（排序误伤 is_due：丢 NULL
+  行致集合少一条）各单独见红后字节还原（sha256 一致）复绿；靶 5（新增迁移/backfill）由 diff 空证明。
+- **排序前后对照**（测试口径）：旧 `(scheduled_next,id)` = abandon(Unit10,10-27) → apple(Unit2,10-28)
+  → benefit(Unit2,10-29) → ability(Unit1,11-01) → NULL；新 = ability → apple → benefit → abandon → NULL。
+- DoD 截图：两张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8171 + vite 5177，未触在线服务/
+  生产库）：首屏 ability(Unit1)/apple+benefit(Unit2) → 尾部 abandon(Unit10)/zero_unit_word(NULL)；存
+  工作区外 `.scratch-p818/shots/`。
+- 盘上备注：生产库 1775 条 unit 全 NULL 未触碰（只读核对由审核方完成）；本票无回填。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。

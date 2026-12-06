@@ -544,3 +544,53 @@ async def test_due_subject_filter_counts_and_literals(tmp_path) -> None:
         ).json()
         assert miss["due_total"] == 0
         assert miss["items"] == []
+
+
+@pytest.mark.integration
+async def test_due_queue_orders_by_unit_natural_order_null_last(tmp_path) -> None:
+    """P8-18：unit 数值感知自然序作主键、NULL 排最后；仅展示顺序变。"""
+
+    factory = _migrated(tmp_path)
+    async with _client(factory) as client:
+        unit10 = await _create(client, prompt="word-u10", unit="Unit 10")
+        unit2_late = await _create(client, prompt="word-u2-b", unit="Unit 2")
+        unit2_early = await _create(client, prompt="word-u2-a", unit="Unit 2")
+        unit1 = await _create(client, prompt="word-u1", unit="Unit 1")
+        null_unit = await _create(client, prompt="word-null")
+
+        # 跨单元不同到期日：Unit 10 最早、Unit 1 最晚；NULL 未自评（无排期）
+        await _review(client, unit10["id"], "remembered", BASE - timedelta(days=5))
+        await _review(client, unit2_early["id"], "remembered", BASE - timedelta(days=4))
+        await _review(client, unit2_late["id"], "remembered", BASE - timedelta(days=3))
+        await _review(client, unit1["id"], "remembered", BASE - timedelta(days=3))
+
+        due = (
+            await client.get(f"/api/recitations/due?today={BASE.isoformat()}")
+        ).json()
+
+    ordered = due["items"]
+    # R3 先断言：仅顺序变——到期集合与每条 scheduled_next 逐条不变
+    assert {entry["item"]["id"]: entry["scheduled_next"] for entry in ordered} == {
+        unit1["id"]: BASE.isoformat(),
+        unit2_early["id"]: (BASE - timedelta(days=1)).isoformat(),
+        unit2_late["id"]: BASE.isoformat(),
+        unit10["id"]: (BASE - timedelta(days=2)).isoformat(),
+        null_unit["id"]: None,
+    }
+    assert due["due_total"] == 5
+    assert due["returned"] == 5
+    # 新序：Unit 1 → Unit 2（到期早者先）→ Unit 10（数字感知序，非字典序）→ NULL
+    assert [entry["item"]["id"] for entry in ordered] == [
+        unit1["id"],
+        unit2_early["id"],
+        unit2_late["id"],
+        unit10["id"],
+        null_unit["id"],
+    ]
+    assert [entry["item"]["unit"] for entry in ordered] == [
+        "Unit 1",
+        "Unit 2",
+        "Unit 2",
+        "Unit 10",
+        None,
+    ]

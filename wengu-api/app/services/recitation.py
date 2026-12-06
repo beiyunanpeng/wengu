@@ -484,6 +484,26 @@ async def _reviews_by_item(
     return grouped
 
 
+_UNIT_NUMBER = re.compile(r"(\d+)")
+
+
+def _unit_sort_key(unit: str | None) -> tuple[int, tuple[tuple[int, int | str], ...]]:
+    """P8-18：空单元主键 1 排最后；非空按数值感知自然序（Unit 2 < Unit 10）。
+
+    数字块用 `(0, int)`、文本块用 `(1, str)`，避免 "1a"/"a1" 类混排在 Python 里
+    抛 TypeError；大小写不敏感，便于 "unit 1" 与 "Unit 1" 归为同组。
+    """
+
+    if unit is None or not unit.strip():
+        return (1, ())
+    parts = _UNIT_NUMBER.split(unit.strip().casefold())
+    chunks = tuple(
+        (0, int(part)) if index % 2 else (1, part)
+        for index, part in enumerate(parts)
+    )
+    return (0, chunks)
+
+
 async def due_items(
     session: AsyncSession,
     today: date,
@@ -524,6 +544,7 @@ async def due_items(
 
     due.sort(
         key=lambda entry: (
+            _unit_sort_key(entry.item.unit),
             entry.state.scheduled_next or date.min,
             entry.item.id,
         )
