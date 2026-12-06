@@ -7677,3 +7677,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   自建知识点页 10 个派生学科标签（含数学/科学，无道法）→ 家长区导入下拉同 10 项。存工作区外 `.scratch-p830/shots/`。
 - 盘上备注：`wengu-web/tests/localSeedPage.test.ts` 盘上原本不存在，按卡面「对应 test」**新建**（如实报）。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-30 合并留痕（2026-12-06，审核方）
+
+- **PR #110 → main `af160c6`**（squash；交付 `f12e9f5`；基线 `8fe025a`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。第 3 批已出卡六票 P8-17/32/33/20/21/30 全部合并部署。
+- CI 三 job 全绿：api 4m42s / web 32s / transcribe 7s；日志实取 api **1097 passed in 260.57s**（含 P8-30 新增用例、干净环境无红）、web **160/0**。
+- 审核方独立复验：24 文件无 .commit-msgs 脏文件、全在 eligible 收编范围；模型/迁移/requirements 零碰 diff 0（零迁移）；eligible 从 derive_subject_manifest 派生（vocab_import_eligible=bool(sources)、local_seed_eligible=SOURCE_SEED∈sources、local_seed_subject_names 禁第二份清单）；四处硬编码全收编（LocalSeedPage/ParentPage/MEMORY_SUBJECTS/第四处 LOCAL_SUBJECTS loader+local_seed+export_topics_junior）；道法 canonical_subject+SUBJECT_ALIASES 归并、科学按 sources 非空纳入；ladder_for(subject, subjects) 改传 manifest 集合、review.py 调用点已改；前端 useEligibleSubjects + LocalSeedPage 去 ["语文","化学"] 硬编码；node --test 160/0、tsc 0、ruff 全仓绿、守卫 25、后端定向 P8-30 相关 38 passed；自造换靶 local_seed_eligible SOURCE_SEED→SOURCE_LOCAL → 6 failed（test_local_seed 4 + test_subject_source 三方并集/第十一科可写 2）、字节还原 diff 0。
+- **审核方卡面缺陷 §7 第 56 条（第 70 次）**：必改清单漏第四处硬编码 LOCAL_SUBJECTS（loader/local_seed/export_topics_junior），出卡盘三处时没全仓 grep 其他硬编码学科数组。施工方发现、经决策人裁定扩展白名单收编，审核方追认。固化教训：收编类票出卡前全仓 grep 所有硬编码学科数组。
+- **local_seed_eligible 已知边界**：判据 SOURCE_SEED∈sources，旧 ["语文","化学"] 系"两科空 seed 起步"旧假设（AGENTS §3 已推翻），经决策人裁定以 manifest 为准扩到全部有 seed 学科；只含 SOURCE_LOCAL 的学科不计 local_seed_eligible。
+- 吸取教训闭环：第 68 次「测试文件先 ls-tree 确认」本票生效（localSeedPage.test.ts 新建并标注）；IMPORT_SUBJECTS 位置纠正（ParentPage 非 RecitationsPage）落进卡面。
+- 部署：本票含后端改动，合并后跑 deploy-local.ps1（重启后端载新 eligible 派生）+ 重建 bundle；载最新 main `af160c6` 部署。

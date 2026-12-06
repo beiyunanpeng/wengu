@@ -5985,7 +5985,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-30 白名单入 API（含后端改动；零迁移；批次 3）
 
-- **状态**：**已交付待审**（2026-12-06 施工；交付分支 `feat/p8-30-eligible-api`、基线 `8fe025a` 实取复核；**PR→SHA 锚点待合并后回填**。实跑：后端全量 1097、前端 160/0、tsc 0、ruff 绿、守卫 25；靶 1/2/3/4 各自见红；`local_seed_eligible`=SOURCE_SEED（经决策人 AskUserQuestion 裁定扩到全部有 seed 学科）、`vocab_import_eligible`=sources 非空；`LOCAL_SUBJECTS` 第四处后端硬编码同步收编（白名单扩展 3 文件，待审核方追认）。投单块见 `docs/tooling/qoder-build-plan.md`，交付补记见该文件末尾追加段）。
+- **状态**：**已合并**（2026-12-06 出卡落盘、投单、交付后审核方独立验收通过并合并：**PR #110 → main `af160c6`**（squash；交付 `f12e9f5`；基线 `8fe025a`；无审核方折入；第四处 LOCAL_SUBJECTS 白名单扩展经决策人裁定、审核方追认）。实跑：后端全量 1097、前端 160/0、tsc 0、ruff 绿、守卫 25；靶 1/2/3/4 各自见红；`local_seed_eligible`=SOURCE_SEED（经决策人 AskUserQuestion 裁定扩到全部有 seed 学科）、`vocab_import_eligible`=sources 非空；`LOCAL_SUBJECTS` 第四处后端硬编码同步收编（白名单扩展 3 文件，待审核方追认）。投单块见 `docs/tooling/qoder-build-plan.md`，交付补记见该文件末尾追加段）。
 - **需求出处**：票表 P8-30；P8-2 裁定②派生（2026-12-03 折入登记）。
 - **决策口径（审核方盘上实读坐实，勿臆断）**：
   - **卡面纠正**：票表原写「RecitationsPage `IMPORT_SUBJECTS`」**已过时**——P8-13 迁移后 `IMPORT_SUBJECTS` 实际在 `ParentPage.tsx:56`（家长区背诵/词表灌库学科）。本票按盘上写 ParentPage。

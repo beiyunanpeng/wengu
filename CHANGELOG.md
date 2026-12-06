@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-30 白名单入 API（eligible manifest 派生；含后端改动；零迁移）**（2026-12-06，交付分支 `feat/p8-30-eligible-api`，基线 `8fe025a`；**PR→SHA 锚点待合并后回填**）：
+- **P8-30 白名单入 API（eligible manifest 派生；含后端改动；零迁移）**（2026-12-06，交付分支 `feat/p8-30-eligible-api`，基线 `8fe025a`；**PR #110 → main `af160c6`**（squash；交付 `f12e9f5`；CI 三 job 全绿 api 4m42s / web 32s / transcribe 7s，日志实取 api **1097 passed in 260.57s**、web **160/0**））：
   三处学科硬编码白名单收编到 `/api/subjects` 动态派生。`SubjectItem` 新增 `local_seed_eligible`
   （= manifest 含 `SOURCE_SEED`，原 `LocalSeedPage.SUBJECTS=["语文","化学"]` 的旧假设被"上游已收录"
   推翻，按决策人裁定以 manifest 为准）与 `vocab_import_eligible`（= entry 的 `sources` 非空）；
