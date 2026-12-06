@@ -7725,3 +7725,13 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   生产库）：学科表 2 行 → 展开数学仅 2 条数学概念 → 展开英语仅 1 条英语概念且数学收起。存工作区外
   `.scratch-p825/shots/`。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-25 合并留痕（2026-12-06，审核方）
+
+- PR #111 squash 合并 → main bc6a32b（交付 `69285c5`；基线 `ebb0429`；先建分支后施工、main 未污染）。
+- CI 三 job 全绿 api 5m40s / web 22s / transcribe 6s，日志实取 api **1097 passed in 314.08s**、web **163/0**。
+- 审核方独立复验：范围 12 文件、后端恰 4 文件（api/dashboard.py+2、services/dashboard.py+3、test_dashboard_api+3、test_closed_loop+1）、migrations/requirements diff 0（零迁移）；`_concept_mastery` 用 categories[category_id].subject 补 subject（复用已加载映射、零新查询/聚合/参数）、ConceptMasteryView 透传、解析不到→None 不丢行；前端 SubjectCard 网格→可展开 SubjectTable（按 concept.subject 过滤复用 ConceptTable），行 data 取 data.subjects（P8-30 真源），K3 零改动；test_dashboard_api 16 passed、node --test 163/0、tsc 0、ruff 全仓绿、守卫 25；施工方 4 靶 + 审核方独立复跑坐实断言有牙；presentation 连带 sub101→99/compact-sm68→70/SimpleGrid4→3（卡片改表格机械连带、显示内容零删）。
+- **卡面缺陷**：出卡臆断 ConceptMasteryView 带 subject（实读 dashboard.py 多处 subject 误推到该视图），致「零后端」与「按 subject 前端过滤」两约束互斥；经决策人 AskUserQuestion 裁定「允许最小后端补 subject」，审核方追认 4 文件最小后端 diff。记第 71 次审核方缺陷 §7 第 57 条（第 65 次 R5 同族 + 第 36-41 次蕴含自检同族）。
+- **本票含最小后端改动**，部署需 `deploy-local.ps1` 重启后端载 ConceptMasteryView.subject + 重建 bundle。
+- 部署后运行态坐实：在线服务载 bc6a32b（/api/subjects 含 eligible + practice/stats 聚合 + dashboard concepts 带 subject）。
