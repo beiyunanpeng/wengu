@@ -1481,7 +1481,7 @@
 
 - `learning_events` 只追加 + UNIQUE 幂等键 + UPDATE/DELETE 触发器。
 - 掌握度 / 毕业 / 统计由事实确定性重算；同源改判只取最高版本。
-- SQLite WAL + Alembic（head 0026_recitation_source）；迁移含备份/回退说明与迁移测试。
+- SQLite WAL + Alembic（head 0027_papers）；迁移含备份/回退说明与迁移测试。
 - 日志/事件 payload 不落题目全文、答案、文件 URL、PII；`attempts.answer_text` 恒 NULL。
 
 ### 4.9 课表 / 日历约束层（P2-3）
@@ -2002,7 +2002,7 @@ P3-1b 后题库相关端点（练习记录、组卷、到期考核、看板 gap�
 
 ### 5.2 数据库与 seed
 
-- Alembic head `0026_recitation_source`；**23 张业务表**（0026 给 `recitation_items` 加 `source` 列、0025 给 `dictation_sheets` 加 `audio_ref` 列，均不新增表；0024 新增 `dictation_sheets`（表数 22→23 的唯一来源）；0023 加 `learning_events.occurred_at` 索引、0022 加 `mistake_versions.correction_notes` 列，均不新增表；0021 新增 `pomodoro_sessions`，
+- Alembic head `0027_papers`；**24 张业务表**（0026 给 `recitation_items` 加 `source` 列、0025 给 `dictation_sheets` 加 `audio_ref` 列，均不新增表；0024 新增 `dictation_sheets`（表数 22→23 的唯一来源）；0023 加 `learning_events.occurred_at` 索引、0022 加 `mistake_versions.correction_notes` 列，均不新增表；0021 新增 `pomodoro_sessions`，
   可逆迁移；0020 新增 `recitation_items` /
   `recitation_reviews`，可逆迁移；0016 新增 `bank_drafts`，
   `problem_bank` 补 `topic_id` FK + `question_type/difficulty/choices_json/figure/hide_choice_text/percent`；
