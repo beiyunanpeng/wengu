@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { mistakesSubjectHref, reviewCta } from "../src/lib/dashboard.ts";
 import { NAV } from "../src/lib/nav.ts";
+
+const WEB_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const DASHBOARD = () =>
+  readFileSync(join(WEB_ROOT, "src/pages/DashboardPage.tsx"), "utf8");
 
 test("主 CTA：到期为 0 换文案，但目标路由不变（不做禁用态）", () => {
   assert.deepEqual(reviewCta(0), {
@@ -49,4 +56,49 @@ test("学科卡深链：未挂考点与含分隔符的学科名都不破坏 quer
 test("学科卡深链不带多余参数：进入即只按学科筛选", () => {
   const url = new URL(mistakesSubjectHref("数学"), "http://local");
   assert.deepEqual([...url.searchParams.keys()], ["subject"]);
+});
+test("P8-25：学科区是一张可展开表（非每科一卡网格），行内保留进错题本", () => {
+  const src = DASHBOARD();
+  assert.ok(src.includes("function SubjectTable("), "缺学科表组件");
+  assert.ok(!src.includes("SubjectEntryCard"), "旧卡片形态必须移除");
+  assert.ok(src.includes("aria-expanded={open}"), "展开控件必须暴露 aria-expanded");
+  assert.ok(src.includes("{open ? \"收起\" : \"展开\"}"), "缺展开/收起文案");
+  assert.ok(src.includes("onOpen={(subject) => navigate(mistakesSubjectHref(subject))}"),
+    "行内必须保留进该科错题本跳转");
+  assert.ok(src.includes("colSpan={6}"), "展开行必须整行铺开");
+});
+
+test("P8-25：展开行按 subject 过滤现有 concepts（纯前端、无新后端调用）", () => {
+  const src = DASHBOARD();
+  assert.match(
+    src,
+    /concepts\.filter\(\s*\(concept\) => concept\.subject === item\.subject,?\s*\)/,
+    "展开内容必须按 concept.subject 过滤",
+  );
+  assert.ok(src.includes("emptyText={`${item.subject}还没有已确认的知识点"),
+    "无该科 concepts 必须给空态");
+  assert.ok(src.includes("<ConceptTable"), "复用现有 ConceptTable 单元格形态");
+  // 复用字段：subject/name/category_name/mastery
+  for (const field of ["subject", "name", "category_name", "mastery"]) {
+    assert.ok(
+      readFileSync(join(WEB_ROOT, "src/pages/DashboardPage.tsx"), "utf8").includes(field),
+      `缺字段 ${field}`,
+    );
+  }
+  // 零新后端调用：本页只 getDashboard，不得出现别的聚合端点
+  const calls = [...src.matchAll(/from "\.\.\/api\/endpoints"/g)];
+  assert.equal(calls.length, 1);
+  assert.ok(src.includes("getDashboard()"));
+  assert.ok(!/getDashboard\(\{[^)]/.test(src), "禁止给看板新增窗口参数（K3 沿用现有）");
+});
+
+test("P8-25：学科行 data 源自 getDashboard.subjects，看板不写死学科清单", () => {
+  const src = DASHBOARD();
+  assert.ok(src.includes("subjects={data.subjects}"));
+  assert.ok(src.includes("concepts={data.mastery.concepts}"));
+  assert.ok(!/const\s+\w*SUBJECTS?\s*=/.test(src), "禁止学科字面数组");
+  assert.ok(!src.includes('["语文"'), "禁止硬编码学科清单");
+  // K3：不新增时间窗口参数/学期维度
+  assert.ok(!src.includes("week_start="), "不得新增窗口参数");
+  assert.ok(!src.includes("semester"), "不做学期维度");
 });

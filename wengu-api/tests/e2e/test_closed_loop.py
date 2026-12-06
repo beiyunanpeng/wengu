@@ -575,6 +575,7 @@ async def test_transcribe_confirm_quiz_dashboard_consistency(tmp_path) -> None:
             "name": "异号相加",
             "category_id": TOPIC_ID,
             "category_name": "有理数",
+            "subject": SUBJECT,
             "mastery": 0.5,
         }
     ]

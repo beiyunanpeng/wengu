@@ -668,6 +668,7 @@ export interface DashboardConceptMastery {
   name: string;
   category_id: string;
   category_name: string | null;
+  subject: string | null;
   mastery: number;
 }
 
