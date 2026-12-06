@@ -198,7 +198,13 @@ async def test_eleventh_subject_appears_and_is_writable(tmp_path, monkeypatch) -
         assert recitation.status_code == 200, recitation.text
         slot = await client.post(
             "/api/timetable/slots",
-            json={"weekday": 1, "period": 1, "subject": ELEVENTH_SUBJECT},
+            json={
+                "weekday": 1,
+                "period": 1,
+                "subject": ELEVENTH_SUBJECT,
+                "date_start": "2026-09-01",
+                "date_end": "2027-01-31",
+            },
         )
         assert slot.status_code == 201, slot.text
         event = await client.post(
@@ -232,7 +238,13 @@ async def test_writes_reject_subject_not_in_source(tmp_path, monkeypatch) -> Non
             ),
             await client.post(
                 "/api/timetable/slots",
-                json={"weekday": 1, "period": 1, "subject": "英文"},
+                json={
+                    "weekday": 1,
+                    "period": 1,
+                    "subject": "英文",
+                    "date_start": "2026-09-01",
+                    "date_end": "2027-01-31",
+                },
             ),
             await client.post(
                 "/api/calendar/events",

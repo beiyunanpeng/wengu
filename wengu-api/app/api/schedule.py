@@ -4,8 +4,11 @@
 不生成任务、不做时间块、不做冲突检测、不建"考试科目↔知识点"映射。
 写操作（增删）挂 `require_parent`；读操作属于孩子区，免 PIN。
 
-校验：weekday 1–7、period 1–12、kind 枚举、日期合法一律 422；同一节次
-重复录入由 `UNIQUE(weekday, period)` 兜底返回 409（编辑 = 删了重加）。
+校验：weekday 1–7、period 1–16、学期区间 date_start ≤ date_end、kind 枚举、
+日期合法一律 422；同一学期同一节次重复录入由
+`UNIQUE(weekday, period, date_start)` 兜底返回 409（编辑 = 删了重加）。
+`GET /api/timetable?date=` 只返回该日生效（落在学期区间内）的课表；
+`POST /api/timetable/copy` 支持整学期复制与周课表复制到目标周。
 """
 
 from __future__ import annotations
@@ -46,17 +49,37 @@ class TimetableSlotView(BaseModel):
     period: int
     subject: str
     note: str | None
+    date_start: date
+    date_end: date
 
 
 class TimetableSlotCreate(BaseModel):
     weekday: int = Field(ge=1, le=7)
-    period: int = Field(ge=1, le=12)
+    period: int = Field(ge=1, le=16)
     subject: SubjectText
     note: NoteText | None = None
+    date_start: date
+    date_end: date
 
 
 class TimetableResponse(BaseModel):
     items: list[TimetableSlotView]
+    date: date | None
+
+
+class TimetableCopyRequest(BaseModel):
+    mode: Literal["term", "week"]
+    source_date: date
+    target_date_start: date | None = None
+    target_date_end: date | None = None
+    target_date: date | None = None
+
+
+class TimetableCopyResponse(BaseModel):
+    copied: int
+    skipped: int
+    date_start: date
+    date_end: date
 
 
 class CalendarEventView(BaseModel):
@@ -98,7 +121,13 @@ def _slot_view(row: TimetableSlot) -> TimetableSlotView:
         period=row.period,
         subject=row.subject,
         note=row.note,
+        date_start=row.date_start,
+        date_end=row.date_end,
     )
+
+
+def _monday(value: date) -> date:
+    return value - timedelta(days=value.weekday())
 
 
 def _event_view(row: CalendarEvent) -> CalendarEventView:
@@ -114,19 +143,30 @@ def _event_view(row: CalendarEvent) -> CalendarEventView:
 
 @router.get("/api/timetable", response_model=TimetableResponse)
 async def list_timetable(
+    date_value: date | None = Query(default=None, alias="date"),
     session: AsyncSession = Depends(get_session),
 ) -> TimetableResponse:
-    """全周固定节次，按 weekday / period 升序（孩子与家长看同一份）。"""
+    """周固定节次；传 date 时只返回该日落在 [date_start, date_end] 的课表。"""
 
+    stmt = select(TimetableSlot)
+    if date_value is not None:
+        stmt = stmt.where(
+            TimetableSlot.date_start <= date_value,
+            TimetableSlot.date_end >= date_value,
+        )
     async with session.begin():
         rows = (
             await session.scalars(
-                select(TimetableSlot).order_by(
-                    TimetableSlot.weekday, TimetableSlot.period
+                stmt.order_by(
+                    TimetableSlot.weekday,
+                    TimetableSlot.period,
+                    TimetableSlot.date_start,
                 )
             )
         ).all()
-    return TimetableResponse(items=[_slot_view(row) for row in rows])
+    return TimetableResponse(
+        items=[_slot_view(row) for row in rows], date=date_value
+    )
 
 
 @router.post(
@@ -140,6 +180,8 @@ async def create_timetable_slot(
     session: AsyncSession = Depends(get_session),
 ) -> TimetableSlotView:
     try:
+        if payload.date_end < payload.date_start:
+            raise HTTPException(status_code=422, detail="date_end 不能早于 date_start")
         async with session.begin():
             await _require_subject(session, payload.subject)
             row = TimetableSlot(
@@ -147,6 +189,8 @@ async def create_timetable_slot(
                 period=payload.period,
                 subject=payload.subject,
                 note=payload.note or None,
+                date_start=payload.date_start,
+                date_end=payload.date_end,
             )
             session.add(row)
             await session.flush()
@@ -157,6 +201,94 @@ async def create_timetable_slot(
             detail="该节次已有课程；请先删除原课程再重新添加",
         ) from None
     return view
+
+
+@router.post(
+    "/api/timetable/copy",
+    response_model=TimetableCopyResponse,
+    dependencies=[Depends(require_parent)],
+)
+async def copy_timetable(
+    payload: TimetableCopyRequest,
+    session: AsyncSession = Depends(get_session),
+) -> TimetableCopyResponse:
+    """复制课表：整学期（term）或周课表到目标周（week）。
+
+    冲突策略：目标学期/目标周已存在同 (weekday, period) 行则跳过并计数，
+    绝不覆盖既有课表。
+    """
+
+    async with session.begin():
+        if payload.mode == "term":
+            if payload.target_date_start is None or payload.target_date_end is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail="整学期复制需要 target_date_start 与 target_date_end",
+                )
+            if payload.target_date_end < payload.target_date_start:
+                raise HTTPException(
+                    status_code=422,
+                    detail="target_date_end 不能早于 target_date_start",
+                )
+            target_start = payload.target_date_start
+            target_end = payload.target_date_end
+        else:
+            if payload.target_date is None:
+                raise HTTPException(
+                    status_code=422, detail="周复制需要 target_date"
+                )
+            target_start = _monday(payload.target_date)
+            target_end = target_start + timedelta(days=6)
+        source_rows = (
+            await session.scalars(
+                select(TimetableSlot).where(
+                    TimetableSlot.date_start <= payload.source_date,
+                    TimetableSlot.date_end >= payload.source_date,
+                )
+            )
+        ).all()
+        if not source_rows:
+            raise HTTPException(
+                status_code=422, detail="源日期没有生效中的课表可复制"
+            )
+
+        existing = {
+            (row.weekday, row.period)
+            for row in (
+                await session.scalars(
+                    select(TimetableSlot).where(
+                        TimetableSlot.date_start == target_start,
+                        TimetableSlot.date_end == target_end,
+                    )
+                )
+            ).all()
+        }
+        copied = 0
+        skipped = 0
+        for row in source_rows:
+            key = (row.weekday, row.period)
+            if key in existing:
+                skipped += 1
+                continue
+            session.add(
+                TimetableSlot(
+                    weekday=row.weekday,
+                    period=row.period,
+                    subject=row.subject,
+                    note=row.note,
+                    date_start=target_start,
+                    date_end=target_end,
+                )
+            )
+            existing.add(key)
+            copied += 1
+        await session.flush()
+    return TimetableCopyResponse(
+        copied=copied,
+        skipped=skipped,
+        date_start=target_start,
+        date_end=target_end,
+    )
 
 
 @router.delete(

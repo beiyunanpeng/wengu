@@ -1019,10 +1019,20 @@ export interface TimetableSlot {
   period: number;
   subject: string;
   note: string | null;
+  date_start: string;
+  date_end: string;
 }
 
 export interface TimetableResponse {
   items: TimetableSlot[];
+  date: string | null;
+}
+
+export interface TimetableCopyResponse {
+  copied: number;
+  skipped: number;
+  date_start: string;
+  date_end: string;
 }
 
 export interface CalendarEvent {

@@ -9,6 +9,19 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-19 课表按学期日期区间制 + period 16 + copy 端点 + 两消费点（迁移 0028）**（2026-12-06，交付分支 `feat/p8-19-timetable-term-range`，基线 `70ddca7`；**PR→SHA 锚点待合并后回填**）：
+  `timetable_slots` 加学期区间 `date_start`/`date_end`（NOT NULL），UNIQUE 改为
+  (weekday, period, date_start)，period CHECK 1–12→1–16；迁移 `0028_timetable_term_range` 以
+  batch_alter_table(recreate="always") 两趟重建（不新增表，表数仍 24；旧行保留并取 1970 哨兵）。
+  `GET /api/timetable?date=` 只返回该日生效课表；新增 `POST /api/timetable/copy`（整学期 / 周复制，
+  冲突跳过不覆盖）；备份随表带出新列。前端 SchedulePage 按今天取课表、表单带学期区间、period 16、
+  copy 两模式与结果提示。无 feature flag（D16=B）。验证：后端全量 **1116**、前端 **174/0**、
+  `tsc` 0、`ruff` 绿、守卫 25、docs_current_state 13（head 锚点三处同步 0028）；蕴含靶 1–7 各单独
+  见红后字节还原；迁移 up/down/up 实录（24 表、旧行保留、约束集合核对）；DoD 截图（scratch 隔离实例）
+  并入人工验收六单并一。连带：`seed-vocab` head 闸门前移 0028；`test_review_calendar_api`/
+  `test_subject_source` 的课表夹具补学期区间。残留：旧行升级后需家长重录学期；周复制按周一为界；
+  回退遇跨学期同节并存需先删重复行。
+
 - **P8-22 套卷持久实体（不存题面·完成写事件）+ 孩子选套 + 家长组卷（含后端·迁移 0027）**（2026-12-06，交付分支 `feat/p8-22-paper-entity`，rebase 基线 `0722da8`；**已合并 PR #114 → main `7f798c9`**）：
   新增 `papers` 七字段（+id，name/subject/topic_id/seed/count/status/published_at），**不存题面**（按 topic_id+seed+count 确定性重放）、**不存完成计数**（完成写 `paper_completed` 事件、idempotency_key=paper_completed:{id}）；孩子 `/api/papers?subject=` 选套、家长 `/papers-admin` 组卷（门控）。D33=A：`dictation_sheets` 零改动、默写卷/套卷双向不混入。迁移 `0027_papers`（down_revision=0026、可重入、回退可逆）：业务表 23→24、head=0027，`test_migrations` 三断言同步。验证：`test_paper_api` 5 用例、后端全量 **1112**、前端 **167/0**、`tsc` 0、`ruff` 绿、守卫 25；蕴含靶 1–8 各见红后字节还原；迁移 up/down/up 实录；同批 rebase 补回 STATUS 三处 Alembic head 锚点。残留：孩子端仅查看卷面、作答提交复用既有考核链路；套卷完成不自动排复习。
 - **P8-24 番茄钟中断事件 + tick 可配 + 时长现算/服务端校验 + 分档配色（D30=B 零迁移）**（2026-12-06，交付分支 `feat/p8-24-pomodoro-interrupt`，基线 `36c3e20`；**已合并 PR #113 → main `da20db9`**）：
