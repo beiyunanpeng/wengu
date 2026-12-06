@@ -13,7 +13,7 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
@@ -132,11 +132,17 @@ function MasteryCurve({ points }: { points: DashboardCurvePoint[] }) {
   );
 }
 
-function ConceptTable({ concepts }: { concepts: DashboardConceptMastery[] }) {
+function ConceptTable({
+  concepts,
+  emptyText = "还没有已确认的知识点，掌握度暂不计算。",
+}: {
+  concepts: DashboardConceptMastery[];
+  emptyText?: string;
+}) {
   if (concepts.length === 0) {
     return (
       <Alert color="gray" variant="light">
-        还没有已确认的知识点，掌握度暂不计算。
+        {emptyText}
       </Alert>
     );
   }
@@ -266,47 +272,98 @@ function StreakCard({ streak }: { streak: DashboardStreak }) {
   );
 }
 
-function SubjectEntryCard({
-  item,
+function SubjectTable({
+  subjects,
+  concepts,
+  expanded,
+  onToggle,
   onOpen,
 }: {
-  item: DashboardSubjectInventory;
-  onOpen: () => void;
+  subjects: DashboardSubjectInventory[];
+  concepts: DashboardConceptMastery[];
+  expanded: string | null;
+  onToggle: (subject: string) => void;
+  onOpen: (subject: string) => void;
 }) {
-  const ratio = item.graduated / item.total;
   return (
-    <Card
-      withBorder
-      padding="md"
-      component="button"
-      type="button"
-      onClick={onOpen}
-      aria-label={`${item.subject}：收录 ${item.total} 道，已掌握 ${item.graduated} 道，进入该科错题本`}
-      style={{ cursor: "pointer", textAlign: "left" }}
-    >
-      <Stack gap="xs">
-        <Group justify="space-between" wrap="nowrap">
-          <Text fw={600}>{item.subject}</Text>
-          <Text size="sub" c="dimmed">
-            未掌握 {item.active}
-          </Text>
-        </Group>
-        <Group gap="xs" wrap="nowrap">
-          <Progress
-            value={ratio * 100}
-            size="sm"
-            color="teal"
-            style={{ flex: 1 }}
-          />
-          <Text size="xs" w={36} ta="right">
-            {percent(ratio)}
-          </Text>
-        </Group>
-        <Text size="sub" c="dimmed">
-          收录 {item.total} · 已掌握 {item.graduated}
-        </Text>
-      </Stack>
-    </Card>
+    <Table.ScrollContainer minWidth={720}>
+      <Table withTableBorder striped highlightOnHover>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>学科</Table.Th>
+            <Table.Th>收录</Table.Th>
+            <Table.Th>已掌握</Table.Th>
+            <Table.Th>未掌握</Table.Th>
+            <Table.Th w={200}>掌握率</Table.Th>
+            <Table.Th ta="right">操作</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {subjects.map((item) => {
+            const open = expanded === item.subject;
+            const ratio = item.graduated / item.total;
+            const rows = concepts.filter(
+              (concept) => concept.subject === item.subject,
+            );
+            return (
+              <Fragment key={item.subject}>
+                <Table.Tr>
+                  <Table.Td>
+                    <Text fw={600}>{item.subject}</Text>
+                  </Table.Td>
+                  <Table.Td>{item.total}</Table.Td>
+                  <Table.Td>{item.graduated}</Table.Td>
+                  <Table.Td>{item.active}</Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" wrap="nowrap">
+                      <Progress
+                        value={ratio * 100}
+                        size="sm"
+                        color="teal"
+                        style={{ flex: 1 }}
+                      />
+                      <Text size="xs" w={36} ta="right">
+                        {percent(ratio)}
+                      </Text>
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" justify="flex-end" wrap="nowrap">
+                      <Button
+                        size="compact-sm"
+                        variant="light"
+                        aria-expanded={open}
+                        aria-label={`${open ? "收起" : "展开"}${item.subject}知识点掌握度`}
+                        onClick={() => onToggle(item.subject)}
+                      >
+                        {open ? "收起" : "展开"}
+                      </Button>
+                      <Button
+                        size="compact-sm"
+                        variant="subtle"
+                        onClick={() => onOpen(item.subject)}
+                      >
+                        错题本
+                      </Button>
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+                {open && (
+                  <Table.Tr>
+                    <Table.Td colSpan={6}>
+                      <ConceptTable
+                        concepts={rows}
+                        emptyText={`${item.subject}还没有已确认的知识点，掌握度暂不计算。`}
+                      />
+                    </Table.Td>
+                  </Table.Tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
   );
 }
 
@@ -379,6 +436,7 @@ function ErrorCauseCard({
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -450,18 +508,20 @@ export default function DashboardPage() {
           <Group justify="space-between" wrap="wrap">
             <Text fw={600}>各科错题</Text>
             <Text size="sm" c="dimmed">
-              点卡片直接进该科错题本
+              展开看该科知识点掌握度；行内按钮进该科错题本
             </Text>
           </Group>
-          <SimpleGrid cols={{ base: 1, sm: 2, md: 3, lg: 4, xl: 5 }}>
-            {data.subjects.map((item) => (
-              <SubjectEntryCard
-                key={item.subject}
-                item={item}
-                onOpen={() => navigate(mistakesSubjectHref(item.subject))}
-              />
-            ))}
-          </SimpleGrid>
+          <SubjectTable
+            subjects={data.subjects}
+            concepts={data.mastery.concepts}
+            expanded={expandedSubject}
+            onToggle={(subject) =>
+              setExpandedSubject((current) =>
+                current === subject ? null : subject,
+              )
+            }
+            onOpen={(subject) => navigate(mistakesSubjectHref(subject))}
+          />
         </Stack>
       )}
 

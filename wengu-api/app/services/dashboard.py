@@ -121,6 +121,8 @@ class ConceptMastery:
     name: str
     category_id: str
     category_name: str | None
+    # P8-25：按学科分组展示（category→knowledge_seed.subject；解析不到为 None）
+    subject: str | None
     mastery: float
 
 
@@ -332,6 +334,7 @@ async def _concept_mastery(
                 name=concept.name,
                 category_id=concept.category_id,
                 category_name=(categories[concept.category_id].name if concept.category_id in categories else None),
+                subject=(categories[concept.category_id].subject if concept.category_id in categories else None),
                 mastery=mastery(events, concept_id),
             )
         )

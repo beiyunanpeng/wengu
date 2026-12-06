@@ -57,8 +57,8 @@ test("全站 size= 各档分布字面表（禁止为放大字号逐处漂移声�
   walk(join(WEB_ROOT, "src"));
   assert.deepEqual(counts, {
     sm: 157,
-    sub: 101,
-    "compact-sm": 68,
+    sub: 99,
+    "compact-sm": 70,
     xs: 28,
     lg: 8,
     md: 9,
@@ -101,7 +101,7 @@ test("main.tsx：暖档 CSS 排在 @mantine/core/styles.css 之后，字号偏�
 test("7 处 SimpleGrid cols 逐处含 lg 与 xl（4 个文件分别查，防空集）", () => {
   const expectations: Array<[string, number]> = [
     ["src/components/ScheduleBrief.tsx", 1],
-    ["src/pages/DashboardPage.tsx", 4],
+    ["src/pages/DashboardPage.tsx", 3],
     ["src/pages/ParentPage.tsx", 1],
     ["src/pages/SetupPage.tsx", 1],
   ];

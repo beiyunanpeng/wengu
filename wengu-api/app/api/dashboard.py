@@ -54,6 +54,7 @@ class ConceptMasteryView(BaseModel):
     name: str
     category_id: str
     category_name: str | None
+    subject: str | None
     mastery: float
 
 
@@ -192,6 +193,7 @@ def _to_response(snapshot: DashboardSnapshot) -> DashboardResponse:
                     name=item.name,
                     category_id=item.category_id,
                     category_name=item.category_name,
+                    subject=item.subject,
                     mastery=item.mastery,
                 )
                 for item in snapshot.concept_mastery

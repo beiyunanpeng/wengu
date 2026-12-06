@@ -9,6 +9,20 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-25 看板总—分可展开学科表**（2026-12-06，交付分支 `feat/p8-25-dashboard-subject-table`，基线 `ebb0429`；**PR→SHA 锚点待合并后回填**）：
+  看板「各科错题」由每科一卡网格改为**一张可展开学科表**（学科/收录/已掌握/未掌握/掌握率/操作），
+  行尾「展开/收起」+「错题本」行内按钮（原深链跳转保留）。展开行为单开手风琴，内容 = **按
+  `concept.subject` 前端过滤既有 `concepts`** 后复用 ConceptTable 展示该科知识点掌握度，无该科概念给空态。
+  行 data 仍取 `getDashboard().subjects`，零学科字面数组；K3 三窗口与其余指标零改动。
+  **偏差（经决策人 AskUserQuestion 裁定）**：卡面原写「零后端改动」且称 ConceptMasteryView 已带
+  subject，实读两处视图均无 subject；裁定允许最小后端补 `subject: str | None`（复用同函数已加载的
+  category→KnowledgeSeed.subject 映射，无新查询/聚合/参数/迁移），故 `wengu-api/**` 有 4 文件 diff，
+  待审核方追认。验证：前端 **163/0**（160+3）、`tsc` 0、后端全量 **1097**、`ruff` 绿、守卫 25；
+  presentation 连带 sub 101→99 / compact-sm 68→70 / SimpleGrid 4→3；蕴含靶 1/2/3 各单独见红后字节
+  还原，靶 4 由 `wengu-api` diff 门禁证明（仅授权 3 文件）；DoD 三张 headless CDP 截图（scratch 隔离
+  实例）并入人工验收六单并一。残留：category 解析不到的 concept 无 subject、不进任何学科展开行；
+  展开沿用后端 concepts 弱项排序、不新增分页。
+
 - **P8-30 白名单入 API（eligible manifest 派生；含后端改动；零迁移）**（2026-12-06，交付分支 `feat/p8-30-eligible-api`，基线 `8fe025a`；**PR #110 → main `af160c6`**（squash；交付 `f12e9f5`；CI 三 job 全绿 api 4m42s / web 32s / transcribe 7s，日志实取 api **1097 passed in 260.57s**、web **160/0**））：
   三处学科硬编码白名单收编到 `/api/subjects` 动态派生。`SubjectItem` 新增 `local_seed_eligible`
   （= manifest 含 `SOURCE_SEED`，原 `LocalSeedPage.SUBJECTS=["语文","化学"]` 的旧假设被"上游已收录"

@@ -384,6 +384,9 @@ async def test_dashboard_is_read_only_deterministic_and_recomputable(tmp_path, m
     concepts = {item["concept_id"]: item for item in payload["mastery"]["concepts"]}
     assert concepts[concept_mastered]["mastery"] == mastery(events, concept_mastered)
     assert concepts[concept_untouched]["mastery"] == mastery(events, concept_untouched)
+    # P8-25：concept 按 category→knowledge_seed.subject 返回学科（前端展开行过滤用）
+    assert concepts[concept_mastered]["subject"] == "数学"
+    assert concepts[concept_untouched]["subject"] == "数学"
     expected_overall = (concepts[concept_mastered]["mastery"] + concepts[concept_untouched]["mastery"]) / 2
     assert payload["mastery"]["overall"] == pytest.approx(expected_overall)
     assert payload["mastery"]["curve_days"] == 30

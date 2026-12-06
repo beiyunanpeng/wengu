@@ -7697,3 +7697,31 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - R3 学科行 data 源自 getDashboard 的 `subjects`（P8-30 真源派生）；**禁在看板写死第四份学科清单**（G12/K2）。
 - **K3 三窗口 = 今日 / 本周（week_start 周一为界）/ 近30天（curve_days，recent_days 即其返回形态）**：沿用现有口径，不新增窗口、不新建参数、不做学期维度（已撤销）。
 连带必改：`wengu-web/tests/dashboard.test.ts`（已 ls-tree 确认存在，扩展学科表可展开断言）、`presentation.test.ts`（卡片改表格连带 size= 计数，预纳入）。零后端改动（wengu-api/** diff 必须为 0）、零迁移、不 skip/xfail。DoD 蕴含靶见 TICKETS 详卡。交付报告注明展开行复用了哪些现有 concepts 字段、未加后端聚合。
+
+### P8-25 交付补记（2026-12-06，施工方）
+
+- **交付分支** `feat/p8-25-dashboard-subject-table`，基线 `ebb0429`（fetch 成功）；**PR→SHA 待审核方推送/合并后回填**。
+- **前提失实（第 68 次教训同族，卡面称盘上已有 subject 但实际没有）**：`ConceptMasteryView`
+  （api/dashboard.py:52）与 `ConceptMastery`（services/dashboard.py:119）均无 subject，与「零后端改动」
+  互斥。经决策人 AskUserQuestion 裁定：**允许最小后端补 subject**——两处视图各加 `subject: str | None`，
+  值取 `_concept_mastery` 内已加载的 category→`KnowledgeSeed.subject` 映射（零新查询/聚合/参数/迁移）。
+  因此 `wengu-api/**` diff 不为 0（4 文件：api/dashboard.py、services/dashboard.py、test_dashboard_api.py、
+  e2e/test_closed_loop.py），
+  与票面原红线不符，**待审核方追认**；若驳回须回退并改为「R2 转后续票」。
+- R1：`SubjectTable` 替换 `SubjectEntryCard` 网格；列 = 学科/收录/已掌握/未掌握/掌握率/操作；行尾
+  「展开/收起」`aria-expanded` + 「错题本」深链按钮。
+- R2：单开手风琴展开行（colSpan=6），`concepts.filter(c => c.subject === item.subject)` 复用
+  `ConceptTable`（知识点/分类/掌握度），空态专属文案。**复用的现有 concepts 字段**：`subject`（本次
+  最小补充）、`name`、`category_id`、`category_name`、`mastery`；**未加后端按科错因/按科三窗口聚合**。
+- R3：`subjects={data.subjects}`；看板无学科字面数组（dashboard.test 静态守卫 + 全局普查守卫）。
+- K3：三窗口与其余看板区块零改动；未新增任何参数/学期维度。
+- 实跑：前端 `node --test` **163/0**（160+3）；`tsc` 0；后端全量 **1097**（config 移开→跑→字节
+  还原 sha256 `4e5eafbd…` 一致）；`ruff` 全仓绿；守卫 25；presentation sub 101→99、compact-sm 68→70、
+  DashboardPage SimpleGrid 4→3（预纳入）。
+- 蕴含靶：1（改回 SubjectEntryCard 卡片）/2（展开取全量 concepts）/3（注入学科字面数组）各单独见红后
+  字节还原（sha256 一致）复绿；靶 4（后端）由 `git diff --name-only -- wengu-api` 门禁证明恰为授权的
+  4 文件、无聚合/端点/迁移。
+- DoD 截图：三张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8170 + vite 5176，未触在线服务/
+  生产库）：学科表 2 行 → 展开数学仅 2 条数学概念 → 展开英语仅 1 条英语概念且数学收起。存工作区外
+  `.scratch-p825/shots/`。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
