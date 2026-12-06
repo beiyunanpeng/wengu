@@ -7826,3 +7826,12 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - DoD 截图五张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8172 + vite 5178）：正常蓝 →
   剩余 28% 黄 → 剩余 8% 红；孩子页无「专注中断率」→ 家长页有。存工作区外 `.scratch-p824/shots/`。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-24 合并留痕（2026-12-06，审核方）
+
+- PR #113 squash 合并 → main da20db9（交付 `6c43d9a`；基线 `36c3e20`；先建分支后施工、main 未污染）。
+- CI 三 job 全绿 api 4m43s / web 29s / transcribe 8s，日志实取 api **1106 passed in 256.83s**（1098+8、干净环境无 config 红）、web **167/0**。
+- 审核方独立复验：18 文件 +704/-42、migrations diff 0（D30=B 零迁移红线守住）、无脏文件；abandon_session 写 pomodoro_abandoned（actual_seconds cap、idempotency 防重放、cause）、complete D28 超差校验（allowed=min(planned·60,elapsed+5min)、超差409不重算、已完成幂等重放）、summarize 从事件派生中断率不读 session 表、runtime_config tick{1,5,15,60}默认60+阈值50/20 非法回退default+约束0<=urgent<remind<=100；后端 test_pomodoro_api+test_runtime_config 72 passed、前端 167/0、tsc 0、ruff 绿、守卫 25；自造换靶禁用超差校验→test_complete_rejects_over_reported_duration_not_rescaling 红字节还原。
+- **卡面缺陷**：必改清单漏预 test_pomodoro_sessions.py + DashboardPage.tsx + test_config_api.py 三处连带，记第 72 次缺陷 §7 第 58 条（第 28/30/33/52/54/62/64/66/70 次同族）；白名单扩展经决策人 AskUserQuestion 裁定、审核方追认。
+- 本票含后端逻辑改动（abandon 写事件/complete 校验/runtime_config），部署需重启后端 + 重建 bundle。

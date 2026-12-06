@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-24 番茄钟中断事件 + tick 可配 + 时长现算/服务端校验 + 分档配色（D30=B 零迁移）**（2026-12-06，交付分支 `feat/p8-24-pomodoro-interrupt`，基线 `36c3e20`；**PR→SHA 锚点待合并后回填**）：
+- **P8-24 番茄钟中断事件 + tick 可配 + 时长现算/服务端校验 + 分档配色（D30=B 零迁移）**（2026-12-06，交付分支 `feat/p8-24-pomodoro-interrupt`，基线 `36c3e20`；**已合并 PR #113 → main `da20db9`**）：
   放弃轮次现在写 `pomodoro_abandoned` 事件（`actual_seconds` 服务端现算并 cap planned_minutes、
   idempotency_key 防重放 `created=False`）；完成/放弃时长按 `started_at` 服务端校验，超差 409 拒绝
   不重算（容差 5 分钟＝最低记账粒度）；看板从事件派生中断率，仅家长解锁后展示；`app-config` 新增
