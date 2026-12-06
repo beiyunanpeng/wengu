@@ -7629,3 +7629,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   `.scratch-p821/shots/`。
 - 盘上备注：`tests/integration/test_practice_stats_api.py` 盘上原本不存在，按卡面落点**新建**（已在卡面标注）。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-21 合并留痕（2026-12-06，审核方）
+
+- **PR #109 → main `341d905`**（squash；交付 `94c58f3`；基线 `7cb2b68`；无审核方折入；远端 feat 分支已删并 ls-remote 复核）。第 3 批已出卡五票 P8-17/32/33/20/21 全部合并部署。
+- CI 三 job 全绿：api 4m43s / web 28s / transcribe 6s；日志实取 api **1095 passed in 257.62s**（含 test_practice_stats_api 新建用例、干净环境无红）、web **156/0**。
+- 审核方独立复验：交付 commit 干净（施工方报告底部「已编辑 9 文件」含 .commit-msgs 临时补丁，git 交付实为 11 文件、无补丁脚本入库）；后端仅 practice.py(+274)+test_practice_stats_api.py(+235 新建·卡面已标·第 68 次教训生效)、无新模块/无 services、模型/迁移零碰 diff 0；聚合公式 objective=system_quiz/manual、self_eval=student_self 含 fallback 单计、practice_records 单列不混两列（无 source 列）、覆盖率 visible_by_subject via grade_scope_condition（D20=B 作用域分母非全量）、D19 is_correct None 跳过、知识点键 quiz_topic_id→mistake 回退、全 select 只读；formula_fallback 既有归属（reviews.py source=student_self+payload bool）坐实非臆断；node --test 156/0、tsc 0、ruff 全仓绿、守卫 25、后端定向 1 passed。
+- **审核方卡面缺陷 §7 第 55 条（第 69 次，轻微）**：D27 未预见 practice_records 无 source 列的聚合边界，施工方单列处理合理并上报。
+- **测试覆盖观察（非缺陷）**：换靶 objective 漏 manual 不红——test_practice_stats_api 数据无 manual 题，实现 ("system_quiz","manual") 正确、客观列由 system_quiz 代表有牙，manual 子来源无独立断言，建议后续补。
+- 吸取教训闭环：第 68 次「测试文件先 ls-tree 确认」本票生效（test_practice_stats_api 新建并卡面标注）；formula_fallback/知识点键两个勿臆断点施工方均实读坐实。
+- 部署：本票含后端改动，合并后跑 deploy-local.ps1（重启后端载新 practice_stats 端点）+ 重建 bundle；载最新 main `341d905` 部署。

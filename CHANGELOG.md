@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-21 练习效果聚合（每知识点 + 每学科两维；含后端改动；零迁移）**（2026-12-06，交付分支 `feat/p8-21-practice-stats`，基线 `7cb2b68`；**PR→SHA 锚点待合并后回填**）：
+- **P8-21 练习效果聚合（每知识点 + 每学科两维；含后端改动；零迁移）**（2026-12-06，交付分支 `feat/p8-21-practice-stats`，基线 `7cb2b68`；**PR #109 → main `341d905`**（squash；交付 `94c58f3`；CI 三 job 全绿 api 4m43s / web 28s / transcribe 6s，日志实取 api **1095 passed in 257.62s**、web **156/0**））：
   新增只读聚合端点 `GET /api/practice/stats`（`subject`/`topic_id`/`days` 可选）。**D27=A**：客观判分
   （`source ∈ {system_quiz, manual}`）与自评（`source=student_self`，含 formula_fallback 降级行）正确率
   **分两列不混算**；**D20=B** 覆盖率分母 = `grade_scope_condition()` 作用域内可见知识点集（非全量），
