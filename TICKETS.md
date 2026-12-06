@@ -4885,7 +4885,7 @@ seeds/vocab/
 | P8-18 | 背诵单元释放：灌库写 unit + 排序单元优先 + 历史行回填 | D12=B | P8-1 | **有**（回填） | 3 |
 | P8-19 | 课表日期区间制 + 节次上限 16 + copy 端点 + 两消费点 + 迁移测试三断言同轮 | D15=B、D16=B（无全局开关）、D17=16 | 无 | **有** | 3 |
 | P8-20 | 练习记录学科过滤 + 搜索（学科**三路派生**：attempts `mistake→primary_topic_id→seed.subject` / practice_records `topic_id→seed.subject` / 两表 `problem_bank_id→ProblemBankItem.subject`，取先命中；q 题干关键词搜索；三路全空→「未分科」徽标禁止丢弃；含后端、零迁移） | D18=A | P8-1 | 零 | 3 |
-| P8-21 | 练习效果聚合（每套卷/每知识点/每学科；已答正确率+卷面完成度；自评分列；覆盖率=作用域内） | D19=A、D20=B、D27=A | P8-20 | 零 | 3 |
+| P8-21 | 练习效果聚合（**每知识点 + 每学科**两维；D19=A 已答正确率+反虚假精确注记、卷面完成度随套卷归 P8-22；D27=A 客观判分与自评正确率分两列不混算；D20=B 覆盖率分母=`seed_grade_ceiling` 作用域内可见集、与 P8-26 同口径；「每套卷」维度等 P8-22；含后端、零迁移） | D19=A、D20=B、D27=A | P8-20 | 零 | 3 |
 | P8-22 | 套卷持久实体（不存题面、完成写事件）+ 孩子按学科选套 | D23=B | P8-6/1 | **有** | 3 |
 | P8-23 | 日历整天顺延窄版（写事件、可重算） | D22=C | P8-7 | 零 | 3 |
 | P8-24 | 番茄钟中断事件 + ended_at + tick 可配 + 到点解耦 + 时长现算与服务端校验 + 分档配色 | D26=A、D28=A | P8-14 | **有** | 3 |
@@ -5953,6 +5953,35 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **必改清单（含连带，presentation 预先纳入）**：`wengu-api/app/api/attempts.py`、`wengu-api/app/api/practice.py`（+ 对应 services）、`wengu-api/tests/integration/test_attempts_api.py` + `test_practice_api.py`（补 subject 三路派生/未分科不丢/q 转义用例，边界字面钉死）、`wengu-web/src/api/endpoints.ts`、`wengu-web/src/pages/RecordsPage.tsx`、`wengu-web/tests/recordsPage.test.ts`、`wengu-web/tests/presentation.test.ts`、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
   **明确不改**：`migrations/**`（零迁移）、`Attempt`/`PracticeRecord` 模型（**禁加 subject 列**，学科必须三路派生）、`requirements.txt`、`CategoryPicker.tsx`、`RecitationsPage.tsx`。
 - **禁止**：加迁移或给 attempts/practice_records 存 subject 列；丢弃 subject=None 未分科行（违反 D18=A）；q 不转义通配符；三路派生优先级错（须 mistake→seed 优先于 problem_bank）；硬编码学科清单（须走 useSubjects）；skip/xfail。
+
+### P8-21 练习效果聚合（含后端改动；零迁移；批次 3）
+
+- **状态**：**待落盘**（2026-12-05 审核方出卡；D19/D20/D27 口径经决策人贴规划原文确认；「每套卷」维度经决策人倾向 + 审核方票面裁量定为等 P8-22）。
+- **需求出处**：票表 P8-21；D19=A（规划496）、D20=B（规划503）、D27=A（规划509）；依赖 P8-20（subject 三路派生现成）。
+- **决策口径（决策人贴原文 + 审核方盘上实读坐实，勿臆断）**：
+  - **D19=A 正确率双指标 + 反虚假精确**：空白作答记 skipped、不写事件、不建 attempt → 只按事件算正确率会虚高（5题卷只答2全对=100%）。故**已答正确率（答对/已答）与卷面完成度（已答/卷面题数）两个都显示**。P8-21 无套卷维度时，「卷面完成度」随套卷归 P8-22；每知识点/每学科显示「已答 N 题 · 正确率 X%」并注记「空白未答不建 attempt、正确率仅反映已作答部分」。
+  - **D20=B 覆盖率分母**：= `seed_grade_ceiling` 作用域内可见知识点集（实测作用域内 2748 / 全量 3557，差 800+，**分母必须用收窄后可见集、非全量**），与知识点覆盖浏览页（P8-26，A2/I2）同口径。覆盖率 = 已产生练习的点 / 作用域内可见集。
+  - **D27=A 自评列单列**：客观判分正确率（source=system_quiz/manual）与自评正确率（source=student_self，含 formula_fallback 降级行）**分开两列显示、不混算**（可信度不同）。**非**把复习三档自评映射分值（复习三档是背诵页记忆阶梯、与 attempts 无关）。
+  - **「每套卷」维度等 P8-22**：Attempt 无套卷持久实体列；用 (topic_id, seed) 分组冒充套卷会把同考点多次组卷混成一卷、数字可解释性差。本票先做**每知识点 + 每学科**两维 + 覆盖率，套卷维度随 P8-22 补。
+  - 零迁移（聚合只读派生，不写库、不改数据）。
+- **数据源（审核方盘上实读坐实）**：
+  - attempts：`source ∈ {manual, student_self, system_quiz}`（attempts.py:92，**formula_fallback 非 source 枚举值**，是判分降级机制——施工方按现有判分链路实读 formula_fallback 降级行在 attempts 的归属标记，**勿臆断**）；is_correct；知识点键从事件 payload `quiz_topic_id` 派生（attempts.py:181，非列，同 P8-20 题面来源处理方式）或 mistake→primary_topic_id；subject 三路派生（P8-20 `_subject_expr` 现成）。
+  - practice_records：is_correct；topic_id（列）；seed；subject 三路派生。
+- **任务**：
+  - R1 后端新建聚合端点（如 `GET /api/practice/stats`，权限挂法按现有 practice 端点口径）：入参 subject / topic_id / 时间窗（可选），按**每知识点、每学科**两维聚合，每维输出：已答数、客观判分正确率（system_quiz/manual）、自评正确率（student_self 含 formula_fallback）、覆盖率（已产生练习的点 / 作用域内可见集 D20=B）。空白 skipped 不建 attempt 的口径贯穿（正确率仅反映已作答）。
+  - R2 前端 endpoints.ts 加聚合调用；RecordsPage（或看板，按现有展示归属，施工方定位）加聚合展示区：每知识点/每学科两维表，客观/自评正确率**分两列**（D27=A）、覆盖率列（D20=B 作用域分母）、已答数 + 反虚假精确注记（D19=A）。
+- **DoD（含蕴含自检·每靶纸面可推出红）**：
+  | # | 断言 | 变异靶 | 牙 |
+  |---|---|---|---|
+  | 1 | 客观/自评正确率分两列不混算（D27=A） | 合并成一个正确率 | 自评混入客观→红 |
+  | 2 | 覆盖率分母用 seed_grade_ceiling 作用域内可见集、非全量（D20=B） | 分母改全量 | 覆盖率算错→红 |
+  | 3 | 空白 skipped 不建 attempt、正确率仅反映已作答（D19=A） | 把未答计入分母 | 正确率虚低→红 |
+  | 4 | 每知识点/每学科两维聚合正确 | 漏一维 | 红 |
+  | 5 | 聚合只读、不写库不改数据 | 聚合里写库 | 红 |
+  | 6 | 〔不列靶〕窄视口/大字档观感 | — | 人工验收 |
+- **必改清单（含连带，presentation 预先纳入；测试文件先 ls-tree 确认存在性，不存在标「新建」——第 68 次教训）**：新建聚合端点（api/practice.py 或新 api/stats.py）、对应 services、`test_*_stats_api.py`（**先 ls-tree 确认落点文件是否存在，不存在则卡面标「新建」**）、endpoints.ts、RecordsPage.tsx（或看板页）、对应 test、presentation.test.ts、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`migrations/**`（零迁移）、`Attempt`/`PracticeRecord` 模型（禁加列）、套卷实体（归 P8-22）、`requirements.txt`。
+- **禁止**：加迁移或给模型存聚合列；用 (topic_id,seed) 冒充套卷（套卷等 P8-22）；覆盖率分母用全量而非作用域内可见集（D20=B）；客观与自评正确率混算（D27=A）；把未答 attempt 计入正确率分母致虚高/虚低（D19=A）；formula_fallback 归属臆断（按判分链路实读）；硬编码学科清单（须走 useSubjects）；skip/xfail。
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。

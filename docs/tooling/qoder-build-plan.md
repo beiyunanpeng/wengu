@@ -7595,3 +7595,12 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 审核方独立复验：attempts/practice_records 均无 subject 列、学科三路派生 `_subject_expr` coalesce(seed_subject[mistake→primary_topic→KnowledgeSeed.subject], bank_subject[problem_bank→ProblemBankItem.subject]) seed 优先 bank 正确；attempts q 三源 `_problem_text` 内存对齐、total 按筛后重算（keyword 分支 pairs 全取）、practice q 走 SQL ilike 转义；未分科 COALESCE NULL 不丢行（D18=A，不筛全显含未分科、筛某科时未分科自然排除）；presentation 连带 compact-sm 66→68（RecordsPage 两表各加筛选 Select，显示内容零删）；node --test 155/0、tsc 0、ruff 全仓绿、守卫 25、后端定向 test_attempts_api+test_practice_api 8 passed；自造换靶 coalesce 优先级反→test_attempts_subject_derivation_filter_and_search 红、字节还原 diff 0。
 - **审核方卡面缺陷 §7 第 54 条（第 68 次，轻微）**：必改清单臆断 test_attempts_api.py 存在（基线 ls-tree 证实无该文件，只有 test_practice_api.py），出卡时盘了端点存在却没 ls 确认对应测试文件存在。施工方按卡面新建、如实上报，结果正确。固化教训：必改清单列测试文件前逐个 ls-tree 确认存在性，不存在则卡面标「新建」。
 - 部署：本票含后端改动，合并后跑 deploy-local.ps1（重启后端载新 attempts/practice 三路派生）+ 重建 bundle；载最新 main `d47c74d` 部署。
+
+### P8-21 投单块（2026-12-05，审核方出卡，含后端·练习效果聚合两维）
+
+给施工方：本票**含后端改动·零迁移**。新建练习效果聚合端点，按**每知识点 + 每学科**两维（「每套卷」维度**等 P8-22**，本票不做、勿用 (topic_id,seed) 冒充）。三个决策口径（决策人已贴规划原文，勿改）：
+- **D19=A**：空白作答记 skipped、不建 attempt，故正确率只反映已作答——每维显示「已答 N 题·正确率 X%」并注记反虚假精确；「卷面完成度」随套卷归 P8-22，本票不出该列。
+- **D20=B**：覆盖率分母 = `seed_grade_ceiling` 作用域内可见知识点集（实测 2748，**非全量 3557**），与 P8-26 同口径。覆盖率 = 已产生练习的点 / 作用域内可见集。
+- **D27=A**：客观判分正确率（source=system_quiz/manual）与自评正确率（source=student_self，含 formula_fallback 降级行）**分两列、不混算**；不是把复习三档映射分值。
+数据源（审核方已盘实）：attempts source∈{manual,student_self,system_quiz}（formula_fallback 非 source 值、是判分降级机制——**按现有判分链路实读其降级行在 attempts 的归属标记，勿臆断**）；attempts 知识点键从事件 payload quiz_topic_id 派生或 mistake→primary_topic（同 P8-20 题面来源处理，交付报告注明用了哪条）；subject 三路派生用 P8-20 `_subject_expr`。practice_records 用 topic_id 列 + is_correct + subject 派生。
+必改测试文件**先 ls-tree 确认存在性**，不存在则卡面/交付标「新建」（第 68 次教训）。聚合只读、不写库、不改数据、零迁移。DoD 蕴含靶见 TICKETS 详卡。presentation 预纳入。
