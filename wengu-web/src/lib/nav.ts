@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { to: "/intake", label: "错题入库核对" },
   { to: "/mistakes", label: "错题本" },
   { to: "/review", label: "复习考核" },
+  { to: "/papers", label: "套卷" },
   { to: "/recitations", label: "背诵与默写" },
   { to: "/schedule", label: "课表/日历" },
   { to: "/review-calendar", label: "复习日历" },
@@ -26,6 +27,7 @@ export const NAV: NavItem[] = [
   { to: "/local-seed", label: "自建知识点", parentOnly: true },
   { to: "/backup", label: "备份", parentOnly: true },
   { to: "/setup", label: "设置", parentOnly: true },
+  { to: "/papers-admin", label: "组卷", parentOnly: true },
   { to: "/parent", label: "家长区", parentOnly: true },
 ];
 

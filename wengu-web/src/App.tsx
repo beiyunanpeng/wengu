@@ -12,6 +12,8 @@ import MistakesPage from "./pages/MistakesPage";
 import ParentPage from "./pages/ParentPage";
 import PrintDictationSheetPage from "./pages/PrintDictationSheetPage";
 import PrintMistakesPage from "./pages/PrintMistakesPage";
+import PaperAdminPage from "./pages/PapersAdminPage";
+import PapersPage from "./pages/PapersPage";
 import PrintPaperPage from "./pages/PrintPaperPage";
 import PracticePage from "./pages/PracticePage";
 import RecitationsPage from "./pages/RecitationsPage";
@@ -43,6 +45,8 @@ export default function App() {
             <Route path="recitations" element={<RecitationsPage />} />
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="review-calendar" element={<ReviewCalendarPage />} />
+            <Route path="papers" element={<PapersPage />} />
+            <Route path="papers-admin" element={<PaperAdminPage />} />
             <Route path="records" element={<RecordsPage />} />
             <Route path="bank" element={<BankPage />} />
             <Route path="local-seed" element={<LocalSeedPage />} />

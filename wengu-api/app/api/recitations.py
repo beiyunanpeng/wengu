@@ -862,7 +862,8 @@ async def seed_recitation_vocab(
             text("SELECT version_num FROM alembic_version")
         )
     await session.rollback()
-    if revision != "0026_recitation_source":
+    # 与迁移 head 同步：加新迁移时本闸必须前移（P8-22 起 0027_papers）。
+    if revision != "0027_papers":
         raise HTTPException(
             status_code=409,
             detail={

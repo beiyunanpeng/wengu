@@ -38,6 +38,7 @@ EXPECTED_TABLES = {
     "recitation_reviews",
     "pomodoro_sessions",
     "dictation_sheets",
+    "papers",
 }
 
 # 易变状态一律不存字段（AGENTS §5：掌握度/毕业/统计由事实推导）
@@ -167,13 +168,51 @@ def test_migrations_upgrade_and_downgrade(tmp_path) -> None:
             head = connection.scalar(text("SELECT version_num FROM alembic_version"))
     finally:
         engine.dispose()
-    assert head == "0026_recitation_source"
+    assert head == "0027_papers"
 
     command.downgrade(config, "base")
     assert _tables(db_path) - {"alembic_version"} == set()
 
     command.upgrade(config, "head")
     assert _tables(db_path) - {"alembic_version"} == EXPECTED_TABLES
+
+
+@pytest.mark.integration
+def test_0027_papers_up_down_up(tmp_path) -> None:
+    """R6：0027 建 papers → 回退删表 → 再升级可重入；表数 +1、head 推进。"""
+
+    db_path = tmp_path / "papers-migration.db"
+    config = _alembic_config(db_path)
+
+    command.upgrade(config, "0026_recitation_source")
+    assert "papers" not in _tables(db_path)
+
+    command.upgrade(config, "head")
+    assert "papers" in _tables(db_path)
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(text("SELECT version_num FROM alembic_version"))
+            columns = {c["name"] for c in inspect(connection).get_columns("papers")}
+    finally:
+        engine.dispose()
+    assert head == "0027_papers"
+    assert columns == {
+        "id",
+        "name",
+        "subject",
+        "topic_id",
+        "seed",
+        "count",
+        "status",
+        "published_at",
+    }
+
+    command.downgrade(config, "0026_recitation_source")
+    assert "papers" not in _tables(db_path)
+
+    command.upgrade(config, "head")
+    assert "papers" in _tables(db_path)
 
 
 @pytest.mark.integration
@@ -743,7 +782,7 @@ def test_p5_6_drops_orphan_photo_tables_up_down_up(tmp_path) -> None:
         "photo_capture_items",
         "problem_extractions",
     }.isdisjoint(tables)
-    assert len(tables - {"alembic_version"}) == 23
+    assert len(tables - {"alembic_version"}) == 24
 
     engine = create_engine(f"sqlite:///{db_path.as_posix()}")
     try:
