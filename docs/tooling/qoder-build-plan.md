@@ -7604,3 +7604,28 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **D27=A**：客观判分正确率（source=system_quiz/manual）与自评正确率（source=student_self，含 formula_fallback 降级行）**分两列、不混算**；不是把复习三档映射分值。
 数据源（审核方已盘实）：attempts source∈{manual,student_self,system_quiz}（formula_fallback 非 source 值、是判分降级机制——**按现有判分链路实读其降级行在 attempts 的归属标记，勿臆断**）；attempts 知识点键从事件 payload quiz_topic_id 派生或 mistake→primary_topic（同 P8-20 题面来源处理，交付报告注明用了哪条）；subject 三路派生用 P8-20 `_subject_expr`。practice_records 用 topic_id 列 + is_correct + subject 派生。
 必改测试文件**先 ls-tree 确认存在性**，不存在则卡面/交付标「新建」（第 68 次教训）。聚合只读、不写库、不改数据、零迁移。DoD 蕴含靶见 TICKETS 详卡。presentation 预纳入。
+
+### P8-21 交付补记（2026-12-06，施工方）
+
+- **交付分支** `feat/p8-21-practice-stats`，基线 `7cb2b68`（HTTPS fetch 失败时以本地对象 `git cat-file -t 7cb2b68` 核验为 commit 后开分支）；**PR→SHA 待审核方推送/合并后回填**。
+- 落点：后端聚合端点并入 `wengu-api/app/api/practice.py`（未新建 `api/stats.py`，也未新增 services 文件）；
+  前端展示落点定为 **RecordsPage**（看板只有全局事件统计，无分科/分知识点结构）。
+- **attempts 知识点键来源（卡面要求注明）**：优先事件 payload `quiz_topic_id`，缺失时回退
+  `Mistake.primary_topic_id`（与本票测试 seed 一致）。
+- **formula_fallback 归属（卡面要求实读，勿臆断）**：**非 attempts.source 枚举值**；复习考核判分降级时
+  写入 `source="student_self"` 且事件 payload 带 `"formula_fallback": true`（review.py:1142-47 / 1164 /
+  1168-1180）。聚合据此把降级行计入**自评列**并单计 `fallback` 数。
+- **practice_records 口径（如实报）**：计入「已答 / 练习（加练）」与覆盖率，**不进两列正确率**——该表无
+  source 列，无法可靠分客观/自评；`is_correct IS NULL`（公式题待自评）行按 D19=A 跳过、不入分母。
+- 覆盖率：covered = 已产生作答的知识点键（attempts+practice）∩ `grade_scope_condition()` 可见集；
+  分母 = 可见集大小（D20=B）；零可见/零作答返回 `None` 显「—」。
+- 实跑：后端全量 `pytest -q` **1095 passed**（1094+1；config 移开→全量→立即字节还原，sha256
+  `4e5eafbd…` 前后一致）；前端 `node --test` **156/0**（155+1）；`tsc` 0；`ruff` 全仓绿；守卫 25（docs+EOL+
+  subject 三文件）；presentation sm157/sub101/compact-sm68（预纳入，零删显示）。
+- 蕴含靶：1（覆盖率分母去掉 grade 作用域改全量 → 可见 2≠1 红）/2（自评计入客观 → {3,2}≠{2,1} 红）/
+  3（未判行入分母 → 练习 {3,2}≠{2,2} 红）各单独见红后字节还原（sha256 一致）复绿。
+- DoD 截图：两张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8168 + vite 5174，未触在线服务/生产库）：
+  全学科 10 行（数学 6 答：客观 2/3、自评 1/1、加练 1/2、覆盖 2/870）→ 选英语收窄至 1 行。存工作区外
+  `.scratch-p821/shots/`。
+- 盘上备注：`tests/integration/test_practice_stats_api.py` 盘上原本不存在，按卡面落点**新建**（已在卡面标注）。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。

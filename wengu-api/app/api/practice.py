@@ -6,7 +6,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import json
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -14,9 +15,18 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.attempts import _subject_expr as _attempt_subject_expr
 from app.api.session import require_parent
+from app.api.subjects import grade_scope_condition
 from app.core.database import get_session
-from app.models import KnowledgeSeed, Mistake, PracticeRecord, ProblemBankItem
+from app.models import (
+    Attempt,
+    KnowledgeSeed,
+    LearningEvent,
+    Mistake,
+    PracticeRecord,
+    ProblemBankItem,
+)
 from app.schemas.quiz import QuizQuestionView, quiz_view
 from app.services.practice import (
     MAX_PRACTICE_COUNT,
@@ -197,6 +207,266 @@ async def create_practice_record(
         session.add(row)
         await session.flush()
         return _info(row)
+
+
+class RateStat(BaseModel):
+    answered: int
+    correct: int
+
+
+class TopicPracticeStat(BaseModel):
+    topic_id: str | None
+    subject: str | None
+    answered: int
+    objective: RateStat
+    self_eval: RateStat
+    practice: RateStat
+    fallback: int
+
+
+class SubjectPracticeStat(BaseModel):
+    subject: str | None
+    answered: int
+    objective: RateStat
+    self_eval: RateStat
+    practice: RateStat
+    fallback: int
+    visible_topics: int
+    covered_topics: int
+    coverage: float | None
+
+
+class PracticeStatsScope(BaseModel):
+    subject: str | None
+    topic_id: str | None
+    days: int | None
+
+
+class PracticeStatsResponse(BaseModel):
+    scope: PracticeStatsScope
+    subjects: list[SubjectPracticeStat]
+    topics: list[TopicPracticeStat]
+
+
+def _attempt_topic_key(
+    payload_text: str | None, mistake_topic: str | None
+) -> str | None:
+    if payload_text:
+        try:
+            data = json.loads(payload_text)
+        except json.JSONDecodeError:
+            data = None
+        if isinstance(data, dict):
+            key = data.get("quiz_topic_id")
+            if isinstance(key, str) and key:
+                return key
+    return mistake_topic
+
+
+def _has_fallback(payload_text: str | None) -> bool:
+    if not payload_text:
+        return False
+    try:
+        data = json.loads(payload_text)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(data, dict) and bool(data.get("formula_fallback"))
+
+
+@router.get("/api/practice/stats", response_model=PracticeStatsResponse)
+async def practice_stats(
+    subject: str | None = Query(default=None, max_length=80),
+    topic_id: str | None = Query(default=None, max_length=64),
+    days: int | None = Query(default=None, ge=1, le=3650),
+    session: AsyncSession = Depends(get_session),
+) -> PracticeStatsResponse:
+    """练习效果聚合（每知识点 + 每学科两维；只读派生，不写库）。
+
+    口径：D19=A 正确率只反映已作答（空白作答不建 attempt/记录）；D20=B 覆盖率
+    分母 = seed_grade_ceiling 作用域内可见知识点集；D27=A 客观
+    （source=system_quiz/manual）与自评（source=student_self，含 formula_fallback
+    降级行）分列不混算；practice_records 计入「已答/练习」计数与覆盖率，不混入
+    两列正确率（无 source 列，无法可靠分客观/自评）。
+    """
+
+    async with session.begin():
+        subject_value = (subject or "").strip() or None
+        topic_value = (topic_id or "").strip() or None
+        cutoff = (
+            datetime.now(UTC) - timedelta(days=days) if days is not None else None
+        )
+
+        visible_rows = (
+            await session.execute(
+                select(KnowledgeSeed.id, KnowledgeSeed.subject).where(
+                    grade_scope_condition()
+                )
+            )
+        ).all()
+        visible_by_subject: dict[str, set[str]] = {}
+        for seed_id, seed_subject in visible_rows:
+            visible_by_subject.setdefault(seed_subject, set()).add(seed_id)
+
+        attempts_query = (
+            select(
+                Attempt.source,
+                Attempt.is_correct,
+                Attempt.mistake_id,
+                LearningEvent.payload,
+                _attempt_subject_expr().label("subject"),
+                Mistake.primary_topic_id,
+            )
+            .outerjoin(Mistake, Mistake.id == Attempt.mistake_id)
+            .outerjoin(
+                LearningEvent, LearningEvent.id == Attempt.learning_event_id
+            )
+        )
+        if cutoff is not None:
+            attempts_query = attempts_query.where(
+                Attempt.created_at >= cutoff.replace(tzinfo=None)
+            )
+        if subject_value is not None:
+            attempts_query = attempts_query.where(
+                _attempt_subject_expr() == subject_value
+            )
+        attempt_rows = (await session.execute(attempts_query)).all()
+
+        practice_query = select(
+            PracticeRecord.topic_id,
+            PracticeRecord.is_correct,
+            _subject_expr().label("subject"),
+        )
+        if cutoff is not None:
+            practice_query = practice_query.where(
+                PracticeRecord.created_at >= cutoff.replace(tzinfo=None)
+            )
+        if subject_value is not None:
+            practice_query = practice_query.where(
+                _subject_expr() == subject_value
+            )
+        practice_rows = (await session.execute(practice_query)).all()
+
+        topics: dict[tuple[str | None, str | None], dict[str, int]] = {}
+
+        def _bucket(key):
+            if key not in topics:
+                topics[key] = {
+                    "answered": 0,
+                    "obj_a": 0,
+                    "obj_c": 0,
+                    "self_a": 0,
+                    "self_c": 0,
+                    "prac_a": 0,
+                    "prac_c": 0,
+                    "fallback": 0,
+                }
+            return topics[key]
+
+        for (
+            source,
+            is_correct,
+            _mistake_id,
+            payload,
+            resolved_subject,
+            mistake_topic,
+        ) in attempt_rows:
+            key = _attempt_topic_key(payload, mistake_topic)
+            if topic_value is not None and key != topic_value:
+                continue
+            bucket = _bucket((resolved_subject, key))
+            if source in ("system_quiz", "manual"):
+                bucket["obj_a"] += 1
+                bucket["obj_c"] += 1 if is_correct else 0
+                bucket["answered"] += 1
+            elif source == "student_self":
+                bucket["self_a"] += 1
+                bucket["self_c"] += 1 if is_correct else 0
+                bucket["answered"] += 1
+                if _has_fallback(payload):
+                    bucket["fallback"] += 1
+
+        for prac_topic, is_correct, resolved_subject in practice_rows:
+            if topic_value is not None and prac_topic != topic_value:
+                continue
+            if is_correct is None:
+                # 未判行（公式题待自评）不入已答分母，避免正确率虚低（D19=A）。
+                continue
+            bucket = _bucket((resolved_subject, prac_topic))
+            bucket["prac_a"] += 1
+            bucket["prac_c"] += 1 if is_correct else 0
+            bucket["answered"] += 1
+
+        topic_stats = [
+            TopicPracticeStat(
+                topic_id=key,
+                subject=bucket_subject,
+                answered=bucket["answered"],
+                objective=RateStat(
+                    answered=bucket["obj_a"], correct=bucket["obj_c"]
+                ),
+                self_eval=RateStat(
+                    answered=bucket["self_a"], correct=bucket["self_c"]
+                ),
+                practice=RateStat(
+                    answered=bucket["prac_a"], correct=bucket["prac_c"]
+                ),
+                fallback=bucket["fallback"],
+            )
+            for (bucket_subject, key), bucket in sorted(
+                topics.items(), key=lambda item: (item[0][0] or "", item[0][1] or "")
+            )
+        ]
+
+        subject_names: set[str | None] = set(visible_by_subject)
+        for bucket_subject, _key in topics:
+            subject_names.add(bucket_subject)
+        subject_stats: list[SubjectPracticeStat] = []
+        for name in sorted(subject_names, key=lambda value: value or ""):
+            if subject_value is not None and name != subject_value:
+                continue
+            buckets = [
+                bucket
+                for (bucket_subject, _key), bucket in topics.items()
+                if bucket_subject == name
+            ]
+            seen_topics = {
+                key
+                for (bucket_subject, key) in topics
+                if bucket_subject == name and key is not None
+            }
+            visible_ids = visible_by_subject.get(name, set()) if name else set()
+            covered = len(seen_topics & visible_ids)
+            visible_count = len(visible_ids)
+            subject_stats.append(
+                SubjectPracticeStat(
+                    subject=name,
+                    answered=sum(b["answered"] for b in buckets),
+                    objective=RateStat(
+                        answered=sum(b["obj_a"] for b in buckets),
+                        correct=sum(b["obj_c"] for b in buckets),
+                    ),
+                    self_eval=RateStat(
+                        answered=sum(b["self_a"] for b in buckets),
+                        correct=sum(b["self_c"] for b in buckets),
+                    ),
+                    practice=RateStat(
+                        answered=sum(b["prac_a"] for b in buckets),
+                        correct=sum(b["prac_c"] for b in buckets),
+                    ),
+                    fallback=sum(b["fallback"] for b in buckets),
+                    visible_topics=visible_count,
+                    covered_topics=covered,
+                    coverage=(covered / visible_count if visible_count else None),
+                )
+            )
+
+    return PracticeStatsResponse(
+        scope=PracticeStatsScope(
+            subject=subject_value, topic_id=topic_value, days=days
+        ),
+        subjects=subject_stats,
+        topics=topic_stats,
+    )
 
 
 async def _fetch_records(

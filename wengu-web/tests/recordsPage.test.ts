@@ -81,9 +81,10 @@ test("S3 双列表列头：attempts 6 列（不摆作答空列）+ practice 7 �
     src.includes("{PRACTICE_COLUMNS.map((column) => ("),
     "变式表头必须由集合派生",
   );
+  // 数据两表 13 个单元格 + 聚合两表 12 个（每表 6 列；见文件内 PracticeStatsCard）。
   assert.equal(
     (src.match(/<Table\.Td(?:\s+style=\{STICKY_OPERATION\})?>/g) ?? []).length,
-    attemptNames.length + practiceNames.length,
+    attemptNames.length + practiceNames.length + 12,
   );
   assert.ok(src.includes("排序键：记录 id 倒序"), "缺排序键声明");
 });
@@ -134,7 +135,7 @@ test("P8-20：两表学科筛选/搜索接线 + 未分科徽标（useSubjects）
   assert.ok(src.includes("const subjects = useSubjects();"));
   assert.equal(
     (src.match(/label="按学科筛选"/g) ?? []).length,
-    2,
+    3,
     "两表各一个学科筛选",
   );
   assert.equal((src.match(/label="题目关键词"/g) ?? []).length, 2);
@@ -143,4 +144,17 @@ test("P8-20：两表学科筛选/搜索接线 + 未分科徽标（useSubjects）
   assert.ok(src.includes("subject: practiceSubject ?? undefined,"));
   assert.ok(src.includes("q: practiceQ || undefined,"));
   assert.ok(src.includes("未分科"), "subject=None 行必须显「未分科」徽标");
+});
+
+test("P8-21：练习效果聚合展示区（两维表 + 客观/自评分列 + 覆盖率 + 反虚假精确注记）", () => {
+  const src = read("src/pages/RecordsPage.tsx");
+  assert.ok(src.includes("getPracticeStats("), "缺聚合调用");
+  assert.ok(src.includes("subject: statsSubject ?? undefined"));
+  assert.ok(src.includes("练习效果聚合"));
+  assert.ok(src.includes("客观正确率") && src.includes("自评正确率"));
+  assert.ok(src.includes("覆盖率"));
+  assert.ok(src.includes("空白未答不建作答记录"), "缺 D19 反虚假精确注记");
+  assert.ok(src.includes("覆盖率分母"), "缺 D20 分母说明");
+  assert.ok(src.includes("分列显示、不混算"), "缺 D27 分列说明");
+  assert.ok(src.includes("按知识点"));
 });

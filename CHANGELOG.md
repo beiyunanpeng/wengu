@@ -9,6 +9,23 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-21 练习效果聚合（每知识点 + 每学科两维；含后端改动；零迁移）**（2026-12-06，交付分支 `feat/p8-21-practice-stats`，基线 `7cb2b68`；**PR→SHA 锚点待合并后回填**）：
+  新增只读聚合端点 `GET /api/practice/stats`（`subject`/`topic_id`/`days` 可选）。**D27=A**：客观判分
+  （`source ∈ {system_quiz, manual}`）与自评（`source=student_self`，含 formula_fallback 降级行）正确率
+  **分两列不混算**；**D20=B** 覆盖率分母 = `grade_scope_condition()` 作用域内可见知识点集（非全量），
+  covered = 已产生作答的知识点键 ∩ 可见集；**D19=A** 正确率仅反映已作答（practice_records
+  `is_correct IS NULL` 未判行跳过、不入分母；空白作答本就不建 attempt）。attempts 知识点键 = 事件 payload
+  `quiz_topic_id` → 回退 `Mistake.primary_topic_id`；formula_fallback 归属**实读判分链路**：降级行
+  `source=student_self`、事件 payload 带 `"formula_fallback": true`（review.py:1142-47/1164/1168-1180），
+  故计入自评列 + `fallback` 计数。practice_records 计入「已答 / 练习（加练）」与覆盖率、**不混入两列正确率**
+  （无 source 列、无法可靠分客观/自评）。前端 RecordsPage 顶部新增「练习效果聚合」卡（`useSubjects` 学科
+  筛选；学科×6 列 / 知识点×6 列：已答、客观正确率、自评正确率、练习（加练）、覆盖率；反虚假精确注记）。
+  验证：`test_practice_stats_api.py` **新建**（盘上原无）：可见集作用域 1/2、coverage 字面 1.0/0.0、客观
+  {2,1}/自评 {1,1}/练习 {2,2}/已答 5/fallback 1、未判行不入分母、topic 两行、`?subject=` 收窄、只读计数
+  不变；后端全量 **1095**、前端 **156/0**、`tsc` 0、`ruff` 绿、守卫 25、presentation sm157/sub101/
+  compact-sm68（预纳入）；蕴含靶 1/2/3 各单独见红后字节还原；DoD 两张 headless CDP 截图（scratch 隔离
+  实例）并入人工验收六单并一。残留：「每套卷」维度等 P8-22；加练正确率单列不拆客观/自评。
+
 - **P8-20 练习记录学科过滤 + 搜索（含后端改动；零迁移）**（2026-12-05，交付分支 `feat/p8-20-records-subject-search`，基线 `7782311`；**PR #108 → main `d47c74d`**（squash；交付 `22156e5`；CI 三 job 全绿 api 6m6s / web 21s / transcribe 6s，日志实取 api **1094 passed in 339.31s**、web **155/0**））：
   attempts/practice_records 无 subject 列，学科改**三路 SQL 派生**（scalar 子查询 + COALESCE）：attempts
   `mistake→primary_topic→seed` 优先于 `problem_bank`；practice `topic→seed` 优先于 `problem_bank`；三路全空
