@@ -4882,7 +4882,7 @@ seeds/vocab/
 | P8-15 | 导入页模板/提示词可达 + data/audio 首启创建 + 空态文案 | L3、P9（禁把 audio 加进备份包） | 无 | 零 | 2 |
 | P8-16 | 英语词形反查索引 + 抽词归一 + 词卡 exchange/词根展示 | D14=A 归一到原形 | 无 | 零 | 3 |
 | P8-17 | 学科筛选控件落地（**纯前端·5 页**：BankPage 手填主考点纯筛选下拉 / MistakesPage 页面级学科筛选 / SchedulePage 课表 / ReviewCalendarPage 复习日历 / ReviewPage 复习队列；纯筛选不写库，D29/B4） | D29/B4（2026-12-04 拍板） | P8-1 | 零 | 2 |
-| P8-18 | 背诵单元释放：灌库写 unit + 排序单元优先 + 历史行回填 | D12=B | P8-1 | **有**（回填） | 3 |
+| P8-18 | 背诵到期队列单元优先排序（收窄·回填砍·灌库写unit已实现） | D12=B（仓内无展开·采审核方默认键序） | 无 | **零** | 1 |
 | P8-19 | 课表日期区间制 + 节次上限 16 + copy 端点 + 两消费点 + 迁移测试三断言同轮 | D15=B、D16=B（无全局开关）、D17=16 | 无 | **有** | 3 |
 | P8-20 | 练习记录学科过滤 + 搜索（学科**三路派生**：attempts `mistake→primary_topic_id→seed.subject` / practice_records `topic_id→seed.subject` / 两表 `problem_bank_id→ProblemBankItem.subject`，取先命中；q 题干关键词搜索；三路全空→「未分科」徽标禁止丢弃；含后端、零迁移） | D18=A | P8-1 | 零 | 3 |
 | P8-21 | 练习效果聚合（**每知识点 + 每学科**两维；D19=A 已答正确率+反虚假精确注记、卷面完成度随套卷归 P8-22；D27=A 客观判分与自评正确率分两列不混算；D20=B 覆盖率分母=`seed_grade_ceiling` 作用域内可见集、与 P8-26 同口径；「每套卷」维度等 P8-22；含后端、零迁移） | D19=A、D20=B、D27=A | P8-20 | 零 | 3 |
@@ -6037,6 +6037,42 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **必改清单（含连带，presentation 预先纳入；测试文件已 ls-tree 确认·第 68 次教训）**：`wengu-web/src/pages/DashboardPage.tsx`、`wengu-web/tests/dashboard.test.ts`（**已 ls-tree 确认存在**，扩展学科表可展开断言）、`wengu-web/tests/presentation.test.ts`（卡片改表格连带 size= 计数）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
   **明确不改**：`wengu-api/**`（零后端改动）、`migrations/**`、`requirements.txt`、`getDashboard` 端点、`test_dashboard_api.py`。
 - **禁止**：改后端加按科错因/按科三窗口聚合（展开仅复用现有 concepts）；看板硬编码第四份学科清单（须消费 P8-30 真源）；新增时间窗口/参数（K3 沿用现有）；做学期维度（已撤销）；skip/xfail。
+
+### P8-18 背诵到期队列单元优先排序（收窄版·纯逻辑·零迁移·零数据变更；批次 4）
+
+- **状态**：待落盘出卡（2026-12-06）。
+- **需求出处 + 收窄说明**：票表 P8-18 原「背诵单元释放：灌库写 unit + 排序单元优先 + 历史行回填」。据盘上取证**收窄**——「灌库写 unit」与前端 unit 链路**已在盘上实现**（见实读③）、生产库 1775 条 unit 全 NULL、D12=B 原文不在仓库；经决策人裁定**砍掉历史回填**（无依据 + 改生产数据高危），本票仅做「排序单元优先」。排序键序采**审核方默认口径**（R1，决策人已确认「都按默认」）。迁移列由「有（回填）」改「零」、点数 3→1。
+- **依赖**：无前置未满足（unit 列 0020 已存在、背诵链路 P8-12/13 已合）。**迁移：零；数据变更：零**。
+- **盘上实读（2026-12-06 审核方实取；投单时施工方须复取）**：
+  ① `RecitationItem.unit`（recitation.py:34）nullable Text，自 0020 迁移建列，**无 CHECK、无 index**。
+  ② 排序落点 due_items：`due.sort(key=(scheduled_next or date.min, item.id))`（recitation.py:525）——**不含 unit**，本票唯一改动点。
+  ③ unit 写入/展示链路已通：灌库 `recitation_import.py` 解析 prompt,answer,unit 三列（HEADER_KEYWORDS 含 unit）；`create_item`(346/372)、`update_item`(393/414) 写 unit；前端 ParentPage 手填「单元」框(546)+灌库示例 `abandon,放弃,Unit 1`(591)+条目表「单元」列(822/837)。
+  ④ 生产库（只读核）：recitation_items 1775 行 **unit 全 NULL**、dictation_sheets 0 行 → 排序加 unit 键对现网短期无效果（全 NULL 同序），为带 unit 新数据铺路。
+  ⑤ 测试落点：`test_recitations_api.py` 存在（并入排序用例，不新建）；基线后端 1097、前端 163/0、tsc 0、ruff 绿、守卫 25、main `7cd80b0`。
+- **口径裁定（审核方默认·决策人已确认「都按默认」）**：
+  R1 due.sort 键改为 `(unit 为空, unit 数值感知自然序, scheduled_next or date.min, item.id)`：有单元的条目**聚组排前**、按单元**数值感知自然序**（Unit 2 < Unit 10）、**unit=NULL 排最后**（无单元历史条目不抢占复习进度；现网全 NULL 暂时保持原 id 序、无破坏性变更），单元内再按到期日、同到期按 id。**unit 作主键**（单元优先于到期日）。
+  R2 零迁移：不动 unit 列、**不加索引**（1775 行内存排序，加索引属过度工程）、不改任何生产数据（不回填）。
+  R3 仅改 due 队列**展示顺序**，不动 `is_due` 到期判定、不动排期写入。
+- **任务**：A) 改 due_items 排序键（R1）；B) test_recitations_api 并入排序用例（构造多单元+NULL+跨单元到期日，断言新序 + is_due 集合不变）；C) 治理留痕四件。
+- **DoD（运行态证据；附「因不 X 而红」靶）**：
+  1. 零改动面：`migrations/**` diff 0、无 backfill 脚本、生产库 unit 值不变；后端全量 1097 + 新增排序用例数（实取）。
+  2. 排序键（R1）：有 unit 聚组、单元数值序正确、NULL 排最后、单元内到期序正确（靶：删 unit 键→混序红；NULL 排前红；纯字典序致 Unit10<Unit2 红）。
+  3. is_due 不变：到期集合与改序前逐条一致、仅顺序变（靶：排序误增删到期项→红）。
+  4. 前端到期复习卡片流按新序渲染、A 形态卡片流不破坏。
+  5. node --test 163 + 新增数、tsc 0、ruff 全仓绿、守卫 25 不受牵连。
+  6. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 排序前后序列对照 +「审核方需复核的点」。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 去掉 unit 排序键 | 红 | R1 + DoD2 |
+  | 2 | NULL 单元排最前 | 红 | R1 + DoD2 |
+  | 3 | 单元纯字典序(Unit10<Unit2) | 红 | R1 + DoD2 |
+  | 4 | 排序改动误伤 is_due 集合 | 红 | R3 + DoD3 |
+  | 5 | 新增迁移或 backfill | 红 | R2 + DoD1 |
+  | 6 | 〔不列靶〕单元序业务合理性 | — | ③ 兜底：人工验收 |
+- **必改清单**：`wengu-api/app/services/recitation.py`（due_items 排序键）、`wengu-api/tests/integration/test_recitations_api.py`（排序用例并入）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`（本票描述改收窄 + 状态行）、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`migrations/**`（零迁移）、unit 列定义、灌库/手填逻辑（已实现）、前端组件（除顺序自然跟随）、dictation 相关。
+- **禁止**：加迁移或回填 1775 条历史 unit（无依据 + 改生产数据，已裁定砍）；为排序给 unit 加索引（过度工程）；动 is_due 排期判定；改 unit 列定义；新依赖；skip/xfail。
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。

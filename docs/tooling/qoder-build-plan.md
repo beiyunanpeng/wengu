@@ -7735,3 +7735,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **卡面缺陷**：出卡臆断 ConceptMasteryView 带 subject（实读 dashboard.py 多处 subject 误推到该视图），致「零后端」与「按 subject 前端过滤」两约束互斥；经决策人 AskUserQuestion 裁定「允许最小后端补 subject」，审核方追认 4 文件最小后端 diff。记第 71 次审核方缺陷 §7 第 57 条（第 65 次 R5 同族 + 第 36-41 次蕴含自检同族）。
 - **本票含最小后端改动**，部署需 `deploy-local.ps1` 重启后端载 ConceptMasteryView.subject + 重建 bundle。
 - 部署后运行态坐实：在线服务载 bc6a32b（/api/subjects 含 eligible + practice/stats 聚合 + dashboard concepts 带 subject）。
+
+
+### P8-18 投单块（2026-12-06，审核方出卡·收窄版·纯逻辑·零迁移·零数据变更；批次 4）
+
+【依赖】无前置未满足；unit 列 0020 已存在、背诵链路 P8-12/13 已合。零迁移、零数据变更。原票三件事盘上已实现「灌库写 unit」、经决策人裁定砍「历史回填」（无 D12 依据 + 1775 条无单元线索 + 改生产数据高危）。
+【任务】改 due_items（recitation.py:525）排序键 R1=(unit为空, unit数值感知自然序, scheduled_next or date.min, item.id)：有单元聚组排前、Unit 2 < Unit 10、NULL 排最后、单元内到期日、同到期按 id；仅改展示顺序、不动 is_due、不加索引、不回填。
+【DoD】1. migrations diff 0、无 backfill、生产库 unit 不变、后端 1097+新增；2. 排序键（删 unit 键→混序红／NULL 排前红／纯字典序 Unit10<Unit2 红）；3. is_due 集合不变（仅顺序变）；4. 前端到期复习卡片流按新序渲染、A 形态不破坏；5. node --test 163+新增、tsc 0、ruff 绿、守卫 25；6. LF/UTF-8/无 BOM + 排序前后序列对照。
+【蕴含表】去掉 unit 排序键／NULL 单元排最前／单元纯字典序／排序误伤 is_due／新增迁移或 backfill → 各自红；单元序业务合理性不列靶人工验收。
+【必改清单】wengu-api/app/services/recitation.py、wengu-api/tests/integration/test_recitations_api.py、docs/STATUS.md、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md（白名单 6 文件）。明确不改：migrations/**、unit 列定义、灌库/手填逻辑、前端组件、dictation 相关。
+【禁止】加迁移或回填 1775 条历史 unit；为排序加索引；动 is_due；改 unit 列定义；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-18-due-unit-order origin/main`；一票一 PR 分支冻结；中文 commit 用 `git commit -F <仓库外 UTF-8 文件>`；提交前 `git diff --name-only` 核对贴清单（越界即停，白名单 6 文件）；卡面与盘上不符以盘上为准并上报；凡需改卡面口径/白名单/DoD 的裁定回审核方确认写入留痕（§7 第 32 条）。
