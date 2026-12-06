@@ -23,6 +23,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.subjects import valid_subject_names
 from app.core.runtime_config import (
     MAX_DAILY_REVIEW_LIMIT,
     daily_review_limit,
@@ -59,8 +60,8 @@ from app.services.recompute import (
     Event as RecomputeEvent,
 )
 from app.services.review_policy import (
-    SUBJECT_LADDERS,
     ReviewState,
+    canonical_subject,
     decide,
     initial_state,
     ladder_for,
@@ -356,8 +357,11 @@ async def _resolve_subject(
 
     # 未确认主考点时，用转录草稿自带的学科定阶梯（只决定复习节奏，不等于挂知识点）
     hint = (subject_hint or "").strip()
-    if hint in SUBJECT_LADDERS:
-        return hint, "source_subject"
+    if hint:
+        # P8-30：校验集合与 /api/subjects 同一 manifest 派生；道法归并为道德与法治。
+        canonical = canonical_subject(hint, await valid_subject_names(session))
+        if canonical is not None:
+            return canonical, "source_subject"
 
     raise ReviewSubjectMissing(
         "无法确定学科，未创建错题与复习排期："
@@ -365,9 +369,11 @@ async def _resolve_subject(
     )
 
 
-def _ladder_for_subject(subject: str) -> tuple[int, ...]:
+async def _ladder_for_subject(
+    session: AsyncSession, subject: str
+) -> tuple[int, ...]:
     try:
-        return ladder_for(subject)
+        return ladder_for(subject, await valid_subject_names(session))
     except ValueError as exc:
         raise ReviewSubjectUnsupported(
             f"{exc}；未创建错题与复习排期"
@@ -539,7 +545,7 @@ async def schedule_initial(
     subject, subject_source = await _resolve_subject(
         session, mistake, version, subject_hint=subject_hint
     )
-    ladder = _ladder_for_subject(subject)
+    ladder = await _ladder_for_subject(session, subject)
     mastery_value = await _mastery_for(
         session, _confirmed_concepts(version)
     )

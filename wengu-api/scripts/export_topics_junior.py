@@ -40,7 +40,6 @@ DEFAULT_OUT = PROJECT_ROOT / "docs" / "templates" / "topics_junior.tsv"
 # 与 app/seed/loader.py 同一约定（P5-15）；本脚本保持纯标准库、不 import app，
 # 两侧常量一致性由 tests/integration/test_local_namespace.py 守卫钉死。
 LOCAL_PREFIX = "loc_"
-LOCAL_SUBJECTS = ("语文", "化学")
 LEGACY_LOCAL_PREFIXES = ("cnl_", "cnc_")
 # 转录目录维持初中-scoped（P5-10 定案二）：不继承 import_seed 的收录范围。
 JUNIOR_GRADES = range(7, 10)
@@ -106,8 +105,13 @@ def _local_files(directories: list[Path]) -> list[Path]:
     return files
 
 
-def load_local_topics(directories: list[Path], taken_ids: set[str]) -> tuple[list[dict], list[str]]:
-    """读取本地 seed；坏文件/坏条目/冲突 id 跳过并返回告警（与运行时装载器同语义）。"""
+def load_local_topics(
+    directories: list[Path], taken_ids: set[str], allowed_subjects: set[str]
+) -> tuple[list[dict], list[str]]:
+    """读取本地 seed；坏文件/坏条目/冲突 id 跳过并返回告警（与运行时装载器同语义）。
+
+    P8-30：学科集合由上游 topics 派生（与 /api/subjects local_seed_eligible 同口径）。
+    """
 
     topics: list[dict] = []
     warnings: list[str] = []
@@ -127,7 +131,7 @@ def load_local_topics(directories: list[Path], taken_ids: set[str]) -> tuple[lis
             subject = item.get("subject")
             if (
                 not isinstance(subject, str)
-                or subject not in LOCAL_SUBJECTS
+                or subject not in allowed_subjects
                 or not isinstance(item.get("name"), str)
             ):
                 warnings.append(f"跳过本地条目 {item['id']}（{path.name}）：学科/名称非法")
@@ -163,7 +167,12 @@ def load_topics(src: Path, local_dirs: list[Path] | None = None) -> tuple[list[d
         raise ValueError(f"{src} 应是非空 JSON 数组（先运行 import_seed.py 生成 seed）")
 
     taken = {str(t.get("id")) for t in topics if isinstance(t, dict)}
-    local_topics, warnings = load_local_topics(local_dirs or [], taken)
+    allowed = {
+        t.get("subject")
+        for t in topics
+        if isinstance(t, dict) and isinstance(t.get("subject"), str)
+    }
+    local_topics, warnings = load_local_topics(local_dirs or [], taken, allowed)
     return [*topics, *local_topics], warnings
 
 

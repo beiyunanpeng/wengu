@@ -69,6 +69,20 @@ LOCAL_TOPICS = [
 ]
 
 
+def _upstream(topic_id: str, subject: str) -> dict:
+    return {
+        "id": topic_id,
+        "subject": subject,
+        "name": f"{subject}上游点",
+        "domain": "通用",
+        "grade": 7,
+        "semester": "上册",
+        "type": "conceptual",
+        "unaudited": True,
+        "blind_verified": True,
+    }
+
+
 def _settings(tmp_path: Path) -> Settings:
     return Settings(data_dir=tmp_path / "data", seeds_dir=tmp_path / "seeds")
 
@@ -135,6 +149,24 @@ async def _create_topic(
     )
     assert response.status_code == 201, response.text
     return response.json()
+
+
+async def _seed_upstream_rows(
+    factory: async_sessionmaker, *subjects: str
+) -> None:
+    """P8-30：manifest 来自 DB；本地自建与复习阶梯按派生集合校验。"""
+
+    async with factory() as session, session.begin():
+        for index, subject in enumerate(subjects):
+            session.add(
+                KnowledgeSeed(
+                    id=f"cnm_up_{index}",
+                    subject=subject,
+                    name=f"{subject}上游点",
+                    unaudited=True,
+                    blind_verified=False,
+                )
+            )
 
 
 async def _create_item(
@@ -213,7 +245,10 @@ async def test_loader_merges_local_sources_and_survives_restart(
     tmp_path: Path,
 ) -> None:
     settings = _settings(tmp_path)
-    _write_json(settings.seeds_dir / "data" / "topics.json", [UPSTREAM_TOPIC])
+    _write_json(
+        settings.seeds_dir / "data" / "topics.json",
+        [UPSTREAM_TOPIC, _upstream("cnm_c", "语文"), _upstream("cnm_h", "化学")],
+    )
     _write_json(settings.seeds_dir / "data" / "dependencies.json", [])
     # 单前缀命名空间下两科共用 loc_ 序号空间：化学夹具避开语文的 loc_001..003
     _write_json(settings.seeds_dir / "local" / "topics_化学.json", [
@@ -236,7 +271,15 @@ async def test_loader_merges_local_sources_and_survives_restart(
         rows = (await session.execute(select(KnowledgeSeed))).scalars().all()
 
     by_id = {row.id: row for row in rows}
-    assert set(by_id) == {"cnm_001", "loc_101", "loc_001", "loc_002", "loc_003"}
+    assert set(by_id) == {
+        "cnm_001",
+        "cnm_c",
+        "cnm_h",
+        "loc_101",
+        "loc_001",
+        "loc_002",
+        "loc_003",
+    }
     assert by_id["cnm_001"].source is None
     for topic_id in ("loc_101", "loc_001", "loc_002", "loc_003"):
         row = by_id[topic_id]
@@ -252,7 +295,7 @@ async def test_loader_merges_local_sources_and_survives_restart(
         await load_seed(session, settings.seeds_dir, settings.data_dir)
     async with factory() as session:
         count = len((await session.execute(select(KnowledgeSeed))).scalars().all())
-    assert count == 5
+    assert count == 7
 
     assert next_local_id("loc_", {"loc_001", "loc_009", "cnx_100"}) == "loc_010"
 
@@ -261,6 +304,7 @@ async def test_loader_merges_local_sources_and_survives_restart(
 async def test_local_topic_crud_writes_atomic_file(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     factory = _migrated(tmp_path)
+    await _seed_upstream_rows(factory, "语文", "化学")
     before = _seed_digest()
 
     async with _client(factory, settings) as client:
@@ -324,11 +368,11 @@ async def test_local_topic_crud_writes_atomic_file(tmp_path: Path) -> None:
         upstream_delete = await client.delete("/api/local-seed/topics/cnm_001")
         assert (upstream_patch.status_code, upstream_delete.status_code) == (404, 404)
 
-        assert (
-            await client.post(
-                "/api/local-seed/topics", json={"subject": "数学", "name": "有理数"}
-            )
-        ).status_code == 422
+        # P8-30：数学上游点存在 → manifest 派生允许本地自建（不再限语文/化学）
+        created_math = await client.post(
+            "/api/local-seed/topics", json={"subject": "数学", "name": "有理数"}
+        )
+        assert created_math.status_code == 201, created_math.text
         assert (
             await client.post(
                 "/api/local-seed/topics", json={"subject": "语文", "name": "  "}
@@ -364,6 +408,7 @@ async def test_local_seed_id_counter_never_reuses_deleted_ids(tmp_path: Path) ->
 
     settings = _settings(tmp_path)
     factory = _migrated(tmp_path)
+    await _seed_upstream_rows(factory, "语文")
     counter_path = settings.data_dir / "seeds_local" / "_id_counters.json"
 
     async with _client(factory, settings) as client:
@@ -403,13 +448,23 @@ async def test_local_seed_id_counter_never_reuses_deleted_ids(tmp_path: Path) ->
         assert not list(topics_path.parent.glob("._counters-*.tmp"))
 
     # 重启：装载器只读 topics_*.json，不把计数器当 seed
-    _write_json(settings.seeds_dir / "data" / "topics.json", [UPSTREAM_TOPIC])
+    _write_json(
+        settings.seeds_dir / "data" / "topics.json",
+        [UPSTREAM_TOPIC, _upstream("cnm_c", "语文")],
+    )
     _write_json(settings.seeds_dir / "data" / "dependencies.json", [])
     async with factory() as session:
         await load_seed(session, settings.seeds_dir, settings.data_dir)
     async with factory() as session:
         ids = set((await session.execute(select(KnowledgeSeed.id))).scalars())
-    assert ids == {"cnm_001", "loc_001", "loc_002", "loc_005"}
+    assert ids == {
+        "cnm_001",
+        "cnm_c",
+        "cnm_up_0",
+        "loc_001",
+        "loc_002",
+        "loc_005",
+    }
 
 
 @pytest.mark.integration
@@ -419,7 +474,10 @@ async def test_loader_skips_underscore_files_in_both_local_sources(
     """`_id_counters.json` 与其它下划线文件不是 topics 数组，两个本地源都必须跳过。"""
 
     settings = _settings(tmp_path)
-    _write_json(settings.seeds_dir / "data" / "topics.json", [UPSTREAM_TOPIC])
+    _write_json(
+        settings.seeds_dir / "data" / "topics.json",
+        [UPSTREAM_TOPIC, _upstream("cnm_c", "语文")],
+    )
     _write_json(settings.seeds_dir / "data" / "dependencies.json", [])
     _write_json(settings.seeds_dir / "local" / "_hidden.json", [
         {"id": "loc_777", "subject": "化学", "name": "不应装载"}
@@ -439,7 +497,7 @@ async def test_loader_skips_underscore_files_in_both_local_sources(
         await load_seed(session, settings.seeds_dir, settings.data_dir)
     async with factory() as session:
         ids = set((await session.execute(select(KnowledgeSeed.id))).scalars())
-    assert ids == {"cnm_001", "loc_001"}
+    assert ids == {"cnm_001", "cnm_c", "loc_001"}
     # 计数器文件本身未被改写
     assert json.loads(
         (settings.data_dir / "seeds_local" / "_id_counters.json").read_text(
@@ -452,6 +510,7 @@ async def test_loader_skips_underscore_files_in_both_local_sources(
 async def test_local_topic_closes_bank_gap_end_to_end(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     factory = _migrated(tmp_path)
+    await _seed_upstream_rows(factory, "语文")
     before = _seed_digest()
 
     async with _client(factory, settings) as client:
@@ -510,6 +569,7 @@ async def test_local_topic_closes_bank_gap_end_to_end(tmp_path: Path) -> None:
 async def test_delete_unbinds_mistakes_and_bank_items(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     factory = _migrated(tmp_path)
+    await _seed_upstream_rows(factory, "语文")
     before = _seed_digest()
 
     async with _client(factory, settings) as client:

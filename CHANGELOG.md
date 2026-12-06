@@ -9,6 +9,23 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-30 白名单入 API（eligible manifest 派生；含后端改动；零迁移）**（2026-12-06，交付分支 `feat/p8-30-eligible-api`，基线 `8fe025a`；**PR→SHA 锚点待合并后回填**）：
+  三处学科硬编码白名单收编到 `/api/subjects` 动态派生。`SubjectItem` 新增 `local_seed_eligible`
+  （= manifest 含 `SOURCE_SEED`，原 `LocalSeedPage.SUBJECTS=["语文","化学"]` 的旧假设被"上游已收录"
+  推翻，按决策人裁定以 manifest 为准）与 `vocab_import_eligible`（= entry 的 `sources` 非空）；
+  `MEMORY_SUBJECTS`/`SUBJECT_LADDERS` 删除，复习阶梯改 `ladder_for(subject, subjects)` 由调用方传 manifest
+  派生集合（数学类 MATH_LADDER、其余含科学为 MEMORY_LADDER），`recitation_import` 校验改
+  `valid_subject_names`，**道法归并为道德与法治**（不再作独立学科）。第四处后端硬编码 `LOCAL_SUBJECTS`
+  同步收编（装载器按上游 seed 学科、创建/列表按 manifest、导出脚本按上游 topics 派生）。前端
+  LocalSeedPage/ParentPage 两处镜像删除，改吃 `useEligibleSubjects(...)`；`LocalTopicCreatePayload.subject`
+  收宽为 string。验证：`test_subject_source` 增 eligible 三源字面断言并把前端硬编码普查白名单翻转为空集；
+  `test_review_policy` 增道法归并/科学阶梯；`test_recitation_import` 增科学纳入+道法归并落库；
+  `test_local_seed` 补上游夹具并验证派生闸门；`test_local_namespace` 断言两模块无 `LOCAL_SUBJECTS`；
+  前端新增 `localSeedPage.test.ts`（新建）+ subjects eligible 用例；后端全量 **1097**、前端 **160/0**、
+  `tsc` 0、`ruff` 绿、守卫 25；蕴含靶 1/2/3/4 各单独见红后字节还原；DoD 两张 headless CDP 截图
+  （scratch 隔离实例）并入人工验收六单并一。残留：仅 SOURCE_LOCAL 的学科不计 local eligible（manifest
+  派生边界）；道法别名仅在导入侧归并。
+
 - **P8-21 练习效果聚合（每知识点 + 每学科两维；含后端改动；零迁移）**（2026-12-06，交付分支 `feat/p8-21-practice-stats`，基线 `7cb2b68`；**PR #109 → main `341d905`**（squash；交付 `94c58f3`；CI 三 job 全绿 api 4m43s / web 28s / transcribe 6s，日志实取 api **1095 passed in 257.62s**、web **156/0**））：
   新增只读聚合端点 `GET /api/practice/stats`（`subject`/`topic_id`/`days` 可选）。**D27=A**：客观判分
   （`source ∈ {system_quiz, manual}`）与自评（`source=student_self`，含 formula_fallback 降级行）正确率

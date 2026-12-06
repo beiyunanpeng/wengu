@@ -11,7 +11,7 @@ from alembic import command
 from alembic.config import Config
 from app.core.database import create_sqlite_engine, get_session
 from app.main import create_app
-from app.models import RecitationItem
+from app.models import KnowledgeSeed, RecitationItem
 from app.services.recitation_import import (
     MAX_IMPORT_BODY_BYTES,
     MAX_IMPORT_ROWS,
@@ -250,6 +250,38 @@ async def test_same_text_twice_is_idempotent(tmp_path) -> None:
         "errors": [],
     }
     assert len(await _items(factory)) == 2
+
+
+async def test_derived_subject_accepts_science_and_merges_daofa(tmp_path) -> None:
+    """P8-30：导入校验集合从 manifest 派生；道法归并为道德与法治、科学纳入。"""
+
+    factory = _migrated(tmp_path)
+    async with factory() as session, session.begin():
+        session.add(
+            KnowledgeSeed(id="cnk_001", subject="科学", name="物质", unaudited=True)
+        )
+        session.add(
+            KnowledgeSeed(
+                id="cnk_002", subject="道德与法治", name="法治", unaudited=True
+            )
+        )
+
+    async with _client(factory) as client:
+        science = await client.post(
+            "/api/recitations/import",
+            json={"subject": "科学", "text": "光合作用,plant\n"},
+        )
+        assert science.status_code == 200, science.text
+        merged = await client.post(
+            "/api/recitations/import",
+            json={"subject": "道法", "text": "宪法,law\n"},
+        )
+        assert merged.status_code == 200, merged.text
+
+    subjects = [row[0] for row in await _items(factory)]
+    assert "科学" in subjects
+    assert "道德与法治" in subjects
+    assert "道法" not in subjects  # 别名不落成独立学科，避免重复计数
 
 
 async def test_subject_outside_memory_subjects_is_rejected(tmp_path) -> None:

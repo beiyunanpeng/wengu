@@ -10,6 +10,7 @@ from app.services.review_policy import (
     MATH_LADDER,
     MEMORY_LADDER,
     ReviewState,
+    canonical_subject,
     decide,
     initial_state,
     ladder_for,
@@ -95,12 +96,22 @@ def test_wrong_never_regresses_rung_but_resets_streak() -> None:
 
 
 def test_memory_and_math_ladders_are_subject_specific() -> None:
-    assert ladder_for("数学") == MATH_LADDER
-    assert ladder_for("物理") == MATH_LADDER
-    assert ladder_for("英语") == MEMORY_LADDER
-    assert ladder_for("历史") == MEMORY_LADDER
+    # P8-30：记忆集合由 manifest 派生集合传入，不再硬编码 frozenset。
+    known = {"英语", "历史", "科学", "道德与法治"}
+    assert ladder_for("数学", known) == MATH_LADDER
+    assert ladder_for("物理", known) == MATH_LADDER
+    assert ladder_for("英语", known) == MEMORY_LADDER
+    assert ladder_for("科学", known) == MEMORY_LADDER
     with pytest.raises(ValueError, match="未配置复习阶梯"):
-        ladder_for("信息技术")
+        ladder_for("信息技术", known)
+
+
+def test_daofa_alias_merges_into_moral_and_law() -> None:
+    known = {"道德与法治", "语文"}
+    assert canonical_subject("道法", known) == "道德与法治"
+    assert canonical_subject(" 道法 ", known) == "道德与法治"
+    assert canonical_subject("道德与法治", known) == "道德与法治"
+    assert canonical_subject("道法", {"语文"}) is None
 
 
 def test_invalid_state_or_ladder_is_rejected() -> None:

@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.subjects import valid_subject_names
 from app.models import RecitationItem
 from app.services.recitation import (
     CANDIDATE_SUBJECT,
@@ -31,7 +32,7 @@ from app.services.recitation import (
     RecitationInvalid,
     create_item,
 )
-from app.services.review_policy import MEMORY_SUBJECTS
+from app.services.review_policy import canonical_subject
 
 MAX_IMPORT_BODY_BYTES = 256 * 1024
 MAX_IMPORT_ROWS = 500
@@ -214,11 +215,13 @@ async def import_items(
 ) -> ImportReport:
     """逐行走既有 `create_item`；重复只报告、不更新已有行，坏行不阻断好行。"""
 
-    subject = subject.strip()
-    if subject not in MEMORY_SUBJECTS:
+    known = await valid_subject_names(session)
+    normalized = canonical_subject(subject, known)
+    if normalized is None:
         raise ImportRejected(
-            f"subject 必须是 {sorted(MEMORY_SUBJECTS)} 之一", field="subject"
+            f"subject 必须是 {sorted(known)} 之一", field="subject"
         )
+    subject = normalized
 
     parsed = parse_text(text)
     issues = list(parsed.issues)

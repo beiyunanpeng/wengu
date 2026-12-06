@@ -119,11 +119,38 @@ async def valid_subject_names(session: AsyncSession) -> frozenset[str]:
     return frozenset(await derive_subject_manifest(session))
 
 
+def vocab_import_eligible(entry: SubjectEntry) -> bool:
+    """P8-30：可背诵/词表灌库 = manifest 有该科 entry 且 sources 非空。"""
+
+    return bool(entry.sources)
+
+
+def local_seed_eligible(entry: SubjectEntry) -> bool:
+    """P8-30：可本地自建章级点 = 该科有上游 seed 数据（SOURCE_SEED）。
+
+    原前端硬清单 ["语文","化学"] 来自"两科空 seed 起步"的旧假设，已被上游收录
+    推翻（AGENTS §3）；按决策人裁定以 manifest 为准，扩到全部有 seed 的学科。
+    """
+
+    return SOURCE_SEED in entry.sources
+
+
+async def local_seed_subject_names(session: AsyncSession) -> frozenset[str]:
+    """本地自建校验集合（与 R1 同一 manifest 派生，禁止第二份清单）。"""
+
+    manifest = await derive_subject_manifest(session)
+    return frozenset(
+        name for name, entry in manifest.items() if local_seed_eligible(entry)
+    )
+
+
 class SubjectItem(BaseModel):
     name: str
     topic_count: int
     in_scope_count: int
     sources: list[str]
+    local_seed_eligible: bool
+    vocab_import_eligible: bool
 
 
 class SubjectsResponse(BaseModel):
@@ -143,6 +170,8 @@ async def list_subjects(
                 topic_count=entry.topic_count,
                 in_scope_count=entry.in_scope_count,
                 sources=list(entry.sources),
+                local_seed_eligible=local_seed_eligible(entry),
+                vocab_import_eligible=vocab_import_eligible(entry),
             )
             for entry in sorted(manifest.values(), key=lambda item: item.name)
         ],
