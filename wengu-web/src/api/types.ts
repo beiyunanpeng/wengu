@@ -760,6 +760,8 @@ export interface DashboardResponse {
   streak: DashboardStreak;
   pomodoros_today: number;
   focus_minutes_this_week: number;
+  pomodoros_abandoned_today: number;
+  pomodoro_interrupt_rate: number;
   recitations_today: number;
   recitation_limit: number;
 }
@@ -1013,6 +1015,9 @@ export interface PomodoroSession {
 
 export interface ActivePomodoroResponse {
   session: PomodoroSession | null;
+  tick_seconds: number;
+  remind_below_pct: number;
+  urgent_below_pct: number;
 }
 
 export interface PomodoroCompletionResponse {
@@ -1025,6 +1030,9 @@ export interface PomodoroCompletionResponse {
 export interface PomodoroAbandonResponse {
   session_id: number;
   status: PomodoroSessionStatus;
+  event_id: number;
+  actual_seconds: number;
+  created: boolean;
 }
 
 export interface BackupManifestSummary {
@@ -1095,6 +1103,9 @@ export interface AppConfigValues {
   exam_day_limit_factor: number;
   setup_completed: boolean;
   seed_grade_ceiling: number;
+  pomodoro_tick_seconds: number;
+  pomodoro_remind_below_pct: number;
+  pomodoro_urgent_below_pct: number;
 }
 
 export interface AppConfig {
@@ -1113,6 +1124,9 @@ export interface ConfigUpdate {
   exam_day_limit_factor?: number;
   setup_completed?: boolean;
   seed_grade_ceiling?: number;
+  pomodoro_tick_seconds?: number;
+  pomodoro_remind_below_pct?: number;
+  pomodoro_urgent_below_pct?: number;
 }
 
 export interface SetupStatus {

@@ -6076,7 +6076,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-24 番茄钟中断事件 + tick 可配 + 时长现算/服务端校验 + 分档配色（D30=B 降为零迁移·纯逻辑；批次 4）
 
-- **状态**：待落盘出卡（2026-12-06）。
+- **状态**：**已交付待审**（2026-12-06 施工；交付分支 `feat/p8-24-pomodoro-interrupt`、基线 `36c3e20` 实取复核；**PR→SHA 锚点待合并后回填**。实跑：后端全量 1106、前端 167/0、tsc 0、ruff 绿、守卫 25；靶 1–7 各自见红、靶 8 迁移 diff 空。白名单扩展 `test_pomodoro_sessions.py` + `DashboardPage.tsx`（经决策人 AskUserQuestion 裁定，待审核方追认）+ `test_config_api.py`（config 字典机械连带）。投单块见 `docs/tooling/qoder-build-plan.md`，交付补记见该文件末尾追加段）。
 - **需求出处**：票表 P8-24；D26=A（中断率只进家长看板）、D28=A（tick 1/5/15/60s 默认 60 热加载·到点 setTimeout 单独检测·时长提交瞬间现算·服务端按 started_at 校验超差拒绝不重算）、**D30=B（零迁移事件派生·不加 ended_at 列）**、D31=A（中断=点放弃触发 abandon 唯一动作）、D32=B（三档字面阈值进 app-config+字面守卫）。依赖 P8-14（已合并）。**迁移：零**（D30=B 连带，0027 归 P8-22 独占）。
 - **盘上实读（2026-12-06 审核方实取；投单时施工方须复取）**：
   ① `models/pomodoro.py`：PomodoroSession 字段 id/started_at/planned_minutes/mistake_id/actor/status；status CHECK('active','completed','abandoned')、planned_minutes CHECK 5-120、Index(status)；**无 ended_at**（D30=B 不加）。

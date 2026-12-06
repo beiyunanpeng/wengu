@@ -172,6 +172,8 @@ class DashboardSnapshot:
     streak: StreakSummary
     pomodoros_today: int
     focus_minutes_this_week: int
+    pomodoros_abandoned_today: int
+    pomodoro_interrupt_rate: float
     recitations_today: int
     recitation_limit: int
 
@@ -621,6 +623,8 @@ async def build_dashboard(
         streak=summarize_streak(events, today),
         pomodoros_today=pomodoro.pomodoros_today,
         focus_minutes_this_week=pomodoro.focus_minutes_this_week,
+        pomodoros_abandoned_today=pomodoro.pomodoros_abandoned_today,
+        pomodoro_interrupt_rate=pomodoro.interrupt_rate,
         recitations_today=recitations_today,
         recitation_limit=daily_recitation_limit(),
     )

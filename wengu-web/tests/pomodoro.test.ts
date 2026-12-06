@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const WEB_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const TIMER = () =>
+  readFileSync(join(WEB_ROOT, "src/components/PomodoroTimer.tsx"), "utf8");
 
 import {
   DEFAULT_FOCUS_MINUTES,
@@ -48,4 +55,34 @@ test("结果永远落在服务端严格区间内（5–120）", () => {
       assert.ok(minutes <= planned);
     }
   }
+});
+
+test("P8-24 R4：tick 可配（来自 /active 的 app-config 热加载值，非硬编码 1000ms）", () => {
+  const src = TIMER();
+  assert.ok(src.includes("setTickSeconds(response.tick_seconds)"));
+  assert.ok(src.includes("tickSeconds * 1000"), "setInterval 必须按可配 tick 走");
+  assert.ok(!src.includes("}, 1000);"), "禁止硬编码 1000ms tick");
+});
+
+test("P8-24 R5：分档配色用配置阈值（>50 常规 / 20–50 提醒 / <20 紧迫）", () => {
+  const src = TIMER();
+  assert.ok(src.includes("setRemindBelow(response.remind_below_pct)"));
+  assert.ok(src.includes("setUrgentBelow(response.urgent_below_pct)"));
+  assert.ok(src.includes("remainingPct < urgentBelow"));
+  assert.ok(src.includes("remainingPct <= remindBelow"));
+  assert.ok(src.includes('color={progressColor}'));
+});
+
+test("P8-24 R6：到点 setTimeout 仅提示，不自动提交完成", () => {
+  const src = TIMER();
+  assert.ok(!src.includes("autoSubmitRef"), "必须移除到点自动提交开关");
+  assert.ok(
+    !/remaining === 0[\s\S]{0,200}submit\(\)/.test(src),
+    "到点不得自动调用 submit()",
+  );
+  assert.ok(
+    !/window\.setTimeout\([\s\S]{0,240}submit\(\)/.test(src),
+    "到点 setTimeout 回调里不得调用 submit()",
+  );
+  assert.ok(src.includes("时间已到，点「完成」才打点。"));
 });
