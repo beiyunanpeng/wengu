@@ -4883,7 +4883,7 @@ seeds/vocab/
 | P8-16 | 英语词形反查索引 + 抽词归一 + 词卡 exchange/词根展示 | D14=A 归一到原形 | 无 | 零 | 3 |
 | P8-17 | 学科筛选控件落地（**纯前端·5 页**：BankPage 手填主考点纯筛选下拉 / MistakesPage 页面级学科筛选 / SchedulePage 课表 / ReviewCalendarPage 复习日历 / ReviewPage 复习队列；纯筛选不写库，D29/B4） | D29/B4（2026-12-04 拍板） | P8-1 | 零 | 2 |
 | P8-18 | 背诵到期队列单元优先排序（收窄·回填砍·灌库写unit已实现） | D12=B（仓内无展开·采审核方默认键序） | 无 | **零** | 1 |
-| P8-19 | 课表日期区间制 + 节次上限 16 + copy 端点 + 两消费点 + 迁移测试三断言同轮 | D15=B、D16=B（无全局开关）、D17=16 | 无 | **有** | 3 |
+| P8-19 | 课表按学期日期区间制（加 date_start/end）+ 节次上限 16 + copy 端点（整学期/周复制）+ 两消费点（展示+备份）+ 迁移测试三断言同轮 | D15=B/D16=B/D17=16 | 无 | **有**（0028） | 3 |
 | P8-20 | 练习记录学科过滤 + 搜索（学科**三路派生**：attempts `mistake→primary_topic_id→seed.subject` / practice_records `topic_id→seed.subject` / 两表 `problem_bank_id→ProblemBankItem.subject`，取先命中；q 题干关键词搜索；三路全空→「未分科」徽标禁止丢弃；含后端、零迁移） | D18=A | P8-1 | 零 | 3 |
 | P8-21 | 练习效果聚合（**每知识点 + 每学科**两维；D19=A 已答正确率+反虚假精确注记、卷面完成度随套卷归 P8-22；D27=A 客观判分与自评正确率分两列不混算；D20=B 覆盖率分母=`seed_grade_ceiling` 作用域内可见集、与 P8-26 同口径；「每套卷」维度等 P8-22；含后端、零迁移） | D19=A、D20=B、D27=A | P8-20 | 零 | 3 |
 | P8-22 | 套卷持久实体（七字段·不存题面·seed重放·完成写事件）+ 孩子按学科选套 + 家长组卷入口 | D23=B/D33=A/D18/G6 | P8-6/1 | **有**（0027） | 3 |
@@ -6163,6 +6163,53 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **必改清单**：`wengu-api/app/models/`（新套卷表，建议新文件 paper.py 或并入 recitation.py，施工方按现有模型组织定）、`wengu-api/app/api/`（套卷 CRUD+选套+完成端点）、`wengu-api/app/services/`（套卷 seed 重放+完成事件）、`wengu-api/migrations/versions/0027_*.py`（新迁移）、`wengu-api/tests/integration/test_paper_api.py`（新，先 ls-tree 确认落点）、`wengu-api/tests/unit/test_migrations.py`（表数+head 连带）、`wengu-web/src/`（家长组卷入口+孩子选套页）、对应前端测试、`presentation.test.ts`（若连带按裁定追加）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
   **明确不改**：`dictation_sheets`/DictationSheet 模型与默写打印域（D33=A 一行不动）、`models/pomodoro.py`（归 P8-24）。
 - **禁止**：存题面（D23① 只存引用+seed）；加易变完成计数列（D23② 事件派生）；动 dictation_sheets（D33=A）；默写卷/套卷互相混入（D33 两禁令）；选套硬编码学科清单（走真源）；组卷入口放孩子页（G6 家长新页）；迁移漏同步 test_migrations 表数（第 28 次教训）；新依赖；skip/xfail。
+
+### P8-19 课表按学期日期区间制 + 节次上限 16 + copy 端点 + 两消费点（含后端改动·迁移 0028·SQLite 重建表；批次 4 最重）
+
+- **状态**：待落盘出卡（2026-12-06）。
+- **需求出处 + 决策人口径**：票表 P8-19；D15=B（课表按学期日期区间变 + copy 端点 + 两消费点）、D16=B（无全局开关·不留回退）、D17=16（period 12→16）。决策人逐条：① 日期区间=按学期；② copy=周课表复制到下周 或 复制整个学期；③ 两消费点审核方定；④ 不留回退；⑤ period 16 确认。**迁移：有（0028，down_revision=0027）**。
+- **盘上实读（2026-12-06 审核方实取；投单时施工方须复取）**：
+  ① `models/schedule.py` TimetableSlot：weekday(1-7 CHECK)/period(**1-12 CHECK**)/subject/note，UniqueConstraint(weekday,period)，**无日期区间、无 A/B 周**。
+  ② `api/schedule.py`：/api/timetable list/create/delete（**无 copy、无日期参数**）；_require_subject 学科真源校验（P8-1）。
+  ③ **两消费点（审核方定）**：① list_timetable 展示端点（前端 SchedulePage 经 endpoints.ts:1155）；② services/backup.py:52 备份含 timetable_slots。**考试日放宽读 CalendarEvent（review.py:910 _has_exam_today），非 timetable_slots，不属本票消费点。**
+  ④ 生产库 timetable_slots **0 行** → 加 NOT NULL 列无历史回填负担，但空表加列/改约束仍走 SQLite recreate。
+  ⑤ 迁移 head=0027_papers；P8-19 加 0028（**改 timetable_slots 列/约束、不新增表，表数仍 24**）；SQLite 改 CHECK/UNIQUE/加列须 batch_alter_table(recreate="always")（0026 范式）。
+  ⑥ 测试落点（ls-tree 确认·第73次教训）：test_schedule_api.py + test_backup_api.py + test_migrations.py 均在 **integration/**；前端 schedulePage.test.ts。
+  ⑦ **head 锚点普查（0027→0028 要同步三处）**：目录结构.md、wengu-api/README.md、docs/STATUS.md（test_docs_current_state 守卫钉，**预先纳入**——P8-22 rebase 丢 head 锚点教训）。
+  ⑧ 基线：后端 1112、前端 167/0、tsc 0、ruff 绿、守卫 25、main `214559f`。
+- **口径裁定（决策人原文 + 审核方票面细化·决策人已确认三点）**：
+  R1（D15=B）：TimetableSlot 加 date_start/date_end（Date NOT NULL，学期生效区间）；UniqueConstraint (weekday,period)→(weekday,period,date_start)（同学期同周同节唯一、跨学期可不同）。
+  R2（D17=16）：period CHECK 1-12→1-16。
+  R3（D15 copy）：POST /api/timetable/copy 两模式——(a) 整学期复制：source_date 定位源区间 + target_date_start/target_date_end；(b) 周课表复制到下周：源 date→目标 date 复制对应 weekday 集。
+  R4（两消费点·审核方定）：① list_timetable 加 date 查询参数，返回 date 落在 [date_start,date_end] 的生效课表（前端传今天）；② backup 随表含新列（test_backup_api 验）。
+  R5（D16=B 不留回退）：不加 feature flag、日期区间制直接生效；迁移仍要可重入+downgrade 说明（"不留回退"=产品层不留旧模式开关，非不留 alembic downgrade）。
+  R6：迁移 0028（down_revision=0027）SQLite recreate 重建 timetable_slots（加两列+period16+UNIQUE 调整）、不新增表（表数仍24）；test_migrations head=0028+up/down/up+表数24；同步三处 head 锚点 0027→0028。
+- **任务**：A) R1/R2 模型+迁移0028；B) R3 copy 端点；C) R4 两消费点；D) R6 head 锚点三处+test_migrations；E) 前端 SchedulePage 日期区间/copy/period16；F) 测试+治理留痕四件。
+- **DoD（运行态证据；附「因不 X 而红」靶）**：
+  1. 迁移面：migrations 新增 0028（down_revision=0027）、**表数仍 24**（不新增表）、head=0028、up/down/up 可逆；test_migrations 三断言同轮；后端 1112 + 新增用例数（实取）。
+  2. 日期区间生效：list_timetable?date=X 只返回 X 落在区间的课表（靶：不传返回全部/跨区间串档→红）。
+  3. period 16：create 接受 period=16、拒 period=17（靶：CHECK 未改→period16 红；未拒17→红）。
+  4. UniqueConstraint 跨学期：同 weekday/period 不同 date_start 可并存、同学期重复拒（靶：约束未改→跨学期第二条红）。
+  5. copy 两模式：整学期复制生成目标区间课表、周复制到下周（靶：copy 不落库/模式错→红）。
+  6. backup 含新列：导出 timetable_slots 含 date_start/date_end。
+  7. head 锚点三处同步 0028：test_docs_current_state 守卫绿（靶：漏任一→守卫红，第73次/P8-22教训）。
+  8. 不留回退无 flag：无 feature flag 分支（靶：加开关→红）。
+  9. node --test 167 + 新增数、tsc 0、ruff 全仓绿、守卫 25。
+  10. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 迁移 up/down/up 实录 + head 锚点三处 diff + 日期区间/copy 截图 +「审核方需复核的点」。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 新增表（非改 timetable_slots） | 红 | R6 + DoD1（表数须仍24） |
+  | 2 | list 不按 date 区间过滤 | 红 | R4 + DoD2 |
+  | 3 | period CHECK 未改 16 | 红 | R2 + DoD3 |
+  | 4 | UniqueConstraint 未含 date_start | 红 | R1 + DoD4 |
+  | 5 | copy 不落库/模式错 | 红 | R3 + DoD5 |
+  | 6 | head 锚点三处漏同步 0028 | 红 | R6 + DoD7（第73次/P8-22教训） |
+  | 7 | 加了 feature flag | 红 | R5 + DoD8（D16不留回退） |
+  | 8 | 〔不列靶〕学期区间/copy 观感 | — | ③ 兜底：人工验收 |
+- **必改清单（head 锚点三处 + test 路径 ls-tree 已确认·预先纳入）**：`wengu-api/app/models/schedule.py`、`wengu-api/app/api/schedule.py`、`wengu-api/app/services/backup.py`（若需）、`wengu-api/migrations/versions/0028_*.py`、`wengu-api/tests/integration/test_schedule_api.py`、`wengu-api/tests/integration/test_backup_api.py`、`wengu-api/tests/integration/test_migrations.py`、`wengu-web/src/pages/SchedulePage.tsx`、`wengu-web/src/api/endpoints.ts`、`wengu-web/src/api/types.ts`、`wengu-web/tests/schedulePage.test.ts`、`wengu-web/tests/presentation.test.ts`（若连带）、**`目录结构.md`、`wengu-api/README.md`、`docs/STATUS.md`（三处 head 锚点 0027→0028）**、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：calendar_events 考试日放宽逻辑（非本票）、dictation/paper/pomodoro（归他票）、其他表。
+- **禁止**：新增表（改 timetable_slots、表数仍24）；加 feature flag/旧模式回退开关（D16=B）；漏同步 head 锚点三处（第73次/P8-22教训）；漏 test_migrations 三断言（第28次教训）；动考试日放宽逻辑；迁移漏回退说明；新依赖；skip/xfail。
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。

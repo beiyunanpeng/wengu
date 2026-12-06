@@ -7845,3 +7845,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - rebase 副作用修复：同批 P8-24 先合，P8-22 rebase 取 ours 丢 STATUS 三处 Alembic head 锚点（头部/§4.8/§5.2 0026→0027），审核方补回使 test_docs_current_state 守卫 13 passed。
 - 卡面缺陷：必改清单 test_migrations 路径写 unit/ 实为 integration/，记第 73 次缺陷 §7 第 59 条（第 68 次同族）。
 - 本票含后端+迁移 0027，部署需 alembic upgrade head + 重启后端 + 重建 bundle。
+
+
+### P8-19 投单块（2026-12-06，审核方出卡·迁移 0028·SQLite 重建表·第4批最重）
+
+【依赖】无前置未满足。迁移 0028（down_revision=0027）。D15=B/D16=B/D17=16（决策人已确认三点：加 date_start/end 列、copy 两模式、两消费点=展示+备份）。
+【任务】A) models/schedule.py TimetableSlot 加 date_start/date_end(Date NOT NULL)、UniqueConstraint (weekday,period)→(weekday,period,date_start)、period CHECK 1-12→1-16；B) 迁移 0028 SQLite batch_alter_table(recreate="always") 重建 timetable_slots（不新增表、表数仍24）；C) api/schedule.py list_timetable 加 date 参数取生效学期 + POST /api/timetable/copy 两模式（整学期复制/周复制到下周）；D) backup 随表含新列；E) 前端 SchedulePage/endpoints/types 日期区间+copy+period16；F) head 锚点三处 0027→0028 + test_migrations 三断言；G) 治理留痕四件。
+【DoD】1. migrations 新增0028 down_revision=0027、表数仍24、head=0028、up/down/up 可逆、后端1112+新增；2. list?date 只返回区间内课表（不传全返/串档→红）；3. period 接受16拒17（CHECK未改→红）；4. UniqueConstraint 跨学期可并存同学期拒（约束未改→红）；5. copy 两模式落库（不落库/模式错→红）；6. backup 含 date_start/date_end；7. head 锚点三处同步0028 test_docs_current_state 绿（漏→红，第73次/P8-22教训）；8. 无 feature flag（加开关→红，D16=B）；9. node167+新增/tsc0/ruff绿/守卫25；10. LF/UTF-8/无BOM+迁移up/down/up实录+head锚点三处diff+截图。
+【蕴含表】新增表/list不按date过滤/period未改16/UNIQUE未含date_start/copy不落库/head锚点漏同步/加feature flag → 各自红；学期区间/copy观感不列靶人工验收。
+【必改清单】models/schedule.py、api/schedule.py、services/backup.py(若需)、migrations/0028、tests/integration/{test_schedule_api,test_backup_api,test_migrations}.py、前端 SchedulePage.tsx/endpoints.ts/types.ts/schedulePage.test.ts、presentation.test.ts(若连带)、**目录结构.md/wengu-api/README.md/docs/STATUS.md 三处 head 锚点 0027→0028**、STATUS/CHANGELOG/TICKETS/build-plan。明确不改：calendar_events 考试日放宽逻辑、dictation/paper/pomodoro。
+【禁止】新增表（改 timetable_slots、表数仍24）；加 feature flag/旧模式回退开关（D16=B）；漏同步 head 锚点三处（第73次/P8-22教训）；漏 test_migrations 三断言（第28次教训）；动考试日放宽逻辑；迁移漏回退说明；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-19-timetable-term-range origin/main`；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。
