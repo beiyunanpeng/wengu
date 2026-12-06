@@ -2,6 +2,8 @@ import {
   Alert,
   Badge,
   Button,
+  Card,
+  Divider,
   Group,
   Loader,
   Pagination,
@@ -18,8 +20,16 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
-import { listAttempts, listPractice } from "../api/endpoints";
-import type { AttemptInfo, PracticeRecordInfo } from "../api/types";
+import {
+  getPracticeStats,
+  listAttempts,
+  listPractice,
+} from "../api/endpoints";
+import type {
+  AttemptInfo,
+  PracticeRecordInfo,
+  PracticeStatsResponse,
+} from "../api/types";
 import MathText from "../components/MathText";
 import { useSubjects } from "../lib/useSubjects";
 
@@ -155,6 +165,149 @@ function CorrectnessBadge({ correct }: { correct: boolean | null }) {
     <Badge color={correct ? "green" : "red"} variant="light">
       {correct ? "答对" : "答错"}
     </Badge>
+  );
+}
+
+function rateText(stat: { answered: number; correct: number }): string {
+  if (stat.answered === 0) {
+    return "—";
+  }
+  return `${stat.correct}/${stat.answered}（${Math.round((stat.correct / stat.answered) * 100)}%）`;
+}
+
+function coverageText(stat: {
+  visible_topics: number;
+  covered_topics: number;
+}): string {
+  if (stat.visible_topics === 0) {
+    return "—";
+  }
+  return `${stat.covered_topics}/${stat.visible_topics}（${Math.round(
+    (stat.covered_topics / stat.visible_topics) * 100,
+  )}%）`;
+}
+
+function PracticeStatsCard() {
+  const subjects = useSubjects();
+  const [statsSubject, setStatsSubject] = useState<string | null>(null);
+  const [stats, setStats] = useState<PracticeStatsResponse | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsError, setStatsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setStatsLoading(true);
+    getPracticeStats({ subject: statsSubject ?? undefined })
+      .then((response) => {
+        if (active) {
+          setStats(response);
+          setStatsError(null);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setStatsError(errorMessage(cause));
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setStatsLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [statsSubject]);
+
+  return (
+    <Card withBorder>
+      <Stack gap="sm">
+        <Group justify="space-between" align="flex-end" wrap="wrap">
+          <Text fw={600}>练习效果聚合</Text>
+          <Select
+            label="按学科筛选"
+            data={subjects.map((name) => ({ value: name, label: name }))}
+            value={statsSubject}
+            onChange={setStatsSubject}
+            clearable
+            placeholder="全部学科"
+            w={160}
+          />
+        </Group>
+        <Text size="sub" c="dimmed">
+          正确率只反映已作答部分（空白未答不建作答记录）；客观判分（考核/手填）与自评（含公式题降级自评）
+          正确率分列显示、不混算；样本不足 3 条时结论仅供参考（反虚假精确）。覆盖率分母 = 当前学段作用域内
+          可见知识点。
+        </Text>
+        {statsLoading && (
+          <Group justify="center" py="md">
+            <Loader size="sm" />
+          </Group>
+        )}
+        {statsError && (
+          <Alert color="red" variant="light" title="加载失败">
+            {statsError}
+          </Alert>
+        )}
+        {stats && !statsLoading && (
+          <>
+            <Table withTableBorder striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>学科</Table.Th>
+                  <Table.Th>已答</Table.Th>
+                  <Table.Th>客观正确率</Table.Th>
+                  <Table.Th>自评正确率</Table.Th>
+                  <Table.Th>练习（加练）</Table.Th>
+                  <Table.Th>覆盖率</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {stats.subjects.map((row) => (
+                  <Table.Tr key={row.subject ?? "__unassigned__"}>
+                    <Table.Td>
+                      <SubjectBadge subject={row.subject} />
+                    </Table.Td>
+                    <Table.Td>{row.answered}</Table.Td>
+                    <Table.Td>{rateText(row.objective)}</Table.Td>
+                    <Table.Td>{rateText(row.self_eval)}</Table.Td>
+                    <Table.Td>{rateText(row.practice)}</Table.Td>
+                    <Table.Td>{coverageText(row)}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+            <Divider label="按知识点" labelPosition="left" />
+            <Table withTableBorder striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>学科</Table.Th>
+                  <Table.Th>知识点</Table.Th>
+                  <Table.Th>已答</Table.Th>
+                  <Table.Th>客观正确率</Table.Th>
+                  <Table.Th>自评正确率</Table.Th>
+                  <Table.Th>练习（加练）</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {stats.topics.map((row) => (
+                  <Table.Tr key={`${row.subject ?? ""}:${row.topic_id ?? ""}`}>
+                    <Table.Td>
+                      <SubjectBadge subject={row.subject} />
+                    </Table.Td>
+                    <Table.Td>{row.topic_id ?? "未挂考点"}</Table.Td>
+                    <Table.Td>{row.answered}</Table.Td>
+                    <Table.Td>{rateText(row.objective)}</Table.Td>
+                    <Table.Td>{rateText(row.self_eval)}</Table.Td>
+                    <Table.Td>{rateText(row.practice)}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </>
+        )}
+      </Stack>
+    </Card>
   );
 }
 
@@ -341,6 +494,8 @@ export default function RecordsPage() {
       <Text size="sm" c="dimmed">
         只读回看：同类题考核结果与变式/加练作答都不进错题本、不排复习。
       </Text>
+
+      <PracticeStatsCard />
 
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List>

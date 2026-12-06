@@ -53,6 +53,7 @@ import type {
   PomodoroResponse,
   PomodoroSession,
   PracticeListResponse,
+  PracticeStatsResponse,
   PracticeStartResponse,
   PracticeSubmitItem,
   PracticeSubmitResponse,
@@ -767,6 +768,31 @@ export function listPractice(
   params.set("offset", String(filters.offset ?? 0));
   return apiRequest<PracticeListResponse>(
     `/api/practice?${params.toString()}`,
+  );
+}
+
+export interface PracticeStatsFilters {
+  subject?: string;
+  topic_id?: string;
+  days?: number;
+}
+
+export function getPracticeStats(
+  filters: PracticeStatsFilters = {},
+): Promise<PracticeStatsResponse> {
+  const params = new URLSearchParams();
+  if (filters.subject) {
+    params.set("subject", filters.subject);
+  }
+  if (filters.topic_id) {
+    params.set("topic_id", filters.topic_id);
+  }
+  if (filters.days) {
+    params.set("days", String(filters.days));
+  }
+  const query = params.toString();
+  return apiRequest<PracticeStatsResponse>(
+    `/api/practice/stats${query ? `?${query}` : ""}`,
   );
 }
 

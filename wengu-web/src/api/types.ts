@@ -528,6 +528,37 @@ export interface BankItemStatusResponse {
   updated_at: string | null;
 }
 
+export interface PracticeRateStat {
+  answered: number;
+  correct: number;
+}
+
+export interface TopicPracticeStat {
+  topic_id: string | null;
+  subject: string | null;
+  answered: number;
+  objective: PracticeRateStat;
+  self_eval: PracticeRateStat;
+  practice: PracticeRateStat;
+  fallback: number;
+}
+
+export interface SubjectPracticeStat extends TopicPracticeStat {
+  visible_topics: number;
+  covered_topics: number;
+  coverage: number | null;
+}
+
+export interface PracticeStatsResponse {
+  scope: {
+    subject: string | null;
+    topic_id: string | null;
+    days: number | null;
+  };
+  subjects: SubjectPracticeStat[];
+  topics: TopicPracticeStat[];
+}
+
 export interface AttemptInfo {
   id: number;
   mistake_id: number | null;
