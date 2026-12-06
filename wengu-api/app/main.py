@@ -23,6 +23,7 @@ from app.api.health import router as health_router
 from app.api.imports import router as imports_router
 from app.api.local_seed import router as local_seed_router
 from app.api.mistakes import router as mistakes_router
+from app.api.papers import router as papers_router
 from app.api.pomodoro import router as pomodoro_router
 from app.api.practice import router as practice_router
 from app.api.problem_bank import router as problem_bank_router
@@ -101,6 +102,7 @@ def create_app() -> FastAPI:
     application.include_router(reviews_router)
     application.include_router(recitations_router)
     application.include_router(quizzes_router)
+    application.include_router(papers_router)
     application.include_router(imports_router)
     application.include_router(dashboard_router)
     application.include_router(session_router)

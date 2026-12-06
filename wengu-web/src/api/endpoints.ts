@@ -52,6 +52,10 @@ import type {
   PomodoroCompletionResponse,
   PomodoroResponse,
   PomodoroSession,
+  PaperCreatePayload,
+  PaperDetail,
+  PaperItem,
+  PaperListResponse,
   PracticeListResponse,
   PracticeStatsResponse,
   PracticeStartResponse,
@@ -740,6 +744,27 @@ export interface PracticeFilters {
   q?: string;
   limit?: number;
   offset?: number;
+}
+
+export function listPapers(subject?: string): Promise<PaperListResponse> {
+  const params = new URLSearchParams();
+  if (subject) {
+    params.set("subject", subject);
+  }
+  const query = params.toString();
+  return apiRequest<PaperListResponse>(
+    `/api/papers${query ? `?${query}` : ""}`,
+  );
+}
+
+export function getPaper(paperId: number): Promise<PaperDetail> {
+  return apiRequest<PaperDetail>(`/api/papers/${paperId}`);
+}
+
+export function createPaper(
+  payload: PaperCreatePayload,
+): Promise<PaperItem> {
+  return requestJson<PaperItem>("/api/papers", "POST", payload);
 }
 
 export function listPractice(

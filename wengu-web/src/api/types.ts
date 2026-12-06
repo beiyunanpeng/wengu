@@ -769,6 +769,49 @@ export interface DashboardResponse {
 export type RecitationStatus = "active" | "retired";
 export type RecitationVerdict = "remembered" | "forgot";
 
+export interface PaperItem {
+  id: number;
+  name: string;
+  subject: string;
+  topic_id: string | null;
+  seed: number;
+  count: number;
+  status: "draft" | "published";
+  published_at: string | null;
+  completed: boolean;
+  correct: number;
+  wrong: number;
+  skipped: number;
+  completed_on: string | null;
+}
+
+export interface PaperListResponse {
+  items: PaperItem[];
+  total: number;
+}
+
+export interface PaperDetail extends PaperItem {
+  items: QuizQuestionView[];
+}
+
+export interface PaperCreatePayload {
+  name: string;
+  subject: string;
+  topic_id: string;
+  seed: number;
+  count: number;
+}
+
+export interface PaperCompleteResponse {
+  paper_id: number;
+  event_id: number;
+  created: boolean;
+  correct: number;
+  wrong: number;
+  skipped: number;
+  completed_on: string | null;
+}
+
 export interface RecitationItem {
   id: number;
   subject: string;
