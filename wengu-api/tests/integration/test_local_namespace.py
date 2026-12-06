@@ -112,16 +112,16 @@ async def _lifespan_client(
 
 @pytest.mark.unit
 def test_local_prefix_never_in_upstream_family() -> None:
-    """DoD ②：loc_ 永不落在上游 cn?_ 家族；白名单键不变；两侧常量同一把尺。"""
+    """DoD ②：loc_ 永不落在上游 cn?_ 家族；P8-30 起学科集合由 manifest 派生，
+    两侧均不再维护 LOCAL_SUBJECTS 硬清单（禁止第二份清单）。"""
 
     for module in (loader_module, export_script):
         assert module.LOCAL_PREFIX == "loc_"
         assert re.match(r"^cn[a-z]_", module.LOCAL_PREFIX) is None
-        assert tuple(module.LOCAL_SUBJECTS) == ("语文", "化学")
+        assert not hasattr(module, "LOCAL_SUBJECTS")
         assert module.LEGACY_LOCAL_PREFIXES == ("cnl_", "cnc_")
         assert not hasattr(module, "LOCAL_SUBJECT_PREFIXES")
     assert export_script.LOCAL_PREFIX == loader_module.LOCAL_PREFIX
-    assert export_script.LOCAL_SUBJECTS == loader_module.LOCAL_SUBJECTS
 
 
 @pytest.mark.integration
@@ -204,6 +204,6 @@ def test_export_rejects_legacy_with_rename_guidance(tmp_path: Path) -> None:
         local_dir / "topics_语文.json",
         [{"id": "cnl_001", "subject": "语文", "name": "旧本地点"}],
     )
-    topics, warnings = export_script.load_local_topics([local_dir], set())
+    topics, warnings = export_script.load_local_topics([local_dir], set(), {"语文"})
     assert topics == []
     assert any("请将 cnl_001 改为 loc_001" in warning for warning in warnings)

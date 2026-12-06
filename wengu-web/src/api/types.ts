@@ -99,7 +99,7 @@ export interface LocalTopicList {
 }
 
 export interface LocalTopicCreatePayload {
-  subject: "语文" | "化学";
+  subject: string;
   name: string;
   grade?: number | null;
   semester?: string | null;
@@ -1079,6 +1079,8 @@ export interface SubjectInfo {
   topic_count: number;
   in_scope_count: number;
   sources: string[];
+  local_seed_eligible: boolean;
+  vocab_import_eligible: boolean;
 }
 
 export interface SubjectsResponse {

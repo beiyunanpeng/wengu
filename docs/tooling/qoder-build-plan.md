@@ -7650,3 +7650,30 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - R3 前端 LocalSeedPage.SUBJECTS（:35 硬编码 ["语文","化学"]）改消费 API local_seed_eligible；ParentPage.IMPORT_SUBJECTS（:56 硬编码 7 科）改消费 API vocab_import_eligible。
 - **两个必须坐实、勿臆断**：① `vocab_import_eligible`/`local_seed_eligible` 的判据（manifest 哪个字段/条件）按 derive_subject_manifest 实际语义定，交付报告注明；② 现有 `LocalSeedPage=["语文","化学"]` 的业务含义与「manifest 派生」是否一致——实读 LocalSeedPage 用途，若不符以 manifest 为准并在交付报告说明差异。
 - **禁止**：加迁移；保留三处硬编码清单（必须收编到派生）；道法与道德与法治并存重复计数；local_seed_eligible 判据照搬 ["语文","化学"] 不核对。测试文件先 ls-tree 确认存在性、不存在标「新建」（第 68 次教训）。presentation 预纳入。DoD 蕴含靶见 TICKETS 详卡。
+
+### P8-30 交付补记（2026-12-06，施工方）
+
+- **交付分支** `feat/p8-30-eligible-api`，基线 `8fe025a`（fetch 成功，`origin/main` 与盘上一致）；**PR→SHA 待审核方推送/合并后回填**。
+- **判据坐实（卡面要求注明）**：
+  - `vocab_import_eligible` = manifest 该科 entry 的 `sources` 非空（卡面口径）。
+  - `local_seed_eligible` = 该科 `sources` 含 `SOURCE_SEED`。**与 `["语文","化学"]` 不一致**：原硬清单来自
+    "化学/语文空 seed 起步"旧假设（AGENTS §3 已推翻），manifest 无字段可还原该两科；实读 LocalSeedPage
+    业务 = 家长自建章级点 → 按决策人 AskUserQuestion 裁定**以 manifest 为准**，扩到全部有 seed 学科。
+- **白名单扩展（经决策人裁定，待审核方追认）**：`LOCAL_SUBJECTS` 是同一镜像链的第四处后端硬编码，卡面必改清单
+  漏列；为消除 UI/后端不一致（前端派生 10 科而后端只收 2 科会 422），同步收编
+  `app/seed/loader.py`、`app/services/local_seed.py`、`scripts/export_topics_junior.py` 及其两个测试
+  （`test_local_seed.py`、`test_local_namespace.py`）。若审核方不认，须回退为"卡面原三处 + 后端闸门不动"。
+- R2 实现：删除 `MEMORY_SUBJECTS`/`SUBJECT_LADDERS`；`ladder_for(subject, subjects)` 纯函数接收 manifest
+  派生集合；`_resolve_subject` 提示学科与阶梯同源；`recitation_import` 用 `valid_subject_names`；
+  `canonical_subject` 做道法→道德与法治归并（导入侧），科学随 manifest 自动纳入。
+- R3 实现：`useEligibleSubjects(kind)` + `toEligibleSubjectOptions`；LocalSeedPage SegmentedControl 与
+  ParentPage 导入 Select 均吃派生结果；`LocalTopicCreatePayload.subject` 由联合类型收宽为 string。
+- 实跑：后端全量 `pytest -q` **1097 passed**（config 移开→全量→立即字节还原，sha256 `4e5eafbd…`
+  前后一致）；前端 `node --test` **160/0**（156+4）；`tsc` 0；`ruff` 全仓绿；守卫 25（docs+EOL+subject）。
+- 蕴含靶：1（eligible 改回 ["语文","化学"] 硬编码 → 数学 eligible 断言红）/2（`canonical_subject` 去掉别名 →
+  道法归并红）/3（memory 集合硬排除科学 → 科学阶梯红）/4（ParentPage 恢复 `IMPORT_SUBJECTS` 硬数组 →
+  前端守卫红）各单独见红后字节还原（sha256 一致）复绿。
+- DoD 截图：两张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8169 + vite 5175，未触在线服务/生产库）：
+  自建知识点页 10 个派生学科标签（含数学/科学，无道法）→ 家长区导入下拉同 10 项。存工作区外 `.scratch-p830/shots/`。
+- 盘上备注：`wengu-web/tests/localSeedPage.test.ts` 盘上原本不存在，按卡面「对应 test」**新建**（如实报）。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。

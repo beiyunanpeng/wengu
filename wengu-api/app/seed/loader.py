@@ -23,6 +23,7 @@ import logging
 import os
 import re
 import tempfile
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -40,7 +41,6 @@ LOCAL_SOURCE = "local"
 # P5-15：本地自建统一 loc_ 单前缀（上游 10 科全在 cn?_ 家族，永不冲突）；
 # 学科由 subject 字段承载，白名单键不变。判据按 source='local'，不按前缀。
 LOCAL_PREFIX = "loc_"
-LOCAL_SUBJECTS = ("语文", "化学")
 LEGACY_LOCAL_PREFIXES = ("cnl_", "cnc_")
 
 
@@ -105,7 +105,11 @@ async def load_seed(
 
     topics = [_validate_topic(t) for t in topics_raw]
     topic_ids = {t["id"] for t in topics}
-    local_topics = read_local_topics(local_seed_files(root, runtime_dir), topic_ids)
+    local_topics = read_local_topics(
+        local_seed_files(root, runtime_dir),
+        topic_ids,
+        {t["subject"] for t in topics},
+    )
     topics.extend(local_topics)
     topic_ids.update(t["id"] for t in local_topics)
     edges = [_validate_edge(d) for d in deps_raw]
@@ -137,7 +141,9 @@ def local_seed_files(seeds_dir: Path, data_dir: Path) -> list[Path]:
 
 
 def read_local_topics(
-    paths: list[Path], taken_ids: set[str]
+    paths: list[Path],
+    taken_ids: set[str],
+    allowed_subjects: Collection[str],
 ) -> list[dict[str, Any]]:
     """读取本地 seed 文件并合并；坏文件/坏条目跳过，id 冲突拒绝且记 error 日志；
     legacy cnl_/cnc_ id 抛 LegacyLocalIdError，整次装载明确失败。"""
@@ -154,7 +160,7 @@ def read_local_topics(
             continue
         for item in raw:
             try:
-                topic = validate_local_topic(item)
+                topic = validate_local_topic(item, allowed_subjects)
             except LegacyLocalIdError:
                 # legacy 命名空间不是"坏条目"：整次装载明确失败（P4-4 降级），逼家长改名。
                 raise
@@ -170,8 +176,10 @@ def read_local_topics(
     return list(merged.values())
 
 
-def validate_local_topic(raw: Any) -> dict[str, Any]:
-    """本地条目校验：契约子集 + 学科白名单 + loc_ 前缀 + 强制 local 标签。"""
+def validate_local_topic(
+    raw: Any, allowed_subjects: Collection[str]
+) -> dict[str, Any]:
+    """本地条目校验：契约子集 + 学科须在 seed 派生集合内 + loc_ 前缀 + 强制 local。"""
 
     topic = _validate_topic(raw)
     for legacy in LEGACY_LOCAL_PREFIXES:
@@ -180,9 +188,10 @@ def validate_local_topic(raw: Any) -> dict[str, Any]:
             raise LegacyLocalIdError(
                 f"本地知识点 id 需以 {LOCAL_PREFIX} 开头，请将 {topic['id']} 改为 {renamed}"
             )
-    if topic["subject"] not in LOCAL_SUBJECTS:
+    if topic["subject"] not in allowed_subjects:
         raise SeedFormatError(
-            f"本地知识点学科仅支持 {sorted(LOCAL_SUBJECTS)}，实际 {topic['subject']!r}"
+            "本地知识点学科必须是已收录 seed 的学科 "
+            f"{sorted(allowed_subjects)}，实际 {topic['subject']!r}"
         )
     if not topic["id"].startswith(LOCAL_PREFIX):
         raise SeedFormatError(

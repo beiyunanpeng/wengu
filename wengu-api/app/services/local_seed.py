@@ -19,18 +19,19 @@ import json
 import logging
 import os
 import tempfile
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.subjects import local_seed_subject_names
 from app.core.config import Settings
 from app.models import Concept, KnowledgeSeed, Mistake, PrerequisiteEdge, ProblemBankItem
 from app.seed.loader import (
     LOCAL_PREFIX,
     LOCAL_SOURCE,
-    LOCAL_SUBJECTS,
     SeedFormatError,
     next_local_id,
     validate_local_topic,
@@ -171,11 +172,10 @@ def _clean_criteria(value: Any) -> list[str] | None:
     return cleaned or None
 
 
-def _require_subject(subject: str) -> str:
-    if subject not in LOCAL_SUBJECTS:
+def _require_subject(subject: str, allowed: Collection[str]) -> str:
+    if subject not in allowed:
         raise LocalSeedError(
-            f"暂只支持本地自建 {'/'.join(LOCAL_SUBJECTS)} 知识点；"
-            "数学/英语/物理请使用仓库 seed"
+            f"仅支持已收录 seed 的学科本地自建：{'/'.join(sorted(allowed))}"
         )
     return subject
 
@@ -194,7 +194,7 @@ def normalize_fields(data: dict[str, Any], *, subject: str | None = None) -> dic
         "type": _clean_text(data.get("type"), "type", 20),
     }
     if subject is not None:
-        fields["subject"] = _require_subject(subject)
+        fields["subject"] = subject
     return fields
 
 
@@ -204,9 +204,11 @@ def _file_entry(topic_id: str, fields: dict[str, Any]) -> dict[str, Any]:
     return entry
 
 
-def _db_values(entry: dict[str, Any]) -> dict[str, Any]:
+def _db_values(
+    entry: dict[str, Any], allowed: Collection[str]
+) -> dict[str, Any]:
     try:
-        return validate_local_topic(entry)
+        return validate_local_topic(entry, allowed)
     except SeedFormatError as exc:  # 契约错误 → 422
         raise LocalSeedError(str(exc)) from exc
 
@@ -249,7 +251,10 @@ async def list_local_topics(
 ) -> list[KnowledgeSeed]:
     query = select(KnowledgeSeed).where(KnowledgeSeed.source == LOCAL_SOURCE)
     if subject is not None:
-        query = query.where(KnowledgeSeed.subject == _require_subject(subject))
+        query = query.where(
+            KnowledgeSeed.subject
+            == _require_subject(subject, await local_seed_subject_names(session))
+        )
     rows = await session.execute(query.order_by(KnowledgeSeed.subject, KnowledgeSeed.id))
     return list(rows.scalars().all())
 
@@ -280,7 +285,8 @@ async def usage_counts(session: AsyncSession, topic_ids: list[str]) -> dict[str,
 async def create_local_topic(
     session: AsyncSession, settings: Settings, *, subject: str, data: dict[str, Any]
 ) -> KnowledgeSeed:
-    subject = _require_subject(subject)
+    allowed = await local_seed_subject_names(session)
+    subject = _require_subject(subject, allowed)
     fields = normalize_fields(data, subject=subject)
 
     count = (
@@ -307,7 +313,7 @@ async def create_local_topic(
         issued = counters.get(subject, 0)
         topic_id = next_local_id(prefix, taken, issued)
         entry = _file_entry(topic_id, fields)
-        values = _db_values(entry)
+        values = _db_values(entry, allowed)
         # 先预留序号再落盘：即使后续写入失败也只产生空洞，绝不回退复用。
         sequence = int(topic_id[len(prefix) :])
         if sequence > issued:
@@ -336,7 +342,7 @@ async def update_local_topic(
     merged = _entry_from_row(row)
     merged.update(normalize_fields({**merged, **patch}))
     merged["id"] = row.id
-    values = _db_values(merged)
+    values = _db_values(merged, {row.subject} | await local_seed_subject_names(session))
 
     path = local_topics_path(settings, row.subject)
     async with _FILE_LOCK:

@@ -149,6 +149,13 @@ async def test_subject_source_is_three_way_union(tmp_path, monkeypatch) -> None:
     assert set(by_name["数学"]["sources"]) == {"seed"}
     assert set(by_name["化学"]["sources"]) == {"local"}
     assert set(by_name["英语"]["sources"]) == {"vocab"}
+    # P8-30：eligible 由 manifest 派生（local = 有 SOURCE_SEED；vocab = sources 非空）
+    assert by_name["数学"]["local_seed_eligible"] is True
+    assert by_name["数学"]["vocab_import_eligible"] is True
+    assert by_name["化学"]["local_seed_eligible"] is False
+    assert by_name["化学"]["vocab_import_eligible"] is True
+    assert by_name["英语"]["local_seed_eligible"] is False
+    assert by_name["英语"]["vocab_import_eligible"] is True
 
 
 # ---------------------------------------------------------------------------
@@ -182,6 +189,7 @@ async def test_eleventh_subject_appears_and_is_writable(tmp_path, monkeypatch) -
         after = await _subject_names(client)
         assert ELEVENTH_SUBJECT in after
         assert set(after[ELEVENTH_SUBJECT]["sources"]) == {"seed"}
+        assert after[ELEVENTH_SUBJECT]["local_seed_eligible"] is True
 
         # 校验集合立即包含：三条写入路径都成功（背诵 200、课表/事件 201，照盘上现状）
         recitation = await client.post(
@@ -314,19 +322,14 @@ async def test_scope_count_uses_literal_ceiling_boundaries(tmp_path, monkeypatch
 
 
 # ---------------------------------------------------------------------------
-# R3c：前端学科字面数组普查守卫（P8-2 收编后：通用清单零命中，白名单豁免）
+# R3c：前端学科字面数组普查守卫（P8-30 起两处白名单镜像已收编 → 全站零命中）
 # ---------------------------------------------------------------------------
 
 _SUBJECT_ARRAY_PATTERN = re.compile(r"\bconst\b[^\n]*SUBJECTS?\b[^\n]*=\s*\[")
 
-# 豁免：后端白名单镜像，非通用学科清单，禁止改 /api/subjects（P8-2 决策人裁定
-# 「只收编 5 处通用清单」）。LocalSeedPage = LOCAL_SUBJECTS（语文/化学 本地自建）；
-# RecitationsPage IMPORT = MEMORY_SUBJECTS（背诵批量导入白名单）。两笔欠账随 §7 第 32 条
-# 统一收编，本票不预支。
-BACKEND_WHITELIST_ARRAYS = {
-    "pages/LocalSeedPage.tsx": [35],
-    "pages/ParentPage.tsx": [56],
-}
+# P8-30：LocalSeedPage 改吃 /api/subjects 的 local_seed_eligible、
+# ParentPage 改吃 vocab_import_eligible；硬编码学科数组白名单翻转为空集。
+BACKEND_WHITELIST_ARRAYS: dict[str, list[int]] = {}
 
 
 @pytest.mark.unit

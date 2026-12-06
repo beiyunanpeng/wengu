@@ -50,18 +50,8 @@ import type {
   RecitationVerdict,
 } from "../api/types";
 import SeedVocabPanel from "../components/SeedVocabPanel";
-import { useSubjects } from "../lib/useSubjects";
+import { useEligibleSubjects, useSubjects } from "../lib/useSubjects";
 import { useParentSession } from "../parent/ParentSession";
-
-const IMPORT_SUBJECTS = [
-  "英语",
-  "语文",
-  "历史",
-  "道德与法治",
-  "道法",
-  "生物",
-  "地理",
-];
 
 const PAGE_SIZE = 20;
 // D10=A：只对操作列 sticky（行尾固定），标题与其余列随滚动走。
@@ -181,6 +171,8 @@ function RecitationMaintenance() {
   const [unit, setUnit] = useState("");
   const [adding, setAdding] = useState(false);
 
+  // P8-30：词表灌库学科由 /api/subjects 的 vocab_import_eligible 派生。
+  const importSubjects = useEligibleSubjects("vocab_import");
   const [importSubject, setImportSubject] = useState("英语");
   const [importText, setImportText] = useState("");
   const [importFileName, setImportFileName] = useState<string | null>(null);
@@ -571,7 +563,7 @@ function RecitationMaintenance() {
           <Group align="flex-end" gap="sm" wrap="wrap">
             <Select
               label="导入到学科"
-              data={IMPORT_SUBJECTS}
+              data={importSubjects}
               value={importSubject}
               onChange={(value) => setImportSubject(value ?? "英语")}
               allowDeselect={false}

@@ -91,3 +91,9 @@ test("维护功能不得两处重复（ParentPage 有、RecitationsPage 无）",
     "孩子页不得残留抽词入库（两处重复）",
   );
 });
+test("P8-30：ParentPage 导入学科改吃 API 派生标记（无硬编码）", () => {
+  const src = read("src/pages/ParentPage.tsx");
+  assert.ok(src.includes('useEligibleSubjects("vocab_import")'));
+  assert.ok(src.includes("data={importSubjects}"));
+  assert.ok(!/const IMPORT_SUBJECTS = /.test(src));
+});

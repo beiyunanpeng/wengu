@@ -30,10 +30,8 @@ import type {
   LocalTopicList,
   LocalTopicUpdatePayload,
 } from "../api/types";
+import { useEligibleSubjects } from "../lib/useSubjects";
 import { useParentSession } from "../parent/ParentSession";
-
-const SUBJECTS = ["语文", "化学"] as const;
-type Subject = (typeof SUBJECTS)[number];
 
 interface FormValues {
   name: string;
@@ -97,7 +95,7 @@ function TopicFormModal({
   onClose,
   onSaved,
 }: {
-  subject: Subject;
+  subject: string;
   item: LocalTopicInfo | null;
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -313,7 +311,9 @@ function TopicCard({
 
 export default function LocalSeedPage() {
   const { unlocked, loading: sessionLoading } = useParentSession();
-  const [subject, setSubject] = useState<Subject>("语文");
+  // P8-30：学科标签由 /api/subjects 的 local_seed_eligible 派生，不再硬编码。
+  const subjects = useEligibleSubjects("local_seed");
+  const [subject, setSubject] = useState<string | null>(null);
   const [data, setData] = useState<LocalTopicList | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -326,7 +326,17 @@ export default function LocalSeedPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!unlocked) {
+    if (subjects.length === 0) {
+      setSubject(null);
+      return;
+    }
+    setSubject((current) =>
+      current && subjects.includes(current) ? current : subjects[0],
+    );
+  }, [subjects]);
+
+  useEffect(() => {
+    if (!unlocked || !subject) {
       setData(null);
       return;
     }
@@ -395,11 +405,11 @@ export default function LocalSeedPage() {
         <Group gap="xs">
           <SegmentedControl
             size="xs"
-            data={SUBJECTS.map((value) => ({ value, label: value }))}
-            value={subject}
+            data={subjects.map((value) => ({ value, label: value }))}
+            value={subject ?? undefined}
             onChange={(value) => {
               setNotice(null);
-              setSubject(value as Subject);
+              setSubject(value);
             }}
           />
           {data && (
@@ -417,8 +427,8 @@ export default function LocalSeedPage() {
       </Group>
 
       <Alert color="blue" variant="light">
-        仓库 seed（数学/英语/物理）只读；这里只管理语文与化学的家长自建章级知识点，
-        本地自建点统一 loc_ 前缀（学科由 subject 字段承载）。文件真源在
+        仓库 seed 只读；这里管理已收录 seed 学科（由 /api/subjects 派生）的家长自建
+        章级知识点，本地自建点统一 loc_ 前缀（学科由 subject 字段承载）。文件真源在
         `data/seeds_local/`，随备份走；SQLite 只是装载副本，重启后按文件恢复。
       </Alert>
 
@@ -444,8 +454,13 @@ export default function LocalSeedPage() {
           {error}
         </Alert>
       )}
+      {subjects.length === 0 && (
+        <Alert color="gray" variant="light" title="没有可本地自建的学科">
+          当前 seed 还没有已收录学科；请先完成 seed 装载。
+        </Alert>
+      )}
       {!loading && !error && data && data.items.length === 0 && (
-        <Alert color="gray" variant="light" title={`还没有${subject}本地知识点`}>
+        <Alert color="gray" variant="light" title={`还没有${subject ?? ""}本地知识点`}>
           先建立章级知识点，才能在题库审核/错题核对里选到它；同一学科上限 200
           点，建议按教材章级收录 40–80 点。
         </Alert>
@@ -463,7 +478,7 @@ export default function LocalSeedPage() {
         />
       ))}
 
-      {(creating || editing) && (
+      {(creating || editing) && subject && (
         <TopicFormModal
           key={editing?.id ?? `new-${subject}`}
           subject={subject}

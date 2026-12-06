@@ -14,6 +14,7 @@ P1-7c（自动排复习）待 Phase 0 边界表回填后开启，届时复用同
 from __future__ import annotations
 
 import math
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal
@@ -24,14 +25,18 @@ MATH_LADDER: tuple[int, ...] = (1, 10, 30)
 MEMORY_LADDER: tuple[int, ...] = (1, 3, 7, 14, 30)
 
 MATH_SUBJECTS = frozenset({"数学", "物理", "化学"})
-MEMORY_SUBJECTS = frozenset(
-    {"语文", "英语", "历史", "道德与法治", "道法", "生物", "地理"}
-)
 
-SUBJECT_LADDERS: dict[str, tuple[int, ...]] = {
-    **{subject: MATH_LADDER for subject in MATH_SUBJECTS},
-    **{subject: MEMORY_LADDER for subject in MEMORY_SUBJECTS},
-}
+# P8-30：记忆学科集合不再硬编码——由调用方传入 manifest 派生集合（含科学、
+# 不含"道法"别名）；这里只保留别名归并规则。
+SUBJECT_ALIASES: dict[str, str] = {"道法": "道德与法治"}
+
+
+def canonical_subject(name: str, known: Collection[str]) -> str | None:
+    """别名归并后命中真源集合则返回规范名，否则 None（道法 → 道德与法治）。"""
+
+    text = name.strip()
+    candidate = SUBJECT_ALIASES.get(text, text)
+    return candidate if candidate in known else None
 
 
 @dataclass(frozen=True)
@@ -73,11 +78,14 @@ def mastery_state(state: ReviewState) -> MasteryState:
     return "pending"
 
 
-def ladder_for(subject: str) -> tuple[int, ...]:
-    try:
-        return SUBJECT_LADDERS[subject]
-    except KeyError:
-        raise ValueError(f"未配置复习阶梯: {subject}") from None
+def ladder_for(subject: str, subjects: Collection[str]) -> tuple[int, ...]:
+    """P8-30：阶梯选择改由 manifest 派生集合驱动（数学类固定 MATH_LADDER）。"""
+
+    if subject in MATH_SUBJECTS:
+        return MATH_LADDER
+    if subject in subjects:
+        return MEMORY_LADDER
+    raise ValueError(f"未配置复习阶梯: {subject}")
 
 
 def _validated(

@@ -4,3 +4,20 @@ import type { SubjectInfo } from "../api/types";
 export function toSubjectOptions(subjects: SubjectInfo[]): string[] {
   return subjects.map((item) => item.name).sort();
 }
+
+export type SubjectEligibility = "local_seed" | "vocab_import";
+
+// P8-30：eligible 标记由 /api/subjects 从 manifest 派生，前端只做过滤、不维护清单。
+export function toEligibleSubjectOptions(
+  subjects: SubjectInfo[],
+  eligibility: SubjectEligibility,
+): string[] {
+  const flag =
+    eligibility === "local_seed"
+      ? "local_seed_eligible"
+      : "vocab_import_eligible";
+  return subjects
+    .filter((item) => item[flag])
+    .map((item) => item.name)
+    .sort();
+}
