@@ -9,6 +9,8 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-22 套卷持久实体（不存题面·完成写事件）+ 孩子选套 + 家长组卷（含后端·迁移 0027）**（2026-12-06，交付分支 `feat/p8-22-paper-entity`，rebase 基线 `0722da8`；**已合并 PR #114 → main `7f798c9`**）：
+  新增 `papers` 七字段（+id，name/subject/topic_id/seed/count/status/published_at），**不存题面**（按 topic_id+seed+count 确定性重放）、**不存完成计数**（完成写 `paper_completed` 事件、idempotency_key=paper_completed:{id}）；孩子 `/api/papers?subject=` 选套、家长 `/papers-admin` 组卷（门控）。D33=A：`dictation_sheets` 零改动、默写卷/套卷双向不混入。迁移 `0027_papers`（down_revision=0026、可重入、回退可逆）：业务表 23→24、head=0027，`test_migrations` 三断言同步。验证：`test_paper_api` 5 用例、后端全量 **1112**、前端 **167/0**、`tsc` 0、`ruff` 绿、守卫 25；蕴含靶 1–8 各见红后字节还原；迁移 up/down/up 实录；同批 rebase 补回 STATUS 三处 Alembic head 锚点。残留：孩子端仅查看卷面、作答提交复用既有考核链路；套卷完成不自动排复习。
 - **P8-24 番茄钟中断事件 + tick 可配 + 时长现算/服务端校验 + 分档配色（D30=B 零迁移）**（2026-12-06，交付分支 `feat/p8-24-pomodoro-interrupt`，基线 `36c3e20`；**已合并 PR #113 → main `da20db9`**）：
   放弃轮次现在写 `pomodoro_abandoned` 事件（`actual_seconds` 服务端现算并 cap planned_minutes、
   idempotency_key 防重放 `created=False`）；完成/放弃时长按 `started_at` 服务端校验，超差 409 拒绝

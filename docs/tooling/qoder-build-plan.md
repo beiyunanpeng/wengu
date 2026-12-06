@@ -7835,3 +7835,13 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 审核方独立复验：18 文件 +704/-42、migrations diff 0（D30=B 零迁移红线守住）、无脏文件；abandon_session 写 pomodoro_abandoned（actual_seconds cap、idempotency 防重放、cause）、complete D28 超差校验（allowed=min(planned·60,elapsed+5min)、超差409不重算、已完成幂等重放）、summarize 从事件派生中断率不读 session 表、runtime_config tick{1,5,15,60}默认60+阈值50/20 非法回退default+约束0<=urgent<remind<=100；后端 test_pomodoro_api+test_runtime_config 72 passed、前端 167/0、tsc 0、ruff 绿、守卫 25；自造换靶禁用超差校验→test_complete_rejects_over_reported_duration_not_rescaling 红字节还原。
 - **卡面缺陷**：必改清单漏预 test_pomodoro_sessions.py + DashboardPage.tsx + test_config_api.py 三处连带，记第 72 次缺陷 §7 第 58 条（第 28/30/33/52/54/62/64/66/70 次同族）；白名单扩展经决策人 AskUserQuestion 裁定、审核方追认。
 - 本票含后端逻辑改动（abandon 写事件/complete 校验/runtime_config），部署需重启后端 + 重建 bundle。
+
+
+### P8-22 合并留痕（2026-12-06，审核方）
+
+- PR #114 squash 合并 → main 7f798c9（交付 `886f397` rebase 后含 fixup；基线 `0722da8` 含 P8-24 留痕；先建分支后施工、rebase 到含 P8-24 的 main）。
+- CI 三 job 全绿 api 4m13s / web 21s / transcribe 8s，日志实取 api **1112 passed in 229.23s**（1106 P8-24 + 6 P8-22）、web **167/0**。
+- 审核方独立复验：24 文件 +1633/-25；新增 0027（down_revision=0026、可重入、回退只 drop papers）、dictation diff 0（D33 一行不动）、无脏文件；papers 七字段+id 无题面列、完成写 paper_completed 事件不存计数列、seed 范围校验 + build_paper 确定性重放、孩子 ?subject 过滤、家长 /papers-admin 门控；test_paper_api+test_migrations 30 passed（含 up/down/up+表数24+head0027）、ruff 绿、守卫 25、前端 167/0、tsc 0；自造换靶禁用 seed 范围校验→没红（test_paper_api 未单独断言 service 层 seed 越界，测试覆盖小观察非缺陷）。
+- rebase 副作用修复：同批 P8-24 先合，P8-22 rebase 取 ours 丢 STATUS 三处 Alembic head 锚点（头部/§4.8/§5.2 0026→0027），审核方补回使 test_docs_current_state 守卫 13 passed。
+- 卡面缺陷：必改清单 test_migrations 路径写 unit/ 实为 integration/，记第 73 次缺陷 §7 第 59 条（第 68 次同族）。
+- 本票含后端+迁移 0027，部署需 alembic upgrade head + 重启后端 + 重建 bundle。

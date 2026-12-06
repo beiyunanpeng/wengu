@@ -6122,7 +6122,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-22 套卷持久实体（不存题面·完成写事件）+ 孩子按学科选套 + 家长组卷入口（含后端改动·迁移 0027·零新依赖；批次 4）
 
-- **状态**：**已交付待审**（2026-12-06 施工；交付分支 `feat/p8-22-paper-entity`、基线 `36c3e20` 实取复核；**PR→SHA 锚点待合并后回填**。实跑：后端全量 1104、前端 167/0、tsc 0、ruff 绿、守卫 25；迁移 0027 表数 23→24、head=0027_papers、up/down/up 实录；靶 1–8 各自见红。投单块见 `docs/tooling/qoder-build-plan.md`，交付补记见该文件末尾追加段）。
+- **状态**：**已合并 PR #114 → main `7f798c9`**（2026-12-06 施工；交付分支 `feat/p8-22-paper-entity`、rebase 基线 `0722da8`（含 P8-24 留痕）；PR #114 → main `7f798c9`。实跑：后端全量 1104、前端 167/0、tsc 0、ruff 绿、守卫 25；迁移 0027 表数 23→24、head=0027_papers、up/down/up 实录；靶 1–8 各自见红。投单块见 `docs/tooling/qoder-build-plan.md`，交付补记见该文件末尾追加段）。
 - **需求出处**：票表 P8-22；**D23=B（现在就建套卷表）**、**D33=A（套卷独立新表·dictation_sheets 一行不动·并存互不混）**；D18（孩子选套按学科过滤口径同源）、G6（组卷入口在家长新页）。依赖 P8-6/1（已合并）。**迁移：有（0027，down_revision=0026）**。
 - **盘上实读（2026-12-06 审核方实取；投单时施工方须复取）**：
   ① `models/recitation.py`：仅 recitation_items/recitation_reviews/`DictationSheet`(dictation_sheets，默写卷≠套卷)；**无任何套卷表**（D23=B 新建）。
