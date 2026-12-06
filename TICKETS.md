@@ -4886,9 +4886,9 @@ seeds/vocab/
 | P8-19 | 课表日期区间制 + 节次上限 16 + copy 端点 + 两消费点 + 迁移测试三断言同轮 | D15=B、D16=B（无全局开关）、D17=16 | 无 | **有** | 3 |
 | P8-20 | 练习记录学科过滤 + 搜索（学科**三路派生**：attempts `mistake→primary_topic_id→seed.subject` / practice_records `topic_id→seed.subject` / 两表 `problem_bank_id→ProblemBankItem.subject`，取先命中；q 题干关键词搜索；三路全空→「未分科」徽标禁止丢弃；含后端、零迁移） | D18=A | P8-1 | 零 | 3 |
 | P8-21 | 练习效果聚合（**每知识点 + 每学科**两维；D19=A 已答正确率+反虚假精确注记、卷面完成度随套卷归 P8-22；D27=A 客观判分与自评正确率分两列不混算；D20=B 覆盖率分母=`seed_grade_ceiling` 作用域内可见集、与 P8-26 同口径；「每套卷」维度等 P8-22；含后端、零迁移） | D19=A、D20=B、D27=A | P8-20 | 零 | 3 |
-| P8-22 | 套卷持久实体（不存题面、完成写事件）+ 孩子按学科选套 | D23=B | P8-6/1 | **有** | 3 |
+| P8-22 | 套卷持久实体（七字段·不存题面·seed重放·完成写事件）+ 孩子按学科选套 + 家长组卷入口 | D23=B/D33=A/D18/G6 | P8-6/1 | **有**（0027） | 3 |
 | P8-23 | 日历整天顺延窄版（写事件、可重算） | D22=C | P8-7 | 零 | 3 |
-| P8-24 | 番茄钟中断事件 + ended_at + tick 可配 + 到点解耦 + 时长现算与服务端校验 + 分档配色 | D26=A、D28=A | P8-14 | **有** | 3 |
+| P8-24 | 番茄钟中断事件+tick可配+到点解耦+时长现算/服务端校验+分档配色（D30=B 降零迁移·不加 ended_at 列） | D26=A/D28=A/D30=B/D31=A/D32=B | P8-14 | **零** | 2 |
 | P8-25 | 看板总—分（**一张可展开学科表**，D24=B；展开行=**仅该科知识点掌握度明细·复用现有 concepts 按 subject 过滤·纯前端零后端**；K3 三窗口=今日/本周/近30天沿用现有不新增；禁硬编码学科清单、消费 P8-30 真源；零后端改动、零迁移） | D24=B、K3 沿用三窗口 | P8-1 | 零 | 3 |
 | P8-26 | 知识点覆盖浏览页（学科→年级→册→章；与覆盖率同分母）+ **I4 更新版本可见**（数据版本/上游 commit 展示，2026-12-03 并入） | D20=B、A2/I2、I4 | P8-1 | 零 | 2/3 |
 | P8-27 | **U4 申诉改判入口**：端点调既有 `append_user_decision(action="appealed")` + 错题详情按钮 + 不重复计数断言（机制/枚举/看板计数已在，只缺入口；盘上实读：全仓无 API 传 `appealed`） | 2026-12-03 决策人确认随批；§6"申诉改判不重复计数" | P8-21 同口径族（自评分列） | 零 | 3 |
@@ -6073,6 +6073,96 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **必改清单**：`wengu-api/app/services/recitation.py`（due_items 排序键）、`wengu-api/tests/integration/test_recitations_api.py`（排序用例并入）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`（本票描述改收窄 + 状态行）、`docs/tooling/qoder-build-plan.md`。
   **明确不改**：`migrations/**`（零迁移）、unit 列定义、灌库/手填逻辑（已实现）、前端组件（除顺序自然跟随）、dictation 相关。
 - **禁止**：加迁移或回填 1775 条历史 unit（无依据 + 改生产数据，已裁定砍）；为排序给 unit 加索引（过度工程）；动 is_due 排期判定；改 unit 列定义；新依赖；skip/xfail。
+
+### P8-24 番茄钟中断事件 + tick 可配 + 时长现算/服务端校验 + 分档配色（D30=B 降为零迁移·纯逻辑；批次 4）
+
+- **状态**：待落盘出卡（2026-12-06）。
+- **需求出处**：票表 P8-24；D26=A（中断率只进家长看板）、D28=A（tick 1/5/15/60s 默认 60 热加载·到点 setTimeout 单独检测·时长提交瞬间现算·服务端按 started_at 校验超差拒绝不重算）、**D30=B（零迁移事件派生·不加 ended_at 列）**、D31=A（中断=点放弃触发 abandon 唯一动作）、D32=B（三档字面阈值进 app-config+字面守卫）。依赖 P8-14（已合并）。**迁移：零**（D30=B 连带，0027 归 P8-22 独占）。
+- **盘上实读（2026-12-06 审核方实取；投单时施工方须复取）**：
+  ① `models/pomodoro.py`：PomodoroSession 字段 id/started_at/planned_minutes/mistake_id/actor/status；status CHECK('active','completed','abandoned')、planned_minutes CHECK 5-120、Index(status)；**无 ended_at**（D30=B 不加）。
+  ② `services/pomodoro.py`：`POMODORO_COMPLETED="pomodoro_completed"`(38)；complete_session(109) 经 record_event 写完成事件（payload mistake_id/duration_minutes/completed_on、idempotency_key=pomodoro:{started_at秒}）；`remaining_seconds(started_at,planned_minutes,now)` 已有现算雏形；**abandon_session(256) 当前只翻 status、不写事件**（D31=A 要补写事件）。
+  ③ `api/pomodoro.py`：start/complete/abandon 三端点；complete 返回 event_id+duration_minutes；abandon 仅返回 status；duration 服务端已钳制 5-120。
+  ④ `core/runtime_config.py`：app-config 热加载字段真源（daily_limit/recitation_limit/seed_grade_ceiling）；D28 tick、D32 阈值落此处。
+  ⑤ `services/events.py`：`record_event(session,event_type,actor,*,idempotency_key,mistake_id=None,payload=None)` append-only、同 key 重放返回已有事件。事件常量分散各 service（POMODORO_COMPLETED/REVIEW_SCHEDULED 模式）。
+  ⑥ 前端 `PomodoroTimer.tsx`：setInterval 固定 tick(101)、color 现状；分档配色/tick 可配/到点不强制弹 待做。
+  ⑦ 字面守卫先例：`tests/unit/test_runtime_config.py`。基线后端 1098、前端 163/0、main `bf89eb8`。
+- **口径裁定（D 原文钉死；到点解耦 UI 细节属审核方票面裁量补全·决策人已认可）**：
+  R1（D30=B）零迁移：不加 ended_at 列；完成/中断事实时间戳用 learning_events.occurred_at；时长=事件现算（occurred_at − started_at，cap 到 planned_minutes）；session 只翻 status。
+  R2（D31=A）中断=点「放弃」触发 abandon 的唯一动作；**不做切走检测、不做暂停/恢复**。abandon_session 改为写 `POMODORO_ABANDONED="pomodoro_abandoned"` 事件（payload: planned_minutes / actual_seconds 服务端现算 / mistake_id 可空 / cause），idempotency_key 防重放；session 只动 status→abandoned。
+  R3（D26=A）中断率只进家长看板（dashboard 从 pomodoro_abandoned 事件派生计数），**孩子页不显示中断次数**、不读 session 表算中断率。
+  R4（D28=A）tick 可选值 {1,5,15,60}s、默认 60、走 app-config 热加载；到点 setTimeout 单独检测；时长提交瞬间现算；服务端按 started_at 校验、**超差拒绝不重算**（保持「客户端报、服务端验」）。
+  R5（D32=B）分档配色三档字面阈值：剩余 >50% 常规 / 20–50% 提醒 / <20% 紧迫；阈值字面进 app-config（热加载，与 R4 tick 同路）+ 字面守卫钉死；**信息色非问责色**。
+  R6（票面裁量·D28 半答补全·决策人已认可）到点解耦 UI：计时显示（tick）与完成提交分离——到点 setTimeout 仅提示、**不自动提交完成**，由用户主动「完成/放弃」。
+- **任务**：A) 后端 R1/R2（abandon_session 写事件 + POMODORO_ABANDONED 常量 + 时长现算/服务端校验）；B) 后端 R3（dashboard 中断率从事件派生）；C) R4/R5（runtime_config 加 tick+阈值字段 + 热加载）；D) 前端 PomodoroTimer R4/R5/R6（tick 可配、分档配色、到点不强制弹）；E) 测试 + 治理留痕四件。
+- **DoD（运行态证据；附「因不 X 而红」靶）**：
+  1. **零迁移红线**：`migrations/**` diff 全空（D30=B）、无 ended_at 列、session 表结构不变；后端全量 1098 + 新增用例数（实取）。
+  2. abandon 写事件：abandon_session 产 `pomodoro_abandoned` 事件（actual_seconds 服务端现算、cap planned_minutes）、session→abandoned；同 key 重放 created=False（靶：abandon 不写事件→红；actual_seconds 未现算/未 cap→红）。
+  3. 时长现算+服务端校验：complete/abandon 时长按 occurred_at−started_at 现算、超差拒绝不重算（靶：采信客户端上报不校验→红；未 cap→红）。
+  4. 中断率只进家长看板：dashboard 从事件派生中断计数、孩子页无中断次数（靶：孩子页显示中断→红；读 session 表而非事件→红）。
+  5. tick 可配：runtime_config tick 字段 {1,5,15,60} 默认 60、热加载（靶：tick 硬编码 1000ms 不可配→红）。
+  6. 分档配色字面守卫：阈值 >50/20-50/<20 进 app-config + test_runtime_config 字面钉死（靶：阈值漂移→守卫红）。
+  7. 到点不强制弹（R6）：setTimeout 仅提示、不自动 complete（靶：到点自动提交→红）。
+  8. node --test 163 + 新增数、tsc 0、ruff 全仓绿、守卫 25 不受牵连。
+  9. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 分档配色/tick 前后截图 +「审核方需复核的点」。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 加 ended_at 列/新迁移 | 红 | R1 + DoD1（migrations diff 须空） |
+  | 2 | abandon 不写事件 | 红 | R2 + DoD2 |
+  | 3 | actual_seconds 未现算/未 cap | 红 | R2 + DoD3 |
+  | 4 | 服务端采信客户端不校验 | 红 | R4 + DoD3 |
+  | 5 | 孩子页显示中断次数 | 红 | R3 + DoD4 |
+  | 6 | tick 硬编码不可配 | 红 | R4 + DoD5 |
+  | 7 | 配色阈值漂移 | 红 | R5 + DoD6 |
+  | 8 | 到点自动提交完成 | 红 | R6 + DoD7 |
+  | 9 | 〔不列靶〕分档配色观感/到点提示交互 | — | ③ 兜底：截图人工验收 |
+- **必改清单**：`wengu-api/app/services/pomodoro.py`、`wengu-api/app/api/pomodoro.py`、`wengu-api/app/core/runtime_config.py`、`wengu-api/app/services/dashboard.py`、`wengu-web/src/components/PomodoroTimer.tsx`、`wengu-api/tests/integration/test_pomodoro_api.py`、`wengu-api/tests/unit/test_runtime_config.py`、`wengu-web/tests/`（PomodoroTimer 断言）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`migrations/**`（D30=B 零迁移）、`models/pomodoro.py`（不加 ended_at/不改 status CHECK）、`dictation_sheets`/套卷相关（归 P8-22）。
+- **禁止**：加 ended_at 列或任何迁移（D30=B 已定零迁移，时长用事件 occurred_at 现算）；做切走检测/暂停恢复（D31=A 中断仅=放弃）；孩子页显示中断次数（D26=A）；服务端重算覆盖客户端（D28=A 超差拒绝不重算）；配色阈值不字面钉死/用问责色（D32=B）；到点强制弹完成（R6）；新依赖；skip/xfail。
+
+### P8-22 套卷持久实体（不存题面·完成写事件）+ 孩子按学科选套 + 家长组卷入口（含后端改动·迁移 0027·零新依赖；批次 4）
+
+- **状态**：待落盘出卡（2026-12-06）。
+- **需求出处**：票表 P8-22；**D23=B（现在就建套卷表）**、**D33=A（套卷独立新表·dictation_sheets 一行不动·并存互不混）**；D18（孩子选套按学科过滤口径同源）、G6（组卷入口在家长新页）。依赖 P8-6/1（已合并）。**迁移：有（0027，down_revision=0026）**。
+- **盘上实读（2026-12-06 审核方实取；投单时施工方须复取）**：
+  ① `models/recitation.py`：仅 recitation_items/recitation_reviews/`DictationSheet`(dictation_sheets，默写卷≠套卷)；**无任何套卷表**（D23=B 新建）。
+  ② 现状「一张卷」= topic_id+seed+count 即时抽题、可重放、**不落库、无命名/列表/完成状态**（D23 原文印证）。
+  ③ `services/events.py` record_event append-only；事件常量分散各 service；system_quiz 事件形态（quiz.py:317 record_event payload）= 套卷完成事件对齐源。
+  ④ `migrations/versions/` head=`0026_recitation_source`；迁移范式 batch_alter_table(recreate="always")（0026 示范）。`test_migrations.py` 含 EXPECTED_TABLES 表数 + head 断言（新表必连带，第 28 次教训）。
+  ⑤ 抽题重放：seed 固定种子可 replay（AGENTS §5 可确定性重放）；套卷「不存题面、按 seed 重放重建」复用此机制。
+  ⑥ 基线后端 1098、前端 163/0、main `bf89eb8`。
+- **口径裁定（D23=B/D33=A 钉死；套卷完成事件 payload 属票面裁量按 system_quiz 对齐·决策人已授权不再回问）**：
+  R1（D23①）新建套卷表，**七字段**：name / subject / topic_id / seed / count / status / 发布时间（published_at）；**不存题面**——卷面按 seed 重放即时重建。
+  R2（D23②）套卷完成写 `learning_events`（新事件常量 `PAPER_COMPLETED="paper_completed"`，payload 按 system_quiz 形态对齐：套卷标识 + 结果计数）；**不存易变完成计数列**（完成状态由事件派生）。
+  R3（D23③）孩子侧「选哪套」按学科过滤（D18 口径同源、消费 useSubjects/P8-30 真源，禁硬编码学科清单）。
+  R4（D23⑤）组卷入口在家长新页（G6 家长区归位同批，家长创建套卷：name/subject/topic_id/seed/count）。
+  R5（D33=A）套卷独立新表，`dictation_sheets` 一行不动；**两条禁令**：默写卷不进套卷列表、套卷不进默写打印面。
+  R6（D23④）含迁移 0027（down_revision=0026）+ 回退说明 + 迁移测试三断言同轮（EXPECTED_TABLES 表数 +1、head=0027、回退）。
+- **任务**：A) 后端 R1 新表 + R2 完成写事件 + R3 孩子选套端点 + R4 家长组卷端点；B) R6 迁移 0027 + 回退 + 迁移测试；C) 前端家长组卷入口（家长新页）+ 孩子选套页（按学科过滤）；D) 测试 + 治理留痕四件。
+- **DoD（运行态证据；附「因不 X 而红」靶）**：
+  1. 迁移面：`migrations/versions/` 新增 0027（down_revision=0026）、`test_migrations.py` EXPECTED_TABLES 表数 +1、head 断言=0027、回退可逆；后端全量 1098 + 新增用例数（实取）。
+  2. 套卷表七字段、**不存题面**：建表列恰七字段、无 problem_text/题面列（靶：存题面→红）；卷面按 seed 重放重建、同 seed 同 count 结果确定（靶：重放不确定→红）。
+  3. 完成写事件不存计数列：套卷完成产 paper_completed 事件、表无完成计数列（靶：加易变计数列→红；完成不落事件→红）。
+  4. 孩子选套按学科过滤：选套列表按 subject 过滤、走 useSubjects 真源（靶：硬编码学科清单→红）。
+  5. 组卷入口在家长新页：家长创建套卷端点 + 入口落家长区（G6）（靶：入口在孩子页→红）。
+  6. D33 两条禁令：默写卷不出现在套卷列表、套卷不进默写打印面（靶：混入→红）。
+  7. node --test 163 + 新增数、tsc 0、ruff 全仓绿、守卫 25；presentation 若新控件连带按裁定追加。
+  8. LF/UTF-8/无 BOM；交付贴 DoD 输出 + 蕴含表 RED→GREEN + 字节还原 SHA-256 + 迁移 up/down 实录 + 家长组卷/孩子选套截图 +「审核方需复核的点」。
+- **蕴含自检**：
+  | # | 变异靶 | 期望 | 由哪条规则推出 |
+  |---|---|---|---|
+  | 1 | 套卷表存题面列 | 红 | R1 + DoD2 |
+  | 2 | seed 重放不确定 | 红 | R1 + DoD2 |
+  | 3 | 加易变完成计数列 | 红 | R2 + DoD3 |
+  | 4 | 完成不落事件 | 红 | R2 + DoD3 |
+  | 5 | 选套硬编码学科清单 | 红 | R3 + DoD4 |
+  | 6 | 组卷入口在孩子页 | 红 | R4 + DoD5 |
+  | 7 | 默写卷混进套卷列表 | 红 | R5 + DoD6 |
+  | 8 | 迁移未同步 test_migrations 表数 | 红 | R6 + DoD1（第 28 次教训） |
+  | 9 | 〔不列靶〕套卷列表/选套观感 | — | ③ 兜底：截图人工验收 |
+- **必改清单**：`wengu-api/app/models/`（新套卷表，建议新文件 paper.py 或并入 recitation.py，施工方按现有模型组织定）、`wengu-api/app/api/`（套卷 CRUD+选套+完成端点）、`wengu-api/app/services/`（套卷 seed 重放+完成事件）、`wengu-api/migrations/versions/0027_*.py`（新迁移）、`wengu-api/tests/integration/test_paper_api.py`（新，先 ls-tree 确认落点）、`wengu-api/tests/unit/test_migrations.py`（表数+head 连带）、`wengu-web/src/`（家长组卷入口+孩子选套页）、对应前端测试、`presentation.test.ts`（若连带按裁定追加）、`docs/STATUS.md`、`CHANGELOG.md`、`TICKETS.md`、`docs/tooling/qoder-build-plan.md`。
+  **明确不改**：`dictation_sheets`/DictationSheet 模型与默写打印域（D33=A 一行不动）、`models/pomodoro.py`（归 P8-24）。
+- **禁止**：存题面（D23① 只存引用+seed）；加易变完成计数列（D23② 事件派生）；动 dictation_sheets（D33=A）；默写卷/套卷互相混入（D33 两禁令）；选套硬编码学科清单（走真源）；组卷入口放孩子页（G6 家长新页）；迁移漏同步 test_migrations 表数（第 28 次教训）；新依赖；skip/xfail。
 
 ## 作废清单（v2.5，保留标题供追溯，勿实现）
 - **P1-2b 供应商自动故障转移**：无在环云模型调用 → 互备无意义。

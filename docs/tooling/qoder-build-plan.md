@@ -7777,3 +7777,25 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 审核方独立复验：范围 6 文件 +124/-3；后端仅 recitation.py(+21 排序键+_unit_sort_key)+test_recitations_api(+50 用例)、migrations diff 0、生产库 data/wengu.db 不在 diff、unit 列定义未碰；_unit_sort_key 空→(1,())末、非空 casefold+数字块(0,int)/文本块(1,str) 分型（Unit 2<Unit 10 数值感知、"1a"/"a1" 不 TypeError）；due.sort 仅前置该函数、is_due/due_total 未碰；新排序用例单独 1 passed、前端 163/0、tsc 0、ruff 绿、守卫 25；自造换靶 int→str 退回字符串比较→新排序用例 AssertionError 红（line 583）字节还原 diff 0；config sha256 独立算得 4e5eafbd 与施工方自报吻合（无跑前基线快照，仅确认当前值=自报值）。
 - **无新审核方卡面缺陷**：出卡前已盘实 unit 灌库/手填/展示链路已实现 + 生产库 1775 条 unit 全 NULL + D12=B 原文不在仓库，经决策人裁定砍回填、收窄为纯排序逻辑票（迁移票降级），未复现臆断。
 - 本票含后端 due_items 改动，部署需 `deploy-local.ps1` 重启后端载新 due.sort + 重建 bundle。
+
+
+### P8-24 投单块（2026-12-06，审核方出卡·D30=B 降零迁移·纯逻辑；批次 4）
+
+【依赖】P8-14 已合并。零迁移（D30=B 不加 ended_at 列，时长用事件 occurred_at 现算）。D26=A/D28=A/D30=B/D31=A/D32=B。
+【任务】A) abandon_session 写 pomodoro_abandoned 事件（actual_seconds 服务端现算 cap planned_minutes、mistake_id 可空、cause）、session→abandoned；B) dashboard 中断率从事件派生（孩子页不显示中断次数 D26=A）；C) runtime_config 加 tick{1,5,15,60}默认60 + 配色阈值>50/20-50/<20（热加载 D28/D32）；D) 服务端按 started_at 校验超差拒绝不重算；E) 前端 PomodoroTimer tick可配/分档配色/到点setTimeout仅提示不自动提交（R6·决策人已认可）；F) 治理留痕四件。
+【DoD】1. 零迁移 migrations diff 全空、无 ended_at、session 表不变、后端1098+新增；2. abandon 写事件+现算+cap+重放created=False（不写/未现算→红）；3. 时长现算+服务端校验超差拒绝（采信客户端→红）；4. 中断率只进家长看板（孩子页显示→红）；5. tick 硬编码→红；6. 配色阈值字面守卫漂移→红；7. 到点自动提交→红；8. node163+新增/tsc0/ruff绿/守卫25；9. LF/UTF-8/无BOM+截图。
+【蕴含表】加ended_at列或迁移/abandon不写事件/actual_seconds未现算未cap/采信客户端不校验/孩子页显示中断/tick硬编码/配色阈值漂移/到点自动提交 → 各自红；配色观感不列靶人工验收。
+【必改清单】services/pomodoro.py、api/pomodoro.py、core/runtime_config.py、services/dashboard.py、PomodoroTimer.tsx、test_pomodoro_api.py、test_runtime_config.py、前端测试、STATUS/CHANGELOG/TICKETS/build-plan。明确不改：migrations/**、models/pomodoro.py（不加列/不改CHECK）、dictation_sheets/套卷(P8-22)。
+【禁止】加ended_at列或迁移；切走检测/暂停恢复(D31=A中断仅=放弃)；孩子页显示中断(D26=A)；服务端重算覆盖客户端；配色阈值不字面/问责色；到点强制弹完成；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-24-pomodoro-interrupt origin/main`；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。
+
+
+### P8-22 投单块（2026-12-06，审核方出卡·迁移 0027·真迁移票；批次 4）
+
+【依赖】P8-6/1 已合并。迁移 0027（down_revision=0026）。D23=B/D33=A/D18/G6。
+【任务】A) 新建套卷表七字段(name/subject/topic_id/seed/count/status/published_at)·不存题面·seed重放；B) 完成写 paper_completed 事件(payload按system_quiz形态对齐·票面裁量已授权)·不存易变计数列；C) 孩子选套按subject过滤(useSubjects真源)；D) 家长新页组卷入口(G6)；E) 迁移0027+回退+test_migrations三断言(表数+1/head/回退)；F) 治理留痕四件。
+【DoD】1. migrations新增0027、test_migrations表数+1、head=0027、回退可逆、后端1098+新增；2. 七字段不存题面(seed重放确定·存题面→红)；3. 完成写事件不存计数列(加计数列/不落事件→红)；4. 选套按学科过滤走真源(硬编码→红)；5. 组卷入口家长新页(孩子页→红)；6. D33两禁令(默写卷混套卷/套卷混默写打印→红)；7. node163+新增/tsc0/ruff绿/守卫25；8. LF/UTF-8/无BOM+迁移up/down实录+截图。
+【蕴含表】存题面/重放不确定/加计数列/完成不落事件/选套硬编码/入口孩子页/默写套卷互混/迁移漏同步表数 → 各自红；选套观感不列靶人工验收。
+【必改清单】models新表、api套卷端点、services套卷(重放+事件)、migrations/0027、test_paper_api.py(先ls-tree确认落点)、test_migrations.py(表数head连带)、前端家长组卷+孩子选套、presentation(若连带裁定追加)、STATUS/CHANGELOG/TICKETS/build-plan。明确不改：dictation_sheets(D33=A一行不动)、models/pomodoro.py(P8-24)。
+【禁止】存题面；加易变计数列；动dictation_sheets；默写卷/套卷互混；选套硬编码；组卷入口孩子页；迁移漏同步test_migrations表数(第28次教训)；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-22-paper-entity origin/main`；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。
