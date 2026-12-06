@@ -7768,3 +7768,12 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   工作区外 `.scratch-p818/shots/`。
 - 盘上备注：生产库 1775 条 unit 全 NULL 未触碰（只读核对由审核方完成）；本票无回填。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-18 合并留痕（2026-12-06，审核方）
+
+- PR #112 squash 合并 → main af1fff5（交付 `ab715c3`；基线 `fd6182a`；先建分支后施工、main 未污染）。
+- CI 三 job 全绿 api 4m59s / web 31s / transcribe 6s，日志实取 api **1098 passed in 272.11s**（1097+1 新排序用例、干净环境无 config 红——坐实本机 test_dashboard_and_streak_include_recitation 红系 §7 第 32 条既有 config 污染、非本票）、web **163/0**。
+- 审核方独立复验：范围 6 文件 +124/-3；后端仅 recitation.py(+21 排序键+_unit_sort_key)+test_recitations_api(+50 用例)、migrations diff 0、生产库 data/wengu.db 不在 diff、unit 列定义未碰；_unit_sort_key 空→(1,())末、非空 casefold+数字块(0,int)/文本块(1,str) 分型（Unit 2<Unit 10 数值感知、"1a"/"a1" 不 TypeError）；due.sort 仅前置该函数、is_due/due_total 未碰；新排序用例单独 1 passed、前端 163/0、tsc 0、ruff 绿、守卫 25；自造换靶 int→str 退回字符串比较→新排序用例 AssertionError 红（line 583）字节还原 diff 0；config sha256 独立算得 4e5eafbd 与施工方自报吻合（无跑前基线快照，仅确认当前值=自报值）。
+- **无新审核方卡面缺陷**：出卡前已盘实 unit 灌库/手填/展示链路已实现 + 生产库 1775 条 unit 全 NULL + D12=B 原文不在仓库，经决策人裁定砍回填、收窄为纯排序逻辑票（迁移票降级），未复现臆断。
+- 本票含后端 due_items 改动，部署需 `deploy-local.ps1` 重启后端载新 due.sort + 重建 bundle。

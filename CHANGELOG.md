@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-18 背诵到期队列单元优先排序（收窄版；零迁移·零数据变更）**（2026-12-06，交付分支 `feat/p8-18-due-unit-order`，基线 `fd6182a`；**PR→SHA 锚点待合并后回填**）：
+- **P8-18 背诵到期队列单元优先排序（收窄版；零迁移·零数据变更）**（2026-12-06，交付分支 `feat/p8-18-due-unit-order`，基线 `fd6182a`；**PR #112 → main `af1fff5`**）：
   `due_items` 排序键改为 `(unit 为空, unit 数值感知自然序, scheduled_next or date.min, item.id)`：有单元
   聚组排前（Unit 2 < Unit 10，非字典序）、NULL 排最后（现网全 NULL 保持原 id 序、无破坏性变更）、单元内
   按到期日与 id。`is_due` 判定、排期写入与 `due_total` 零改动，仅展示顺序变；零迁移、无 backfill、unit
