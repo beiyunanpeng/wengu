@@ -21,6 +21,7 @@ import { getDashboard } from "../api/endpoints";
 import ScheduleBrief from "../components/ScheduleBrief";
 import { chartTokens } from "../lib/colorScheme";
 import { mistakesSubjectHref, reviewCta } from "../lib/dashboard";
+import { useParentSession } from "../parent/ParentSession";
 import type {
   DashboardConceptMastery,
   DashboardCurvePoint,
@@ -436,6 +437,8 @@ function ErrorCauseCard({
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  // D26=A：中断率只在家长解锁后展示；孩子页不显示中断次数。
+  const { unlocked } = useParentSession();
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -561,6 +564,13 @@ export default function DashboardPage() {
           value={data.pomodoros_today}
           hint={`本周专注 ${data.focus_minutes_this_week} 分钟`}
         />
+        {unlocked && (
+          <MetricCard
+            label="专注中断率"
+            value={percent(data.pomodoro_interrupt_rate)}
+            hint={`今日中断 ${data.pomodoros_abandoned_today} 次 · 仅家长可见`}
+          />
+        )}
         <MetricCard
           label="今日背诵"
           value={`${data.recitations_today}/${data.recitation_limit}`}

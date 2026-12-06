@@ -37,6 +37,11 @@ DEFAULT_DAILY_RECITATION_LIMIT = 5
 MAX_DAILY_RECITATION_LIMIT = 20
 DEFAULT_SETUP_COMPLETED = False
 DEFAULT_SEED_GRADE_CEILING = 16
+# D28/D32：番茄计时 tick 与三档配色阈值（信息色，非问责），全部走本文件热加载。
+DEFAULT_POMODORO_TICK_SECONDS = 60
+POMODORO_TICK_CHOICES = frozenset({1, 5, 15, 60})
+DEFAULT_POMODORO_REMIND_BELOW_PCT = 50
+DEFAULT_POMODORO_URGENT_BELOW_PCT = 20
 # 学段作用域只允许这三档（6=只小学 / 9=小学+初中 / 16=全部）；不做多选 list。
 SEED_GRADE_CEILINGS = frozenset({6, 9, 16})
 
@@ -147,6 +152,31 @@ def _effective_ceiling(data: Mapping[str, Any]) -> tuple[int, ValueSource]:
     return raw, "file"
 
 
+def _effective_pomodoro_tick(data: Mapping[str, Any]) -> tuple[int, ValueSource]:
+    raw = data.get("pomodoro_tick_seconds")
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw not in POMODORO_TICK_CHOICES:
+        return DEFAULT_POMODORO_TICK_SECONDS, "default"
+    return raw, "file"
+
+
+def _effective_pomodoro_pcts(data: Mapping[str, Any]) -> tuple[int, int, ValueSource]:
+    remind = data.get("pomodoro_remind_below_pct")
+    urgent = data.get("pomodoro_urgent_below_pct")
+    if (
+        isinstance(remind, bool)
+        or isinstance(urgent, bool)
+        or not isinstance(remind, int)
+        or not isinstance(urgent, int)
+        or not 0 <= urgent < remind <= 100
+    ):
+        return (
+            DEFAULT_POMODORO_REMIND_BELOW_PCT,
+            DEFAULT_POMODORO_URGENT_BELOW_PCT,
+            "default",
+        )
+    return remind, urgent, "file"
+
+
 def describe_config(
     settings: Settings | None = None,
     *,
@@ -169,6 +199,8 @@ def describe_config(
     factor, factor_source = _effective_factor(data)
     completed, completed_source = _effective_bool(data)
     ceiling, ceiling_source = _effective_ceiling(data)
+    tick, tick_source = _effective_pomodoro_tick(data)
+    remind_pct, urgent_pct, pct_source = _effective_pomodoro_pcts(data)
 
     hint = None
     if location.legacy:
@@ -184,6 +216,9 @@ def describe_config(
             "exam_day_limit_factor": factor,
             "setup_completed": completed,
             "seed_grade_ceiling": ceiling,
+            "pomodoro_tick_seconds": tick,
+            "pomodoro_remind_below_pct": remind_pct,
+            "pomodoro_urgent_below_pct": urgent_pct,
         },
         "sources": {
             "daily_review_limit": review_source,
@@ -191,6 +226,9 @@ def describe_config(
             "exam_day_limit_factor": factor_source,
             "setup_completed": completed_source,
             "seed_grade_ceiling": ceiling_source,
+            "pomodoro_tick_seconds": tick_source,
+            "pomodoro_remind_below_pct": pct_source,
+            "pomodoro_urgent_below_pct": pct_source,
         },
         "read_path": str(location.read_path),
         "write_path": str(location.write_path),
@@ -235,21 +273,45 @@ def validate_updates(updates: Mapping[str, Any]) -> dict[str, int | float]:
                 raise ConfigError("exam_day_limit_factor 必须在 1..3 之间")
             validated[key] = value
             continue
+        if key == "pomodoro_tick_seconds":
+            if (
+                isinstance(raw, bool)
+                or not isinstance(raw, int)
+                or raw not in POMODORO_TICK_CHOICES
+            ):
+                raise ConfigError("pomodoro_tick_seconds 只能是 1、5、15 或 60")
+            validated[key] = raw
+            continue
         low, high = _RULES[key]
         if isinstance(raw, bool) or not isinstance(raw, int):
             raise ConfigError(f"{key} 必须是整数")
         if not low <= raw <= high:
             raise ConfigError(f"{key} 必须在 {low}..{high} 之间")
         validated[key] = raw
+    if (
+        "pomodoro_remind_below_pct" in validated
+        and "pomodoro_urgent_below_pct" in validated
+        and validated["pomodoro_urgent_below_pct"]
+        >= validated["pomodoro_remind_below_pct"]
+    ):
+        raise ConfigError("pomodoro_urgent_below_pct 必须小于 pomodoro_remind_below_pct")
     return validated
 
 
 _RULES: dict[str, tuple[int, int]] = {
     "daily_review_limit": (1, MAX_DAILY_REVIEW_LIMIT),
     "daily_recitation_limit": (1, MAX_DAILY_RECITATION_LIMIT),
+    "pomodoro_remind_below_pct": (1, 100),
+    "pomodoro_urgent_below_pct": (0, 99),
 }
 _ALLOWED_KEYS = frozenset(
-    {*_RULES, "exam_day_limit_factor", "setup_completed", "seed_grade_ceiling"}
+    {
+        *_RULES,
+        "exam_day_limit_factor",
+        "setup_completed",
+        "seed_grade_ceiling",
+        "pomodoro_tick_seconds",
+    }
 )
 
 
@@ -344,3 +406,22 @@ def seed_grade_ceiling(settings: Settings | None = None) -> int:
 
     value, _ = _effective_ceiling(_load(settings))
     return value
+
+
+def pomodoro_tick_seconds(settings: Settings | None = None) -> int:
+    """番茄计时 tick（1/5/15/60 秒，默认 60）；非法值回退默认。"""
+
+    value, _ = _effective_pomodoro_tick(_load(settings))
+    return value
+
+
+def pomodoro_remind_below_pct(settings: Settings | None = None) -> int:
+    """剩余时间 ≤ 该百分比 → 提醒档（默认 50）。"""
+
+    return _effective_pomodoro_pcts(_load(settings))[0]
+
+
+def pomodoro_urgent_below_pct(settings: Settings | None = None) -> int:
+    """剩余时间 < 该百分比 → 紧迫档（默认 20）。"""
+
+    return _effective_pomodoro_pcts(_load(settings))[1]

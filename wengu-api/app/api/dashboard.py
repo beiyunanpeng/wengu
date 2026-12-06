@@ -146,6 +146,8 @@ class DashboardResponse(BaseModel):
     streak: StreakView
     pomodoros_today: int
     focus_minutes_this_week: int
+    pomodoros_abandoned_today: int
+    pomodoro_interrupt_rate: float
     recitations_today: int
     recitation_limit: int
 
@@ -240,6 +242,8 @@ def _to_response(snapshot: DashboardSnapshot) -> DashboardResponse:
         ),
         pomodoros_today=snapshot.pomodoros_today,
         focus_minutes_this_week=snapshot.focus_minutes_this_week,
+        pomodoros_abandoned_today=snapshot.pomodoros_abandoned_today,
+        pomodoro_interrupt_rate=snapshot.pomodoro_interrupt_rate,
         recitations_today=snapshot.recitations_today,
         recitation_limit=snapshot.recitation_limit,
     )

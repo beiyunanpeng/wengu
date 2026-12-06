@@ -36,6 +36,7 @@ from app.services.events import record_event
 from app.services.recompute import Event
 
 POMODORO_COMPLETED = "pomodoro_completed"
+POMODORO_ABANDONED = "pomodoro_abandoned"
 MIN_DURATION_MINUTES = 5
 MAX_DURATION_MINUTES = 120
 
@@ -52,6 +53,10 @@ class PomodoroAlreadyRunning(RuntimeError):
     """已有进行中轮次（API 映射 409）：先完成或放弃它。"""
 
 
+class PomodoroDurationMismatch(PomodoroSessionConflict):
+    """上报时长超过服务端记录的实际用时（D28 超差拒绝、不重算）。"""
+
+
 @dataclass(frozen=True)
 class PomodoroRecord:
     event: LearningEvent
@@ -63,6 +68,8 @@ class PomodoroRecord:
 class PomodoroSummary:
     pomodoros_today: int
     focus_minutes_this_week: int
+    pomodoros_abandoned_today: int
+    interrupt_rate: float
 
 
 def clamp_duration(minutes: int) -> int:
@@ -240,6 +247,22 @@ async def complete_session(
         raise PomodoroSessionNotFound("专注轮次不存在")
     if row.status == SESSION_ABANDONED:
         raise PomodoroSessionConflict("这一轮已放弃，不能记为完成")
+    if row.status != SESSION_COMPLETED:
+        # D28：按 started_at 服务端校验上报时长；超差拒绝而非静默重算。
+        # 容差 = 最低记账粒度 5 分钟（前端 focusMinutes 也钳到 ≥5），吸收 tick
+        # 粒度与时钟抖动；上限再受 planned_minutes 收口。
+        # 已完成轮次的重复提交走幂等键重放，不因再次上报的数值再校验。
+        elapsed_seconds = max(
+            0, int((_as_utc(moment) - _as_utc(row.started_at)).total_seconds())
+        )
+        allowed_seconds = min(
+            row.planned_minutes * 60,
+            elapsed_seconds + MIN_DURATION_MINUTES * 60,
+        )
+        if duration_minutes * 60 > allowed_seconds:
+            raise PomodoroDurationMismatch(
+                "上报时长超过服务端记录的实际用时：请按实际完成时间提交"
+            )
     record = await record_pomodoro(
         session,
         mistake_id=row.mistake_id,
@@ -253,13 +276,24 @@ async def complete_session(
     return PomodoroCompletion(record=record, session=_view(row, moment))
 
 
+@dataclass(frozen=True)
+class PomodoroAbandonment:
+    record: PomodoroRecord
+    session: PomodoroSessionView
+
+
 async def abandon_session(
     session: AsyncSession,
     session_id: int,
     *,
+    cause: str = "abandoned",
     now: datetime | None = None,
-) -> PomodoroSessionView:
-    """放弃一轮：只翻状态，**不写任何事件**；重复放弃幂等。"""
+) -> PomodoroAbandonment:
+    """放弃一轮（D31=A 中断唯一动作）：写 `pomodoro_abandoned` 事件 + 翻状态。
+
+    `actual_seconds` 由服务端按 `occurred_at − started_at` 现算并 cap 到
+    planned_minutes；同开始秒重放走同一 idempotency_key，不产生第二条事件。
+    """
 
     moment = now or datetime.now(UTC)
     row = await session.get(PomodoroSession, session_id)
@@ -267,9 +301,31 @@ async def abandon_session(
         raise PomodoroSessionNotFound("专注轮次不存在")
     if row.status == SESSION_COMPLETED:
         raise PomodoroSessionConflict("这一轮已完成，不能放弃")
+    elapsed_seconds = max(
+        0, int((_as_utc(moment) - _as_utc(row.started_at)).total_seconds())
+    )
+    actual_seconds = min(row.planned_minutes * 60, elapsed_seconds)
+    event, created = await record_event(
+        session,
+        POMODORO_ABANDONED,
+        row.actor,
+        idempotency_key=f"pomodoro_abandon:{_as_utc(row.started_at).timestamp():.0f}",
+        mistake_id=row.mistake_id,
+        payload={
+            "planned_minutes": row.planned_minutes,
+            "actual_seconds": actual_seconds,
+            "mistake_id": row.mistake_id,
+            "cause": cause,
+        },
+    )
     row.status = SESSION_ABANDONED
     await session.flush()
-    return _view(row, moment)
+    return PomodoroAbandonment(
+        record=PomodoroRecord(
+            event=event, created=created, duration_minutes=0
+        ),
+        session=_view(row, moment),
+    )
 
 
 def _event_day(event: Event) -> date | None:
@@ -304,8 +360,24 @@ def summarize_pomodoros(
     """今日番茄个数 + 本周（周一至今）专注分钟；只读事件，不做任何推断。"""
 
     today_count = 0
+    today_abandoned = 0
     week_minutes = 0
     for event in events:
+        if event.type == POMODORO_ABANDONED:
+            moment = event.occurred_at
+            if isinstance(moment, datetime):
+                abandoned_day = (
+                    moment.astimezone(UTC).date()
+                    if moment.tzinfo is not None
+                    else moment.date()
+                )
+            elif isinstance(moment, date):
+                abandoned_day = moment
+            else:
+                abandoned_day = None
+            if abandoned_day == today:
+                today_abandoned += 1
+            continue
         day = _event_day(event)
         if day is None:
             continue
@@ -313,7 +385,10 @@ def summarize_pomodoros(
             today_count += 1
         if week_start <= day <= today:
             week_minutes += _event_minutes(event)
+    attempts = today_count + today_abandoned
     return PomodoroSummary(
         pomodoros_today=today_count,
         focus_minutes_this_week=week_minutes,
+        pomodoros_abandoned_today=today_abandoned,
+        interrupt_rate=(today_abandoned / attempts if attempts else 0.0),
     )

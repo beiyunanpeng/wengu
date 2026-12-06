@@ -15,17 +15,25 @@ from app.core.runtime_config import (
     DEFAULT_DAILY_RECITATION_LIMIT,
     DEFAULT_DAILY_REVIEW_LIMIT,
     DEFAULT_EXAM_DAY_LIMIT_FACTOR,
+    DEFAULT_POMODORO_REMIND_BELOW_PCT,
+    DEFAULT_POMODORO_TICK_SECONDS,
+    DEFAULT_POMODORO_URGENT_BELOW_PCT,
     DEFAULT_SETUP_COMPLETED,
     MAX_DAILY_RECITATION_LIMIT,
     MAX_DAILY_REVIEW_LIMIT,
+    POMODORO_TICK_CHOICES,
     ConfigError,
     app_config_location,
     daily_recitation_limit,
     daily_review_limit,
     describe_config,
     exam_day_limit_factor,
+    pomodoro_remind_below_pct,
+    pomodoro_tick_seconds,
+    pomodoro_urgent_below_pct,
     save_config,
     setup_completed,
+    validate_updates,
 )
 
 
@@ -351,3 +359,126 @@ async def test_concurrent_saves_leave_valid_json(tmp_path) -> None:
 
     payload = json.loads((data_dir / "app-config.json").read_text(encoding="utf-8"))
     assert 1 <= payload["daily_review_limit"] <= MAX_DAILY_REVIEW_LIMIT
+
+
+def test_pomodoro_tick_and_color_thresholds_are_literal() -> None:
+    """P8-24 D28/D32：tick 与三档阈值必须字面钉死（漂移即红）。"""
+
+    assert DEFAULT_POMODORO_TICK_SECONDS == 60
+    assert {1, 5, 15, 60} == POMODORO_TICK_CHOICES
+    assert DEFAULT_POMODORO_REMIND_BELOW_PCT == 50
+    assert DEFAULT_POMODORO_URGENT_BELOW_PCT == 20
+
+
+def test_pomodoro_tick_reads_hot_reloads_and_falls_back(
+    tmp_path, monkeypatch
+) -> None:
+    path = tmp_path / "app-config.json"
+    monkeypatch.setenv("WENGU_APP_CONFIG", str(path))
+
+    for value in (1, 5, 15, 60):
+        path.write_text(json.dumps({"pomodoro_tick_seconds": value}), encoding="utf-8")
+        assert pomodoro_tick_seconds() == value
+
+    path.write_text(json.dumps({"pomodoro_tick_seconds": 5}), encoding="utf-8")
+    assert pomodoro_tick_seconds() == 5
+    path.write_text(json.dumps({"pomodoro_tick_seconds": 1}), encoding="utf-8")
+    assert pomodoro_tick_seconds() == 1
+
+    for raw in (30, 0, -1, "60", True, 2.5, None, [5]):
+        path.write_text(json.dumps({"pomodoro_tick_seconds": raw}), encoding="utf-8")
+        assert pomodoro_tick_seconds() == DEFAULT_POMODORO_TICK_SECONDS
+
+
+def test_pomodoro_thresholds_read_hot_reload_and_fall_back(
+    tmp_path, monkeypatch
+) -> None:
+    path = tmp_path / "app-config.json"
+    monkeypatch.setenv("WENGU_APP_CONFIG", str(path))
+
+    path.write_text(
+        json.dumps(
+            {"pomodoro_remind_below_pct": 70, "pomodoro_urgent_below_pct": 30}
+        ),
+        encoding="utf-8",
+    )
+    assert pomodoro_remind_below_pct() == 70
+    assert pomodoro_urgent_below_pct() == 30
+
+    path.write_text(
+        json.dumps(
+            {"pomodoro_remind_below_pct": 40, "pomodoro_urgent_below_pct": 10}
+        ),
+        encoding="utf-8",
+    )
+    assert pomodoro_remind_below_pct() == 40
+    assert pomodoro_urgent_below_pct() == 10
+
+    for raw in (
+        {"pomodoro_remind_below_pct": 20, "pomodoro_urgent_below_pct": 20},
+        {"pomodoro_remind_below_pct": 10, "pomodoro_urgent_below_pct": 20},
+        {"pomodoro_remind_below_pct": 101, "pomodoro_urgent_below_pct": 20},
+        {"pomodoro_remind_below_pct": 50, "pomodoro_urgent_below_pct": -1},
+        {"pomodoro_remind_below_pct": True, "pomodoro_urgent_below_pct": 20},
+        {"pomodoro_remind_below_pct": "50", "pomodoro_urgent_below_pct": 20},
+    ):
+        path.write_text(json.dumps(raw), encoding="utf-8")
+        assert pomodoro_remind_below_pct() == DEFAULT_POMODORO_REMIND_BELOW_PCT
+        assert pomodoro_urgent_below_pct() == DEFAULT_POMODORO_URGENT_BELOW_PCT
+
+    path.write_text(
+        json.dumps(
+            {"pomodoro_remind_below_pct": 50, "pomodoro_urgent_below_pct": 20}
+        ),
+        encoding="utf-8",
+    )
+    assert pomodoro_remind_below_pct() == 50
+    assert pomodoro_urgent_below_pct() == 20
+
+
+def test_describe_config_exposes_pomodoro_fields(tmp_path) -> None:
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    (data_dir / "app-config.json").write_text(
+        json.dumps(
+            {
+                "pomodoro_tick_seconds": 15,
+                "pomodoro_remind_below_pct": 60,
+                "pomodoro_urgent_below_pct": 25,
+            }
+        ),
+        encoding="utf-8",
+    )
+    description = describe_config(
+        _settings(data_dir), project_root=tmp_path / "repo", env={}
+    )
+    values = description["values"]
+    assert values["pomodoro_tick_seconds"] == 15
+    assert values["pomodoro_remind_below_pct"] == 60
+    assert values["pomodoro_urgent_below_pct"] == 25
+    assert description["sources"]["pomodoro_tick_seconds"] == "file"
+    assert description["sources"]["pomodoro_remind_below_pct"] == "file"
+
+
+def test_validate_updates_pomodoro_fields() -> None:
+    assert validate_updates({"pomodoro_tick_seconds": 15}) == {
+        "pomodoro_tick_seconds": 15
+    }
+    assert validate_updates(
+        {
+            "pomodoro_remind_below_pct": 50,
+            "pomodoro_urgent_below_pct": 20,
+        }
+    ) == {"pomodoro_remind_below_pct": 50, "pomodoro_urgent_below_pct": 20}
+
+    with pytest.raises(ConfigError):
+        validate_updates({"pomodoro_tick_seconds": 30})
+    with pytest.raises(ConfigError):
+        validate_updates({"pomodoro_tick_seconds": True})
+    with pytest.raises(ConfigError):
+        validate_updates(
+            {
+                "pomodoro_remind_below_pct": 20,
+                "pomodoro_urgent_below_pct": 30,
+            }
+        )

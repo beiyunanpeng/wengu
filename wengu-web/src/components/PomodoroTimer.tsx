@@ -52,17 +52,18 @@ export default function PomodoroTimer({
   const [recordedMinutes, setRecordedMinutes] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // D28/D32：tick 与分档阈值来自 /active（后端 app-config 热加载），缺省 60/50/20。
+  const [tickSeconds, setTickSeconds] = useState(60);
+  const [remindBelow, setRemindBelow] = useState(50);
+  const [urgentBelow, setUrgentBelow] = useState(20);
   // 服务端读数是唯一真源；这里只把剩余秒数落到本地时钟，供两次读数之间插值。
   const endsAtRef = useRef<number | null>(null);
-  const autoSubmitRef = useRef(false);
   const submittingRef = useRef(false);
 
   const adopt = useCallback((view: PomodoroSession) => {
     setSession(view);
     setRemaining(view.remaining_seconds);
     endsAtRef.current = Date.now() + view.remaining_seconds * 1000;
-    // 续走时已经到点的轮次不自动打点：离开页面那段时间不能算作专注。
-    autoSubmitRef.current = view.remaining_seconds > 0;
     setRecordedMinutes(null);
     setError(null);
     setPhase("running");
@@ -76,6 +77,9 @@ export default function PomodoroTimer({
         if (!alive) {
           return;
         }
+        setTickSeconds(response.tick_seconds);
+        setRemindBelow(response.remind_below_pct);
+        setUrgentBelow(response.urgent_below_pct);
         if (response.session) {
           adopt(response.session);
         } else {
@@ -104,18 +108,23 @@ export default function PomodoroTimer({
         return;
       }
       setRemaining(Math.max(0, Math.round((endsAt - Date.now()) / 1000)));
-    }, 1000);
+    }, tickSeconds * 1000);
     return () => window.clearInterval(timer);
-  }, [phase]);
+  }, [phase, tickSeconds]);
 
   useEffect(() => {
-    if (phase === "running" && remaining === 0 && autoSubmitRef.current) {
-      autoSubmitRef.current = false;
-      void submit();
+    // R6：到点 setTimeout 仅把显示归零并提示，**不自动提交完成**。
+    if (phase !== "running") {
+      return;
     }
-    // submit 只读当前渲染的 session/remaining 快照，不需要进依赖数组
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, remaining]);
+    const endsAt = endsAtRef.current;
+    if (endsAt === null) {
+      return;
+    }
+    const delay = Math.max(0, endsAt - Date.now());
+    const timeout = window.setTimeout(() => setRemaining(0), delay);
+    return () => window.clearTimeout(timeout);
+  }, [phase, session?.id]);
 
   async function start() {
     const minutes = typeof planned === "number" ? planned : Number(planned);
@@ -174,7 +183,6 @@ export default function PomodoroTimer({
       onRecorded?.();
     } catch (cause) {
       setError(errorMessage(cause));
-      autoSubmitRef.current = false;
     } finally {
       submittingRef.current = false;
       setBusy(false);
@@ -191,7 +199,6 @@ export default function PomodoroTimer({
       await abandonPomodoro(current.id);
       setSession(null);
       endsAtRef.current = null;
-      autoSubmitRef.current = false;
       setRemaining(0);
       setPhase("idle");
       setError(null);
@@ -203,6 +210,14 @@ export default function PomodoroTimer({
   }
 
   const totalSeconds = (session?.planned_minutes ?? DEFAULT_FOCUS_MINUTES) * 60;
+  // D32：三档信息色（>50% 常规 / ≤50–20% 提醒 / <20% 紧迫），阈值来自 app-config。
+  const remainingPct = (remaining / totalSeconds) * 100;
+  const progressColor =
+    remainingPct < urgentBelow
+      ? "red"
+      : remainingPct <= remindBelow
+        ? "yellow"
+        : "blue";
 
   return (
     <Stack gap={6}>
@@ -220,6 +235,7 @@ export default function PomodoroTimer({
           <Progress
             value={((totalSeconds - remaining) / totalSeconds) * 100}
             size="sm"
+            color={progressColor}
             style={{ flex: 1, minWidth: 80 }}
             aria-label={`专注剩余 ${format(remaining)}`}
           />

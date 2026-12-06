@@ -15,6 +15,7 @@ P2-2b 增补：进行中轮次走 `/start`、`/active`、`/{id}/complete`、`/{i
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime
 from typing import Literal
 
@@ -23,6 +24,11 @@ from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
+from app.core.runtime_config import (
+    pomodoro_remind_below_pct,
+    pomodoro_tick_seconds,
+    pomodoro_urgent_below_pct,
+)
 from app.models import Mistake
 from app.services.pomodoro import (
     MAX_DURATION_MINUTES,
@@ -82,6 +88,10 @@ class PomodoroSessionResponse(BaseModel):
 
 class ActivePomodoroResponse(BaseModel):
     session: PomodoroSessionResponse | None
+    # D28/D32：计时 tick 与三档配色阈值（热加载；孩子区也要读得到）。
+    tick_seconds: int
+    remind_below_pct: int
+    urgent_below_pct: int
 
 
 class PomodoroCompletionResponse(BaseModel):
@@ -94,6 +104,9 @@ class PomodoroCompletionResponse(BaseModel):
 class PomodoroAbandonResponse(BaseModel):
     session_id: int
     status: str
+    event_id: int
+    actual_seconds: int
+    created: bool
 
 
 def _session_response(view: PomodoroSessionView) -> PomodoroSessionResponse:
@@ -169,7 +182,10 @@ async def get_active_pomodoro(
     async with session.begin():
         view = await active_session(session)
     return ActivePomodoroResponse(
-        session=None if view is None else _session_response(view)
+        session=None if view is None else _session_response(view),
+        tick_seconds=pomodoro_tick_seconds(),
+        remind_below_pct=pomodoro_remind_below_pct(),
+        urgent_below_pct=pomodoro_urgent_below_pct(),
     )
 
 
@@ -215,9 +231,17 @@ async def abandon_pomodoro(
 ) -> PomodoroAbandonResponse:
     async with session.begin():
         try:
-            view = await abandon_session(session, session_id)
+            result = await abandon_session(session, session_id)
         except PomodoroSessionNotFound as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from None
         except PomodoroSessionConflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
-    return PomodoroAbandonResponse(session_id=view.id, status=view.status)
+    payload = json.loads(result.record.event.payload or "{}")
+    actual_seconds = payload.get("actual_seconds")
+    return PomodoroAbandonResponse(
+        session_id=result.session.id,
+        status=result.session.status,
+        event_id=result.record.event.id,
+        actual_seconds=actual_seconds if isinstance(actual_seconds, int) else 0,
+        created=result.record.created,
+    )

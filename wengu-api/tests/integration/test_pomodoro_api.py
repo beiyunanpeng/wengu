@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -20,7 +20,7 @@ from alembic import command
 from alembic.config import Config
 from app.core.database import create_sqlite_engine, get_session
 from app.main import create_app
-from app.models import Attempt, LearningEvent, Mistake, ReviewSchedule
+from app.models import Attempt, LearningEvent, Mistake, PomodoroSession, ReviewSchedule
 from app.services.events import record_event
 from app.services.pomodoro import summarize_pomodoros
 from app.services.recompute import ATTEMPT_CORRECT, Event
@@ -307,3 +307,145 @@ async def test_dashboard_pomodoro_fields_match_event_recompute(
         ).json()
         assert refreshed["pomodoros_today"] == 2
         assert refreshed["focus_minutes_this_week"] == 90
+
+
+async def _start_and_rewind(
+    client: AsyncClient,
+    factory: async_sessionmaker,
+    *,
+    planned: int,
+    minutes: int,
+) -> int:
+    started = await client.post(
+        "/api/pomodoros/start", json={"planned_minutes": planned}
+    )
+    assert started.status_code == 201, started.text
+    session_id = int(started.json()["id"])
+    async with factory() as session, session.begin():
+        row = await session.get(PomodoroSession, session_id)
+        assert row is not None
+        row.started_at = datetime.now(UTC) - timedelta(minutes=minutes)
+    return session_id
+
+
+@pytest.mark.integration
+async def test_abandon_writes_event_with_server_computed_capped_seconds(
+    tmp_path,
+) -> None:
+    """P8-24 R2：放弃写 pomodoro_abandoned，actual_seconds 服务端现算并 cap planned。"""
+
+    factory = _migrated(tmp_path)
+    async with _client(factory) as client:
+        # 已过 60 分钟，planned 只有 25 → actual_seconds 必须 cap 到 1500
+        session_id = await _start_and_rewind(
+            client, factory, planned=25, minutes=60
+        )
+        abandoned = await client.post(f"/api/pomodoros/{session_id}/abandon")
+        assert abandoned.status_code == 200, abandoned.text
+        body = abandoned.json()
+        assert body["created"] is True
+        assert body["actual_seconds"] == 1500
+        assert body["status"] == "abandoned"
+
+        replay = await client.post(f"/api/pomodoros/{session_id}/abandon")
+        assert replay.status_code == 200, replay.text
+        assert replay.json()["created"] is False
+        assert replay.json()["event_id"] == body["event_id"]
+
+    async with factory() as session:
+        events = (
+            await session.scalars(select(LearningEvent))
+        ).all()
+    assert len(events) == 1
+    assert events[0].type == "pomodoro_abandoned"
+    assert json.loads(events[0].payload) == {
+        "planned_minutes": 25,
+        "actual_seconds": 1500,
+        "mistake_id": None,
+        "cause": "abandoned",
+    }
+
+
+@pytest.mark.integration
+async def test_complete_rejects_over_reported_duration_not_rescaling(
+    tmp_path,
+) -> None:
+    """P8-24 R4：服务端按 started_at 校验，超差拒绝而非静默重算/采信客户端。"""
+
+    factory = _migrated(tmp_path)
+    async with _client(factory) as client:
+        # 实际只过 10 分钟，却上报 20 分钟 → 409，且不落任何完成事实
+        session_id = await _start_and_rewind(
+            client, factory, planned=25, minutes=10
+        )
+        over = await client.post(
+            f"/api/pomodoros/{session_id}/complete",
+            json={"duration_minutes": 20, "completed_on": TODAY.isoformat()},
+        )
+        assert over.status_code == 409, over.text
+        async with factory() as session:
+            assert (
+                await session.scalar(select(func.count()).select_from(LearningEvent))
+            ) == 0
+            row = await session.get(PomodoroSession, session_id)
+            assert row is not None and row.status == "active"
+
+        # 照实上报 10 分钟 → 接受
+        ok = await client.post(
+            f"/api/pomodoros/{session_id}/complete",
+            json={"duration_minutes": 10, "completed_on": TODAY.isoformat()},
+        )
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["duration_minutes"] == 10
+
+        # 最低记账粒度 5 分钟：刚开始就点完成，上报 5 分钟允许（前端也钳 ≥5）
+        immediate = await client.post(
+            "/api/pomodoros/start", json={"planned_minutes": 25}
+        )
+        assert immediate.status_code == 201, immediate.text
+        floor_ok = await client.post(
+            f"/api/pomodoros/{immediate.json()['id']}/complete",
+            json={"duration_minutes": 5, "completed_on": TODAY.isoformat()},
+        )
+        assert floor_ok.status_code == 200, floor_ok.text
+
+        # planned 也是上限：planned 5 的轮次过 30 分钟也不能报 6
+        short = await _start_and_rewind(
+            client, factory, planned=5, minutes=30
+        )
+        too_long = await client.post(
+            f"/api/pomodoros/{short}/complete",
+            json={"duration_minutes": 6, "completed_on": TODAY.isoformat()},
+        )
+        assert too_long.status_code == 409, too_long.text
+
+
+@pytest.mark.integration
+async def test_dashboard_interrupt_rate_derived_from_events(tmp_path) -> None:
+    """P8-24 R3：中断率由 pomodoro_abandoned 事件派生（不读 session 表）。"""
+
+    factory = _migrated(tmp_path)
+    today = datetime.now(UTC).date()
+    async with _client(factory) as client:
+        recorded = await client.post(
+            "/api/pomodoros",
+            json={
+                "duration_minutes": 25,
+                "started_at": datetime.now(UTC).isoformat(),
+                "completed_on": today.isoformat(),
+            },
+        )
+        assert recorded.status_code == 201, recorded.text
+
+        session_id = await _start_and_rewind(
+            client, factory, planned=25, minutes=10
+        )
+        abandoned = await client.post(f"/api/pomodoros/{session_id}/abandon")
+        assert abandoned.status_code == 200, abandoned.text
+
+        dashboard = (
+            await client.get(f"/api/dashboard?today={today.isoformat()}")
+        ).json()
+    assert dashboard["pomodoros_today"] == 1
+    assert dashboard["pomodoros_abandoned_today"] == 1
+    assert dashboard["pomodoro_interrupt_rate"] == 0.5

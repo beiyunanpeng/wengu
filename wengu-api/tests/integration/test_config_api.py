@@ -105,6 +105,9 @@ async def test_put_hot_reloads_due_limit_without_restart(
             "exam_day_limit_factor": 1.5,
             "setup_completed": False,
             "seed_grade_ceiling": 16,
+            "pomodoro_tick_seconds": 60,
+            "pomodoro_remind_below_pct": 50,
+            "pomodoro_urgent_below_pct": 20,
         }
         assert body["sources"] == {
             "daily_review_limit": "default",
@@ -112,6 +115,9 @@ async def test_put_hot_reloads_due_limit_without_restart(
             "exam_day_limit_factor": "default",
             "setup_completed": "default",
             "seed_grade_ceiling": "default",
+            "pomodoro_tick_seconds": "default",
+            "pomodoro_remind_below_pct": "default",
+            "pomodoro_urgent_below_pct": "default",
         }
         assert Path(body["write_path"]) == Path(settings.data_dir) / "app-config.json"
 

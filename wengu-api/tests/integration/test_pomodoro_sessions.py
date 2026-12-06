@@ -3,7 +3,8 @@
 口径（TICKETS P2-2b）：
 - start → 另一个客户端 GET active 能续走（剩余秒数由服务端时间推导）→ complete
   恰好一条 `pomodoro_completed`，payload 键与幂等键格式与 P2-2 一字不差；
-- abandon 只翻状态、**不写事件**；complete 两次不产生第二条事件；
+- abandon 写 `pomodoro_abandoned` 事件（actual_seconds 服务端现算 cap planned）；
+  complete 两次不产生第二条事件；
 - 新端点时长严格 5–120（4/121 → 422），旧打点端点的钳制语义保持不变；
 - 番茄仍不计入掌握度 / streak / 错题本 / 排期，看板只在完成后变化。
 """
@@ -80,6 +81,17 @@ async def _sessions(factory: async_sessionmaker) -> list[PomodoroSession]:
         )
 
 
+async def _rewind(
+    factory: async_sessionmaker, session_id: int, *, minutes: int
+) -> None:
+    """把进行中轮次的 started_at 回拨，模拟“已经专注了 N 分钟”（服务端校验用）。"""
+
+    async with factory() as session, session.begin():
+        row = await session.get(PomodoroSession, session_id)
+        assert row is not None
+        row.started_at = datetime.now(UTC) - timedelta(minutes=minutes)
+
+
 async def _count(factory: async_sessionmaker, model: object) -> int:
     async with factory() as session:
         return int(
@@ -127,6 +139,8 @@ async def test_new_client_resumes_then_completes_exactly_one_event(
                 datetime.fromisoformat(resumed["started_at"]) == started_at
             )
 
+            # D28：服务端按 started_at 校验；先回拨 25 分钟再提交 25 分钟
+            await _rewind(factory, started["id"], minutes=25)
             completed = await second.post(
                 f"/api/pomodoros/{started['id']}/complete",
                 json={"duration_minutes": 25, "completed_on": TODAY.isoformat()},
@@ -151,8 +165,9 @@ async def test_new_client_resumes_then_completes_exactly_one_event(
         "duration_minutes": 25,
         "completed_on": TODAY.isoformat(),
     }
-    # 幂等键仍是"开始秒"，且按 UTC 计算（库里回读是 naive，不能被当本地时间）
-    assert event.idempotency_key == f"pomodoro:{started_at.timestamp():.0f}"
+    # 幂等键仍是"开始秒"（回拨后的服务端 started_at），按 UTC 计算
+    rewound_at = (await _sessions(factory))[0].started_at.replace(tzinfo=UTC)
+    assert event.idempotency_key == f"pomodoro:{rewound_at.timestamp():.0f}"
 
     rows = await _sessions(factory)
     assert [(row.id, row.status) for row in rows] == [(started["id"], "completed")]
@@ -165,6 +180,7 @@ async def test_complete_twice_hits_idempotency_key_and_state_guard(
     factory = _migrated(tmp_path)
     async with _client(factory) as client:
         started = await _start(client, planned=25)
+        await _rewind(factory, started["id"], minutes=25)
         first = await client.post(
             f"/api/pomodoros/{started['id']}/complete",
             json={"duration_minutes": 25, "completed_on": TODAY.isoformat()},
@@ -188,29 +204,32 @@ async def test_complete_twice_hits_idempotency_key_and_state_guard(
 
 
 @pytest.mark.integration
-async def test_abandon_writes_no_event_and_frees_the_slot(tmp_path) -> None:
+async def test_abandon_writes_event_and_frees_the_slot(tmp_path) -> None:
     factory = _migrated(tmp_path)
     async with _client(factory) as client:
         started = await _start(client, planned=45)
+        await _rewind(factory, started["id"], minutes=10)
         abandoned = await client.post(
             f"/api/pomodoros/{started['id']}/abandon"
         )
         assert abandoned.status_code == 200, abandoned.text
-        assert abandoned.json() == {
-            "session_id": started["id"],
-            "status": "abandoned",
-        }
+        body = abandoned.json()
+        assert body["session_id"] == started["id"]
+        assert body["status"] == "abandoned"
+        assert body["created"] is True
+        assert 590 <= body["actual_seconds"] <= 600  # 服务端现算，不信任客户端
         assert (await client.get("/api/pomodoros/active")).json()["session"] is None
 
         replay = await client.post(
             f"/api/pomodoros/{started['id']}/abandon"
         )
         assert replay.status_code == 200, replay.text
-        assert replay.json() == abandoned.json()
+        assert replay.json()["created"] is False
+        assert replay.json()["event_id"] == body["event_id"]
 
         complete = await client.post(
             f"/api/pomodoros/{started['id']}/complete",
-            json={"duration_minutes": 45},
+            json={"duration_minutes": 25},
         )
         assert complete.status_code == 409, complete.text
 
@@ -218,7 +237,13 @@ async def test_abandon_writes_no_event_and_frees_the_slot(tmp_path) -> None:
         restarted = await _start(client, planned=25)
         assert restarted["id"] != started["id"]
 
-    assert await _events(factory) == []
+    events = await _events(factory)
+    assert [event.type for event in events] == ["pomodoro_abandoned"]
+    payload = json.loads(events[0].payload)
+    assert payload["planned_minutes"] == 45
+    assert 590 <= payload["actual_seconds"] <= 600
+    assert payload["mistake_id"] is None
+    assert payload["cause"] == "abandoned"
     rows = await _sessions(factory)
     assert [row.status for row in rows] == ["abandoned", "active"]
 
@@ -265,12 +290,13 @@ async def test_planned_and_actual_duration_out_of_range_are_422(
             )
             assert response.status_code == 422, (body, response.text)
 
-        # 422 不留事实、不改状态
+        # 422 不留完成事实、不改状态（此前 5 分钟轮的放弃会留下 abandoned 事件）
         assert (await client.get("/api/pomodoros/active")).json()["session"][
             "status"
         ] == "active"
 
-    assert await _events(factory) == []
+    events = await _events(factory)
+    assert [event.type for event in events] == ["pomodoro_abandoned"]
 
 
 async def _active_id(client: AsyncClient) -> int:
@@ -341,9 +367,10 @@ async def test_resume_remaining_comes_from_server_clock(tmp_path) -> None:
         assert active["planned_minutes"] == 25
         assert 890 <= active["remaining_seconds"] <= 900
 
+        # 只过了 10 分钟 → 照实上报 10（D28 服务端按 started_at 校验）
         completed = await client.post(
             f"/api/pomodoros/{active['id']}/complete",
-            json={"duration_minutes": 25, "completed_on": TODAY.isoformat()},
+            json={"duration_minutes": 10, "completed_on": TODAY.isoformat()},
         )
         assert completed.status_code == 200, completed.text
 
@@ -355,7 +382,10 @@ async def test_resume_remaining_comes_from_server_clock(tmp_path) -> None:
         )
         assert abandoned.status_code == 200, abandoned.text
 
-    assert len(await _events(factory)) == 1
+    assert [e.type for e in await _events(factory)] == [
+        "pomodoro_completed",
+        "pomodoro_abandoned",
+    ]
 
 
 @pytest.mark.integration
@@ -377,6 +407,7 @@ async def test_early_finish_counts_actual_minutes_and_dashboard_only_moves_on_co
         assert during["pomodoros_today"] == 0
         assert during["focus_minutes_this_week"] == before["focus_minutes_this_week"]
 
+        await _rewind(factory, started["id"], minutes=12)
         completed = await client.post(
             f"/api/pomodoros/{started['id']}/complete",
             json={"duration_minutes": 12, "completed_on": TODAY.isoformat()},
@@ -407,6 +438,7 @@ async def test_completed_on_defaults_to_server_day_and_actor_is_kept(
     factory = _migrated(tmp_path)
     async with _client(factory) as client:
         started = await _start(client, planned=25, actor="parent")
+        await _rewind(factory, started["id"], minutes=25)
         completed = await client.post(
             f"/api/pomodoros/{started['id']}/complete",
             json={"duration_minutes": 25},
@@ -426,6 +458,7 @@ async def test_completed_on_honors_client_local_day(tmp_path) -> None:
     factory = _migrated(tmp_path)
     async with _client(factory) as client:
         started = await _start(client, planned=25)
+        await _rewind(factory, started["id"], minutes=25)
         explicit = await client.post(
             f"/api/pomodoros/{started['id']}/complete",
             json={"duration_minutes": 25, "completed_on": "2026-11-04"},
@@ -457,6 +490,7 @@ async def test_legacy_record_endpoint_keeps_clamping_and_does_not_create_session
         assert (await client.get("/api/pomodoros/active")).json()["session"] is None
 
         started = await _start(client, planned=25)
+        await _rewind(factory, started["id"], minutes=25)
         completed = await client.post(
             f"/api/pomodoros/{started['id']}/complete",
             json={"duration_minutes": 25, "completed_on": TODAY.isoformat()},
@@ -473,7 +507,12 @@ async def test_empty_active_is_null_not_404(tmp_path) -> None:
     async with _client(factory) as client:
         response = await client.get("/api/pomodoros/active")
         assert response.status_code == 200, response.text
-        assert response.json() == {"session": None}
+        body = response.json()
+        assert body["session"] is None
+        # D28/D32：display 配置随 active 下发（字面默认 60/50/20，热加载源）
+        assert body["tick_seconds"] == 60
+        assert body["remind_below_pct"] == 50
+        assert body["urgent_below_pct"] == 20
     assert await _count(factory, PomodoroSession) == 0
 
 

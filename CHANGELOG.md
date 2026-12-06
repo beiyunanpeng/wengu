@@ -9,6 +9,17 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-24 番茄钟中断事件 + tick 可配 + 时长现算/服务端校验 + 分档配色（D30=B 零迁移）**（2026-12-06，交付分支 `feat/p8-24-pomodoro-interrupt`，基线 `36c3e20`；**PR→SHA 锚点待合并后回填**）：
+  放弃轮次现在写 `pomodoro_abandoned` 事件（`actual_seconds` 服务端现算并 cap planned_minutes、
+  idempotency_key 防重放 `created=False`）；完成/放弃时长按 `started_at` 服务端校验，超差 409 拒绝
+  不重算（容差 5 分钟＝最低记账粒度）；看板从事件派生中断率，仅家长解锁后展示；`app-config` 新增
+  `pomodoro_tick_seconds ∈ {1,5,15,60}`（默认 60）与配色阈值 50/20（热加载、字面守卫），前端计时按
+  tick 刷新、剩余三档信息色、到点仅提示**不自动提交**。验证：后端全量 **1106**、前端 **167/0**、
+  `tsc` 0、`ruff` 绿、守卫 25；蕴含靶 1–7 各单独见红后字节还原、靶 8 迁移 diff 空；无 ended_at 列、
+  session 表零变；DoD 五张 headless CDP 截图（scratch 隔离实例）并入人工验收六单并一。白名单扩展
+  `test_pomodoro_sessions.py` + `DashboardPage.tsx`（经决策人裁定，待审核方追认）。残留：校验容差 5
+  分钟、提前完成仍以客户端上报为准（≤已用时+5 分钟）；tick=60 时倒计时按分钟跳变。
+
 - **P8-18 背诵到期队列单元优先排序（收窄版；零迁移·零数据变更）**（2026-12-06，交付分支 `feat/p8-18-due-unit-order`，基线 `fd6182a`；**PR #112 → main `af1fff5`**）：
   `due_items` 排序键改为 `(unit 为空, unit 数值感知自然序, scheduled_next or date.min, item.id)`：有单元
   聚组排前（Unit 2 < Unit 10，非字典序）、NULL 排最后（现网全 NULL 保持原 id 序、无破坏性变更）、单元内

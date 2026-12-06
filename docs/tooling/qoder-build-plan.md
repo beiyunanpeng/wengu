@@ -7799,3 +7799,30 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单】models新表、api套卷端点、services套卷(重放+事件)、migrations/0027、test_paper_api.py(先ls-tree确认落点)、test_migrations.py(表数head连带)、前端家长组卷+孩子选套、presentation(若连带裁定追加)、STATUS/CHANGELOG/TICKETS/build-plan。明确不改：dictation_sheets(D33=A一行不动)、models/pomodoro.py(P8-24)。
 【禁止】存题面；加易变计数列；动dictation_sheets；默写卷/套卷互混；选套硬编码；组卷入口孩子页；迁移漏同步test_migrations表数(第28次教训)；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-22-paper-entity origin/main`；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。
+
+### P8-24 交付补记（2026-12-06，施工方）
+
+- **交付分支** `feat/p8-24-pomodoro-interrupt`，基线 `36c3e20`（fetch 成功；卡面内写 `bf89eb8` 为出卡前
+  盘上值，以投单指令 `36c3e20` 为准）；**PR→SHA 待审核方推送/合并后回填**。
+- **白名单扩展（经决策人 AskUserQuestion 裁定，待审核方追认）**：卡面落点 `test_pomodoro_api.py` 盘上
+  只有旧打点用例，会话端点测试实际在 `test_pomodoro_sessions.py`（旧断言「abandon 不写事件」须翻转、
+  complete 用例须回拨 started_at）；R3 展示需要 `DashboardPage.tsx`（家长门控）。两文件已纳入；
+  另 `test_config_api.py` 对 `/api/config` values/sources 的精确字典断言补三字段（机械连带）。
+- R2：`abandon_session` 写 `pomodoro_abandoned`（payload planned_minutes/actual_seconds/mistake_id/cause；
+  actual_seconds 服务端现算 cap planned；重放 created=False）；session 只翻 status。无切走检测/暂停恢复。
+- R4：`complete_session` active 时按 started_at 校验上报时长（容差 = `MIN_DURATION_MINUTES=5` 分钟，
+  上限再受 planned 收口），超差 `PomodoroDurationMismatch` → 409 不写事件；已完成轮次重复提交仍幂等重放。
+- R3：dashboard 事件派生 `pomodoros_abandoned_today` / `pomodoro_interrupt_rate`；DashboardPage 仅在
+  `unlocked` 时渲染「专注中断率」。孩子页无中断次数。
+- R4/R5：runtime_config 加 `pomodoro_tick_seconds`（choices 字面 {1,5,15,60}，默认 60）与
+  `pomodoro_remind_below_pct=50` / `pomodoro_urgent_below_pct=20`（urgent<remind），热加载；
+  `/api/pomodoros/active` 下发 tick_seconds/remind_below_pct/urgent_below_pct（孩子区可读）。
+- R6：前端 setInterval 按 tick，到点独立 setTimeout 仅提示归零、移除自动提交；三档信息色（蓝/黄/红）。
+- 实跑：后端全量 **1106**（config 移开→跑→字节还原 sha256 `4e5eafbd…` 一致；本机误用了 P8-25 的
+  日志文件名，结果取自本分支代码）；前端 **167/0**（163+4）；`tsc` 0；`ruff` 全仓绿；守卫 25。
+- 蕴含靶：1（abandon 事件类型错）/2（actual_seconds 未 cap）/3（不校验采信客户端）/4（孩子页显示中断）/
+  5（tick 硬编码）/6（阈值漂移）/7（到点自动 submit）各单独见红后字节还原（sha256 一致）；
+  靶 8（ended_at/迁移）由 `git diff -- migrations` 空证明。
+- DoD 截图五张 headless CDP（scratch 隔离实例：独立 SQLite + uvicorn 8172 + vite 5178）：正常蓝 →
+  剩余 28% 黄 → 剩余 8% 红；孩子页无「专注中断率」→ 家长页有。存工作区外 `.scratch-p824/shots/`。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。

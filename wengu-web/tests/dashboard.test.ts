@@ -102,3 +102,15 @@ test("P8-25：学科行 data 源自 getDashboard.subjects，看板不写死学�
   assert.ok(!src.includes("week_start="), "不得新增窗口参数");
   assert.ok(!src.includes("semester"), "不做学期维度");
 });
+
+
+test("P8-24 D26=A：中断率只在家长解锁后展示，孩子页无中断次数", () => {
+  const src = DASHBOARD();
+  assert.ok(src.includes("const { unlocked } = useParentSession();"));
+  const gate = src.indexOf("{unlocked && (");
+  const metric = src.indexOf("专注中断率");
+  assert.ok(gate >= 0 && metric > gate, "中断率必须位于家长门控内");
+  assert.ok(!src.includes('label="中断次数"'), "孩子页不得单列中断次数");
+  assert.ok(src.includes("仅家长可见"));
+  assert.ok(src.includes("data.pomodoro_interrupt_rate"));
+});
