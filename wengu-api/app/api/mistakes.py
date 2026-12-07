@@ -18,8 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.session import require_parent
 from app.core.config import Settings, get_settings
 from app.core.database import get_session
-from app.models import Concept, KnowledgeSeed, Mistake, MistakeVersion
+from app.models import Concept, GradingResult, KnowledgeSeed, Mistake, MistakeVersion
+from app.models.mistakes import MISTAKE_ACTIVE
 from app.services.concepts import CategoryNotFound, ConceptConflict, resolve_concept_map
+from app.services.grading import append_user_decision
 from app.services.mistake_images import (
     MAX_IMAGE_BYTES,
     ImageError,
@@ -140,6 +142,11 @@ class VoidRequest(BaseModel):
 
 class UnvoidRequest(BaseModel):
     actor: str = Field(default="student", max_length=16)
+
+
+class AppealRequest(BaseModel):
+    actor: Literal["student", "parent"] = "student"
+    reason: str = Field(default="申请改判", min_length=1, max_length=200)
 
 
 def _naive_utc(value: datetime) -> datetime:
@@ -400,6 +407,36 @@ async def unvoid_mistake_endpoint(
             raise HTTPException(status_code=404, detail=str(exc)) from None
         except MistakeConflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
+        return await _render_detail(session, mistake)
+
+
+@router.post("/api/mistakes/{mistake_id}/appeal", response_model=MistakeDetail)
+async def appeal_mistake_endpoint(
+    mistake_id: int,
+    payload: AppealRequest,
+    session: AsyncSession = Depends(get_session),
+) -> MistakeDetail:
+    """申诉改判：只追加 appealed 决策版本，不改判分结论与错题状态。"""
+
+    async with session.begin():
+        try:
+            mistake = await get_mistake(session, mistake_id)
+        except MistakeNotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        if mistake.status != MISTAKE_ACTIVE:
+            raise HTTPException(status_code=409, detail="已作废错题不能申诉")
+        grading = await session.get(GradingResult, mistake.source_grading_id)
+        if grading is None:
+            raise HTTPException(status_code=404, detail="来源批改不存在")
+        await append_user_decision(
+            session,
+            grading,
+            action="appealed",
+            verdict="wrong",
+            actor=payload.actor,
+            reason=payload.reason.strip() or "申请改判",
+            allow_unscheduled=True,
+        )
         return await _render_detail(session, mistake)
 
 

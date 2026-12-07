@@ -8091,3 +8091,16 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单（文件名到文件级）】`wengu-api/app/api/mistakes.py`（申诉端点，或经审核方确认的 grading 路由）、`wengu-web/src/pages/MistakeDetailPage.tsx`、`wengu-web/src/api/endpoints.ts`/`types.ts`、`wengu-api/tests/integration/test_mistakes_api.py`（或对应 grading api 测试，路径 ls-tree 到文件级）、`wengu-api/tests/integration/test_dashboard_api.py`（appealed_gradings 不重复计数断言）、docs/STATUS.md（交付区+指针句）、CHANGELOG、TICKETS、build-plan。明确不改：`services/grading.py::append_user_decision` 本体、判分/归一化/掌握度/排期链路、看板 appealed_gradings 的 DISTINCT 口径。
 【禁止】新建判分/改判逻辑（必须复用 append_user_decision）；把申诉写成覆盖原结论（违 append-only）；改看板 DISTINCT 口径；动判分/掌握度/排期；新增迁移；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-27-appeal-entry origin/main`（基线须含第 7 批落盘 `27802c8`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，勿并行抢改 mistakes/grading/dashboard。
+
+### P8-27 交付补记（2026-12-07，施工方）
+
+- 交付分支 `feat/p8-27-appeal-entry`，基线 `86cc066`（含第 7 批落盘 `27802c8`）；**PR→SHA 锚点待合并后回填**。
+- 端点：`POST /api/mistakes/{mistake_id}/appeal`（落点 `wengu-api/app/api/mistakes.py`，实读错题详情写面归此）；
+  复用 `append_user_decision(action="appealed", verdict="wrong")`，只追加版本与事实事件，不改原结论、
+  错题状态、标签与排期；作废错题 409、来源批改缺失 404；**append_user_decision 本体零改**。
+- 前端：MistakeDetailPage「申诉改判」按钮 + 理由弹窗（active 可见；孩子/家长可达），endpoints 增
+  `appealMistake`；看板口径未动。
+- 实跑：后端全量 **1130 passed**（基线 1128 + 2）、前端 **190/0**、`tsc` 0、`ruff` 绿、守卫 25；
+  DoD 截图（scratch 隔离实例，独立 SQLite/端口，未触在线服务）存工作区外 `.scratch-p827/shots/`。
+- 换靶：「看板 `appealed_gradings` 的 `count(distinct grading_id)` → 普通 count」→ 申诉重复计数两测试同红，
+  字节还原后 sha256 一致再跑 GREEN。判分/归一化/掌握度/排期与 `services/grading.py` diff=0。

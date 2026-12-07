@@ -6367,6 +6367,8 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-27 详卡 · U4 申诉改判入口（含后端·零迁移；批次 7）
 
+- **状态**：**已交付待审**（2026-12-07 施工；交付分支 `feat/p8-27-appeal-entry`、基线 `86cc066`；**PR→SHA 锚点待合并后回填**。实跑：后端全量 1130、前端 190/0、tsc 0、ruff 绿、守卫 25；端点复用 append_user_decision appealed、verdict=wrong 不改结论；换靶 DISTINCT→普通 count 两测试同红字节还原；零迁移。投单块见 `docs/tooling/qoder-build-plan.md`，交付补记见该文件末尾追加段）。
+
 **背景（2026-12-07 复验）**：`appealed` 仅出现在看板计数（dashboard.py:106/231 `appealed_gradings`），**全仓无 API 端点传 `action="appealed"` 调 `append_user_decision`**（机制/枚举/看板计数已在，只缺入口）。§6 铁律「申诉改判不重复计数」。
 
 **任务**：A) 新增错题详情「申诉改判」端点，调既有 `append_user_decision(action="appealed")`（不新建判分逻辑）；B) 错题详情页按钮（孩子/家长可达，挂 require_parent 或既有门禁）；C) 申诉后看板 `appealed_gradings` 计数递增、**不重复计数**（同题多次申诉幂等）。

@@ -26,6 +26,7 @@ from app.main import create_app
 from app.models import (
     Concept,
     ConceptAlias,
+    GradingResult,
     GradingVersion,
     KnowledgeSeed,
     LearningEvent,
@@ -2446,3 +2447,108 @@ async def test_same_value_and_same_state_retries_add_no_events(tmp_path) -> None
         rows = await _event_rows(factory)
         assert len(rows) == baseline + 2  # 仅一对 void+unvoid
         assert not [r for r in rows if r.type == "mistake_primary_topic_set"]
+
+
+@pytest.mark.integration
+async def test_appeal_appends_versions_and_dashboard_counts_distinct(
+    tmp_path,
+) -> None:
+    """P8-27：申诉入口只追加 appealed 事实；重复申诉看板按 grading 去重不翻倍。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+
+    async with _client(factory) as client:
+        mistake_id = (await _create_mistake(client))["mistake_id"]
+        async with factory() as session:
+            mistake = await session.get(Mistake, mistake_id)
+            assert mistake is not None
+            grading_id = mistake.source_grading_id
+            mistake_version = mistake.current_version
+            grading_version_before = (
+                await session.scalar(
+                    select(GradingVersion.version)
+                    .where(GradingVersion.grading_id == grading_id)
+                    .order_by(GradingVersion.version.desc())
+                )
+            )
+
+        versions_before = await _count(factory, MistakeVersion)
+        schedule_before = await _count(factory, ReviewSchedule)
+        empty_dash = (await client.get("/api/dashboard")).json()
+        assert empty_dash["governance"]["appeal_count"] == 0
+        assert empty_dash["governance"]["appealed_gradings"] == 0
+
+        first = await client.post(
+            f"/api/mistakes/{mistake_id}/appeal",
+            json={"actor": "student", "reason": "复核答案"},
+        )
+        assert first.status_code == 200, first.text
+        assert first.json()["status"] == "active"
+        assert first.json()["current_version"] == mistake_version
+        one_dash = (await client.get("/api/dashboard")).json()
+        assert one_dash["governance"]["appeal_count"] == 1
+        assert one_dash["governance"]["appealed_gradings"] == 1
+        second = await client.post(
+            f"/api/mistakes/{mistake_id}/appeal",
+            json={"actor": "parent", "reason": "再次复核"},
+        )
+        assert second.status_code == 200, second.text
+        assert second.json()["status"] == "active"
+
+        async with factory() as session:
+            grading = await session.get(GradingResult, grading_id)
+            assert grading is not None
+            assert grading.status == "appealed"
+            assert grading.current_version == grading_version_before + 2
+            versions = (
+                await session.scalars(
+                    select(GradingVersion)
+                    .where(GradingVersion.grading_id == grading_id)
+                    .order_by(GradingVersion.version)
+                )
+            ).all()
+            appealed = [row for row in versions if row.action == "appealed"]
+            assert [row.version for row in appealed] == [
+                grading_version_before + 1,
+                grading_version_before + 2,
+            ]
+            assert {row.verdict for row in appealed} == {"wrong"}
+            assert [row.reason for row in appealed] == ["复核答案", "再次复核"]
+
+        dash = (await client.get("/api/dashboard")).json()
+        assert dash["governance"]["appeal_count"] == 2
+        assert dash["governance"]["appealed_gradings"] == 1
+
+        rows = await _event_rows(factory)
+        appeal_events = [
+            row
+            for row in rows
+            if row.idempotency_key
+            in {
+                f"grading:{grading_id}:v{grading_version_before + 1}",
+                f"grading:{grading_id}:v{grading_version_before + 2}",
+            }
+        ]
+        assert len(appeal_events) == 2
+        assert {row.type for row in appeal_events} == {"attempt_wrong"}
+
+        missing = await client.post("/api/mistakes/999999/appeal", json={})
+        assert missing.status_code == 404
+        bad_actor = await client.post(
+            f"/api/mistakes/{mistake_id}/appeal", json={"actor": "ai"}
+        )
+        assert bad_actor.status_code == 422
+        blank_reason = await client.post(
+            f"/api/mistakes/{mistake_id}/appeal", json={"reason": ""}
+        )
+        assert blank_reason.status_code == 422
+
+        await client.post(f"/api/mistakes/{mistake_id}/void", json={})
+        voided_appeal = await client.post(
+            f"/api/mistakes/{mistake_id}/appeal", json={}
+        )
+        assert voided_appeal.status_code == 409
+
+    assert await _count(factory, MistakeVersion) == versions_before
+    assert await _count(factory, ReviewSchedule) == schedule_before
