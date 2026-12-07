@@ -7881,6 +7881,17 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 本机 config 全程移开跑测后字节还原 sha `4e5eafbd`。
 - **下一步 = P8-35 出卡**（依赖本票，导入/录入 tab 化 + 说明提示词进产品 + audio 首启）。
 
+### P8-35 投单块（2026-12-07，审核方出卡·纯前端为主 + audio 首启一处后端·第5批第二票·依赖 P8-34）
+
+【依赖】前置 P8-34 已合并（main `3f118b6`）。IntakePage.tsx:511 已留「顶部两入口容器」占位（注释「入口内容与提示词展示由 P8-35 细化」），本票把占位坐实。
+【实测前提（出卡已核，勿再臆断）】① 模板真源 `docs/templates/doubao_transcribe_v1.md` **version: 4**，「发给模型的指令」整段由 `===[ 发给模型的指令（以下整段复制） ]===`（:26）与 `===[ 发给模型的指令到此结束 ]===`（:104）两锚点界定；② `ImportPage.tsx` 现 488 行、三卡片竖排（粘贴 JSON:210 / 监听目录:346 / 家长手填:382），P8-34 未动它、仅被 IntakePage 内嵌；③ **audio 首启无现成落点**——`main.py:72` 仅 `inbox_path.mkdir`，data/audio 未首启创建（`dictation_audio.py` 只扫描/校验不建目录）；④ **P9 红线现状**：`backup.py:227-229` 打包仅 `uploads`/`seeds_local`/`inbox`/config，**audio 本就不在备份包内**（本票只需保持不加入 + 加断言，非改动排除逻辑）；⑤ 前端测试平铺 `wengu-web/tests/`：`intakePage.test.ts`/`nav.test.ts`/`presentation.test.ts` 均在，**无 importPage.test.ts**。
+【任务】A) IntakePage.tsx:511 入口容器改**真 Tabs**：tab1「批量导入」= 粘贴 JSON + 监听目录说明 + **产品内可复制「使用说明 + 提示词」**；tab2「家长手填」= 现 ImportPage 手填表单原样迁入；B) 说明+提示词内容取自 `doubao_transcribe_v1.md` 的「使用方法」节 +「发给模型的指令」整段，UI 标注 `v4` + 复制按钮；落点新建常量（如 `wengu-web/src/lib/transcribeHelp.ts`）承载，禁运行时 fetch docs；C) 防漂移守卫测试（新）：读取 `docs/templates/doubao_transcribe_v1.md`、按两锚点提取「发给模型的指令」段，与前端常量逐字比对（存在性断言：提取段非空且 ≥N 字），模板升版未同步 UI 即红；D) audio 首启：`main.py` 启动块（:72 inbox mkdir 旁）加 `audio_dir.mkdir(parents=True, exist_ok=True)`，audio_dir 取 `dictation_audio` 现用的同一 settings 路径来源（勿新定义第二处路径）；E) P9 红线断言：备份测试（`test_backup_api.py` 或等价）加断言「导出 zip namelist 不含 audio 目录/文件」，保持现状不被顺手加进包；F) 治理留痕（STATUS 交付区新增本票条目 + 待审指针句 + CHANGELOG + TICKETS + build-plan）。
+【DoD】1. 两 tab 可切，手填表单字段/校验/提交行为**零变化**（对照 ImportPage.tsx:380-485 行为面，改坏→红）；2. 说明+提示词可见、可复制、标注 v4（缺失→红）；3. **防漂移守卫有牙**：改 `docs/templates` 指令段任意一字 → 守卫测试红；字节还原 → 绿（蕴含=比对字面段非摘要；空集=断言提取段存在且非空）；4. audio 首启：删 `audio_dir.mkdir` → 首启不建目录（运行态/单测探针红）；备份包不含 audio（P9 断言，被加进包→红）；5. **纯前端为主红线**：后端改动面严格限于 `main.py` 一处 audio mkdir + 备份断言测试，**不碰 SUPPORTED_CHANNELS 契约、不碰迁移、不碰转录校验器**（`wengu-api/app` diff 仅 main.py + 测试，diff 取证）；6. CI 前端全绿 + tsc 0 + ruff 绿 + presentation 连带机械更新（Tabs/Text 分布）；7. 换靶 ≥1（手填提交行为或守卫漂移各一）+ 字节还原；8. LF/UTF-8/无 BOM。
+【蕴含表】手填提交行为被改坏 → DoD1 红；说明/提示词未展示或未标版本 → DoD2 红；模板改字守卫不红 → DoD3 红（守卫无牙）；audio 被加进备份包 → DoD4 红；后端 diff 越界碰契约/迁移 → DoD5 红。
+【必改清单】`wengu-web/src/pages/IntakePage.tsx`、`wengu-web/src/pages/ImportPage.tsx`（或拆出的 tab 内容组件）、新常量 `wengu-web/src/lib/transcribeHelp.ts`（命名施工方可微调但须在白名单报审核方）、新守卫测试（`wengu-web/tests/` 平铺，读 docs 文件比对）、`wengu-api/app/main.py`（audio 首启 mkdir）、备份断言测试（`wengu-api/tests/integration/test_backup_api.py` 或等价，路径 ls-tree 确认到目录级）、`wengu-web/tests/intakePage.test.ts`、`wengu-web/tests/presentation.test.ts`（机械连带）、docs/STATUS.md（交付区+指针句）、CHANGELOG、TICKETS、build-plan。明确不改：SUPPORTED_CHANNELS/`services/ingestion.py` 校验器、`docs/templates/*`（真源只读，本票不改模板内容）、迁移、promote 流、/mistakes。
+【禁止】运行时 fetch docs 文件（须构建期常量内嵌）；把 audio 加进备份包（P9 红线）；改 `docs/templates/doubao_transcribe_v1.md` 内容来迁就 UI（漂移守卫要求 UI 跟随真源、非反向）；新增第二处 audio 路径定义（复用 dictation_audio 现用来源）；动转录契约/校验器/迁移；新依赖；skip/xfail；手填表单行为回归。
+【投单纪律】`git fetch origin; git switch -c feat/p8-35-import-tabs origin/main`（基线须含 P8-34 留痕 `78c106a`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。
+
 ### P8-19 交付补记（2026-12-06，施工方）
 
 - **交付分支** `feat/p8-19-timetable-term-range`，基线 `70ddca7`（fetch 失败但本地 main/origin 同为
