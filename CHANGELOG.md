@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-19 课表按学期日期区间制 + period 16 + copy 端点 + 两消费点（迁移 0028）**（2026-12-06，交付分支 `feat/p8-19-timetable-term-range`，基线 `70ddca7`；**PR→SHA 锚点待合并后回填**）：
+- **P8-19 课表按学期日期区间制 + period 16 + copy 端点 + 两消费点（迁移 0028）**（2026-12-06，交付分支 `feat/p8-19-timetable-term-range`，基线 `70ddca7`；**已合并 PR #115 → main `e7d1c2e`**）：
   `timetable_slots` 加学期区间 `date_start`/`date_end`（NOT NULL），UNIQUE 改为
   (weekday, period, date_start)，period CHECK 1–12→1–16；迁移 `0028_timetable_term_range` 以
   batch_alter_table(recreate="always") 两趟重建（不新增表，表数仍 24；旧行保留并取 1970 哨兵）。

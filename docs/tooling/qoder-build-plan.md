@@ -7877,3 +7877,12 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - DoD 截图（scratch 隔离实例：独立 SQLite + 独立端口，未触在线服务/生产库）存工作区外
   `.scratch-p819/shots/`。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。
+
+
+### P8-19 合并留痕（2026-12-07，审核方）
+
+- PR #115 squash 合并 → main e7d1c2e（交付 1f11d12；基线 70ddca7；先建分支后施工、main 未污染）。
+- CI 三 job 全绿 api 5m8s / web 22s / transcribe 6s，日志实取 api 1116 passed in 286.83s（1112+4，含迁移 0028 三断言+seed-vocab 闸门连带+课表夹具，干净环境无红）、web 174/0。
+- 审核方独立复验：20 文件 +970/-63、脏文件=0（.commit-msgs/p819_*.py 未入库）；迁移 0028 down_revision=0027、两趟 recreate（第一趟加列带哨兵 1970-01-01 + drop 旧 UNIQUE/period CHECK + 建 NEW_UNIQUE/date_range/period16；第二趟移除 server_default 对齐模型 DDL，规避 SQLite batch「加带默认列+去默认」复制 SELECT 漏列 NOT NULL 失败）、不新增表（表数仍24）、downgrade 完整；模型/端点与迁移一致（date_start/end、period16、UNIQUE 含 date_start、list date 过滤、copy 两模式 term/week）；复跑后端关键 66 passed（迁移三断言+docs 守卫13+连带+夹具）、ruff 绿、守卫25；前端 174/0、tsc 0；自造换靶禁用 date 过滤→test_term_date_filter_period_natural_order_null_last 红字节还原。
+- 卡面缺陷：必改清单漏预 api/recitations seed-vocab 闸门 + test_review_calendar_api + test_subject_source 夹具三处连带，且基线前端写 167 实为 171，记第 74 次缺陷 §7 第 60 条；合并时误 checkout 70ddca7 -- tests 污染本地工作树已还原（流程失误非卡面缺陷）。
+- 本票含迁移 0028 + 后端改动，部署需 alembic upgrade head（重建 timetable_slots）+ 重启后端 + 重建 bundle；部署前生产库须先备份（AGENTS §8）。生产库 timetable_slots 现 0 行旧 5 列，部署后升为 7 列。
