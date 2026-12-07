@@ -24,6 +24,7 @@ import {
   importTranscribe,
 } from "../api/endpoints";
 import type { ImportItemError, ImportResult, InboxInfo } from "../api/types";
+import TranscribeHelpCard from "../components/TranscribeHelpCard";
 import { useSubjects } from "../lib/useSubjects";
 
 const EXAMPLE = `{
@@ -79,7 +80,13 @@ function importFailure(cause: unknown): {
   };
 }
 
-export default function ImportPage() {
+export default function ImportPage({
+  section,
+}: {
+  section?: "batch" | "manual";
+} = {}) {
+  const showBatch = section !== "manual";
+  const showManual = section !== "batch";
   const navigate = useNavigate();
   const subjects = useSubjects();
   const [inbox, setInbox] = useState<InboxInfo | null>(null);
@@ -198,12 +205,19 @@ export default function ImportPage() {
 
   return (
     <Stack gap="md">
-      <Title order={2}>导入错题</Title>
-      <Text size="sm" c="dimmed">
-        v2.5：批改在卷子上完成（红笔 + 订正）。系统只接收"已批改错题"的转录
-        草稿；草稿必须经核对页人工确认才入本、才排复习。
-      </Text>
+      {section === undefined && (
+        <>
+          <Title order={2}>导入错题</Title>
+          <Text size="sm" c="dimmed">
+            v2.5：批改在卷子上完成（红笔 + 订正）。系统只接收"已批改错题"的转录
+            草稿；草稿必须经核对页人工确认才入本、才排复习。
+          </Text>
+        </>
+      )}
 
+      {showBatch && (
+        <>
+      <TranscribeHelpCard />
       <Card withBorder>
         <Stack gap="sm">
           <Group justify="space-between" align="center" wrap="wrap">
@@ -376,7 +390,10 @@ export default function ImportPage() {
           )}
         </Stack>
       </Card>
+        </>
+      )}
 
+      {showManual && (
       <Card withBorder>
         <Stack gap="sm">
           <Text fw={600}>后手：家长手填一条</Text>
@@ -483,6 +500,7 @@ export default function ImportPage() {
           </Group>
         </Stack>
       </Card>
+      )}
     </Stack>
   );
 }

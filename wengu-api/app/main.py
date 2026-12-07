@@ -70,6 +70,9 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     watcher_task: asyncio.Task[None] | None = None
     try:
         settings.inbox_path.mkdir(parents=True, exist_ok=True)
+        # P8-35（收编 P8-15 剩余范围）：data/audio 首启即建好（可空），
+        # 与 dictation_audio 使用同一 settings.audio_dir 来源，不另定义路径。
+        settings.audio_dir.mkdir(parents=True, exist_ok=True)
         watcher_task = asyncio.create_task(
             inbox_watcher(get_session_factory(), settings.inbox_path, stop_event)
         )

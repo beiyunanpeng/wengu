@@ -27,6 +27,9 @@ from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import app.core.runtime_config as runtime_config
+import app.main as main_module
+import app.seed.loader as loader_module
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -251,6 +254,10 @@ def test_create_backup_is_read_only_and_complete(tmp_path: Path) -> None:
         assert "seeds_local/_id_counters.json" in names
         assert "inbox/pending.json" in names
         assert "inbox/.processed/old.json" not in names
+        # P8-35/P9 红线：课程音频绝不进备份包（本票只加断言，不改排除逻辑）。
+        assert not any(
+            name == "audio" or name.startswith("audio/") for name in names
+        )
         assert "app-config.json" not in names, "未创建运行时配置时不应凭空打包"
 
         manifest = json.loads(zf.read("manifest.json"))
@@ -485,3 +492,32 @@ async def test_export_list_download_and_traversal_defense(tmp_path: Path) -> Non
     after = _table_snapshot(settings.db_path)
     assert before == after, "导入/导出接口不得改动业务库"
     assert _scalar(settings.db_path, "SELECT COUNT(*) FROM learning_events") == 2
+
+
+def test_lifespan_creates_audio_dir(tmp_path: Path, monkeypatch) -> None:
+    """P8-35：首启即创建 data/audio（与 dictation_audio 同 settings.audio_dir），
+    只建空目录、不扫描不导入；audio 仍不进备份包（P9）。"""
+
+    settings = _settings(tmp_path)
+    factory = _migrated(Path(settings.data_dir))
+    audio = Path(settings.data_dir) / "audio"
+    assert not audio.exists()
+
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+    monkeypatch.setattr(main_module, "get_session_factory", lambda: factory)
+    monkeypatch.setattr(loader_module, "get_settings", lambda: settings)
+    monkeypatch.setattr(runtime_config, "get_settings", lambda: settings)
+    monkeypatch.setattr(
+        runtime_config, "PROJECT_ROOT", Path(settings.data_dir).parent / "repo"
+    )
+    monkeypatch.delenv("WENGU_APP_CONFIG", raising=False)
+
+    app = create_app()
+
+    async def run_lifespan() -> None:
+        async with app.router.lifespan_context(app):
+            pass
+
+    asyncio.run(run_lifespan())
+    assert audio.is_dir()
+    assert list(audio.iterdir()) == []

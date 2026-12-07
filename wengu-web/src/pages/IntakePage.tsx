@@ -11,6 +11,7 @@ import {
   Select,
   Stack,
   Table,
+  Tabs,
   Text,
   Textarea,
   TextInput,
@@ -422,7 +423,6 @@ export default function IntakePage() {
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [entryOpen, setEntryOpen] = useState<"agent" | "manual" | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -508,38 +508,20 @@ export default function IntakePage() {
         逐行展开核对、确认后才进错题本、才排复习（转正闸门不变）。错题本页独立不动。
       </Alert>
 
-      {/* P8-34：顶部两入口容器；入口内容拆分归 P8-35，本票先把入口立住。 */}
+      {/* P8-35：导入/手填 tab 化；提示词与使用说明在批量导入 tab 内可复制。 */}
       <Card withBorder>
-        <Group justify="space-between" align="center" wrap="wrap">
-          <Group gap="xs" wrap="wrap">
-            <Button
-              size="sm"
-              variant={entryOpen === "agent" ? "filled" : "light"}
-              onClick={() =>
-                setEntryOpen(entryOpen === "agent" ? null : "agent")
-              }
-            >
-              批量导入
-            </Button>
-            <Button
-              size="sm"
-              variant={entryOpen === "manual" ? "filled" : "light"}
-              onClick={() =>
-                setEntryOpen(entryOpen === "manual" ? null : "manual")
-              }
-            >
-              家长手填
-            </Button>
-          </Group>
-          <Text size="sub" c="dimmed">
-            入口内容与提示词展示由 P8-35 细化
-          </Text>
-        </Group>
-        {entryOpen && (
-          <Stack pt="sm">
-            <ImportPage />
-          </Stack>
-        )}
+        <Tabs defaultValue="batch">
+          <Tabs.List>
+            <Tabs.Tab value="batch">批量导入</Tabs.Tab>
+            <Tabs.Tab value="manual">家长手填</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="batch" pt="sm">
+            <ImportPage section="batch" />
+          </Tabs.Panel>
+          <Tabs.Panel value="manual" pt="sm">
+            <ImportPage section="manual" />
+          </Tabs.Panel>
+        </Tabs>
       </Card>
 
       <Group align="flex-end" gap="xs" wrap="wrap">
