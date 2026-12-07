@@ -9,6 +9,14 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-37 英语双向互译 + 纯标准库词形归一（收编 P8-16；零迁移）**（2026-12-07，交付分支 `feat/p8-37-english-lemma-bidirectional`，基线 `ed0480c`；**PR→SHA 锚点待合并后回填**）：
+  候选抽词加纯标准库词形归一（规则 + 手工例外 ran→run/went→go + 保护词），runs/ran/running 合并为 run
+  计数；英语复习卡片支持看英默中/看中默英两方向（中文侧仅屏幕展示，打印卷保持无 answer），answer 以
+  「；」并列多义；context 例句展示；P6-7 词卡结构复用零改。requirements.txt diff=0。验证：后端全量
+  **1128**、前端 **186/0**、`tsc` 0、`ruff` 绿、守卫 25；蕴含靶 1–3 各单独见红后字节还原；词卡与依赖
+  零 diff；DoD 截图（scratch 隔离实例）并入人工验收六单并一。残留：无词典规则有边界（making→mak 等不做
+  e 恢复），确定性不抛错；P8-16 词卡展示部分作废。
+
 - **P8-36 背诵分科数据模型 + tab 骨架 + 数理化通用形态（含迁移 0030）**（2026-12-07，交付分支 `feat/p8-36-recitation-kind-tabs`，基线 `5316938`；**PR #118 → main `5b66aec`**）：
   `recitation_items` 加 `kind`（word/phrase/passage/formula/concept，NULL=未分类）与 `context` 例句；
   迁移 0030 只加列不新增表（表数 24、head=0030_recitation_kind_context）。创建/更新透传并做 kind

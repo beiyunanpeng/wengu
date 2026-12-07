@@ -6,6 +6,7 @@ import {
   Group,
   Loader,
   Progress,
+  SegmentedControl,
   Stack,
   Tabs,
   Text,
@@ -28,6 +29,11 @@ import type {
 } from "../api/types";
 import VocabCard from "../components/VocabCard";
 import { toISODate } from "../lib/dates";
+import {
+  directionBack,
+  directionFront,
+  type RecitationDirection,
+} from "../lib/recitationDirections";
 import { useSubjects } from "../lib/useSubjects";
 import { collectPagePrompts } from "../lib/vocabCard";
 
@@ -46,6 +52,8 @@ export default function RecitationsPage() {
   const subjects = useSubjects();
   // P8-32/D29：到期复习纯筛选（只收窄展示子集；goal/上限仍取全局配置）。
   const [dueSubject, setDueSubject] = useState<string | null>(null);
+  // P8-37/Q2：英语复习卡片双向（看英默中 / 看中默英）；中文侧仅屏幕展示，不进打印卷。
+  const [direction, setDirection] = useState<RecitationDirection>("en_zh");
   const [progress, setProgress] = useState<{ today: number; limit: number } | null>(
     null,
   );
@@ -187,6 +195,23 @@ export default function RecitationsPage() {
             </Stack>
           </Card>
 
+          <Group justify="space-between" align="center" wrap="wrap">
+            <Text size="sm" c="dimmed">
+              英语卡片方向（只影响屏幕复习，不影响默写打印卷）
+            </Text>
+            <SegmentedControl
+              size="xs"
+              value={direction}
+              onChange={(value) =>
+                setDirection(value === "zh_en" ? "zh_en" : "en_zh")
+              }
+              data={[
+                { value: "en_zh", label: "看英默中" },
+                { value: "zh_en", label: "看中默英" },
+              ]}
+            />
+          </Group>
+
           {/* P8-36：分科 tab（全部 + 各学科）；纯筛选，goal/上限仍全局。 */}
           <Tabs
             value={dueSubject ?? "all"}
@@ -232,7 +257,13 @@ export default function RecitationsPage() {
                     </Text>
                   </Group>
                   <Text size="lg" fw={600} style={{ whiteSpace: "pre-wrap" }}>
-                    {entry.item.prompt}
+                    {entry.item.subject === "英语"
+                      ? directionFront(
+                          entry.item.prompt,
+                          entry.item.answer,
+                          direction,
+                        )
+                      : entry.item.prompt}
                   </Text>
                   {entry.item.context && (
                     <Text size="sm" c="dimmed" style={{ whiteSpace: "pre-wrap" }}>
@@ -253,15 +284,24 @@ export default function RecitationsPage() {
                       >
                         {shown
                           ? "收起答案"
-                          : entry.item.kind === "formula"
-                            ? "看公式"
-                            : entry.item.kind === "concept"
-                              ? "看定义"
-                              : "看答案"}
+                          : entry.item.subject === "英语" &&
+                              direction === "zh_en"
+                            ? "看英文"
+                            : entry.item.kind === "formula"
+                              ? "看公式"
+                              : entry.item.kind === "concept"
+                                ? "看定义"
+                                : "看答案"}
                       </Button>
                       {shown && (
                         <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
-                          {entry.item.answer}
+                          {entry.item.subject === "英语"
+                            ? directionBack(
+                                entry.item.prompt,
+                                entry.item.answer,
+                                direction,
+                              )
+                            : entry.item.answer}
                         </Text>
                       )}
                     </Group>

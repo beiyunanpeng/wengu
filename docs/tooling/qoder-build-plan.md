@@ -8041,3 +8041,20 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单（文件名已 ls-tree 到文件级）】`wengu-web/src/pages/dictationPrint.ts`、`wengu-web/src/pages/PrintDictationSheetPage.tsx`、`wengu-web/tests/dictationPrint.test.ts`、（若需后端 kind 分支）`wengu-api/app/services/dictation.py` + `wengu-api/tests/unit/test_dictation.py`/`tests/integration/test_dictation_api.py`、`wengu-web/src/api/types.ts`（如挖空视图需字段，但**禁加 answer**）、docs/STATUS.md（交付区+指针句）、CHANGELOG、TICKETS、build-plan。明确不改：SheetItem answer 字段（保持无）、定案⑤/⑥、自评二档、dictation item_ids 快照逻辑、迁移、recitation.py 归一函数（归 P8-37）。
 【禁止】把 answer 印上卷面/加进孩子可达 API（违定案⑤，最高红线）；挂音频 passage 行出 prompt 致听写退化（定案⑥）；新增迁移；改 SheetItem 结构加 answer；动自评/item_ids 快照；抢改 recitation.py 归一函数（P8-37 面）；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-38-chinese-cloze-dictation origin/main`（基线须含 P8-36 合并留痕 `f04888d`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。与 P8-37 并行时勿抢改同一文件（P8-37 改 recitation.py 归一/api，P8-38 改 dictation 打印）。
+
+### P8-37 交付补记（2026-12-07，施工方）
+
+- **交付分支** `feat/p8-37-english-lemma-bidirectional`，基线 `ed0480c`（含 P8-36 合并留痕与两票投单）；
+  **PR→SHA 待审核方推送/合并后回填**。
+- 归一：`lemma()` 纯规则 + `IRREGULAR_LEMMAS` + `LEMMA_PROTECTED`；`extract_word_candidates` 按归一形
+  计数/去重/排除已有条目（原文与归一形双查）。**无词典、无反查表、requirements diff=0**。
+- 双向落点（经决策人 AskUserQuestion 裁定）：**复习卡片**双方向（看英默中/看中默英，中文侧仅屏幕展示）；
+  **打印卷保持无 answer（定案⑤）**，与卡面「默写卷出两方向」字面差异已裁定留痕。多义解析
+  `splitMeanings` 支持「；/;/、」。
+- context 例句展示（P8-36 字段）；家长维护表单提示「一词一条；多义用；分隔」。
+- 词卡复用 P6-7：`VocabDetailItem/VocabRootView` **结构零 diff**；P8-16 词卡展示部分正式作废（TICKETS 行标注）。
+- 实跑：后端全量 **1128**（config 移开→跑→字节还原 sha256 `4e5eafbd…` 一致）；前端 **186/0**；
+  `tsc` 0；`ruff` 全仓绿；守卫 25；presentation sm169→170、xs28→29。
+- 蕴含靶 1（删 lemma 调用）/2（删例外 ran）/3（看中默英 front 不翻译）各单独见红后字节还原。
+- DoD 截图（scratch 隔离实例）存工作区外 `.scratch-p837/shots/`。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写。

@@ -427,3 +427,20 @@ async def test_retired_batch_item_leaves_due_and_is_not_rediscovered(
     assert reimport.status_code == 200, reimport.text
     assert reimport.json()["imported"] == 0
     assert reimport.json()["duplicates"] == [{"line": 1, "prompt": "diligent"}]
+
+
+async def test_candidates_merge_verb_forms_after_lemma(tmp_path) -> None:
+    """P8-37：错题题面里的 runs/ran/running 归一为 run，候选合并计数。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topics(factory)
+    await _seed_mistake(factory, source_id=901, versions=["He runs fast."])
+    await _seed_mistake(factory, source_id=902, versions=["She ran fast."])
+    await _seed_mistake(factory, source_id=903, versions=["Running fast."])
+
+    async with _client(factory) as client:
+        response = await client.get("/api/recitations/candidates")
+        assert response.status_code == 200, response.text
+        rows = {item["word"]: item["mistake_count"] for item in response.json()}
+        assert rows["run"] == 3
+        assert "runs" not in rows and "ran" not in rows
