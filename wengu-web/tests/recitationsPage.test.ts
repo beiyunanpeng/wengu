@@ -74,3 +74,15 @@ test("P8-36：孩子到期复习按学科分 tab + kind 形态标签", () => {
   assert.ok(src.includes("例句：{entry.item.context}"));
   assert.ok(src.includes('"看公式"') && src.includes('"看定义"'));
 });
+
+
+test("P8-37：英语卡片双向（复习屏幕）+ 打印卷无 answer", () => {
+  const src = read("src/pages/RecitationsPage.tsx");
+  assert.ok(src.includes("SegmentedControl"));
+  assert.ok(src.includes('label: "看英默中"') && src.includes('label: "看中默英"'));
+  assert.ok(src.includes("directionFront("));
+  assert.ok(src.includes("directionBack("));
+  assert.ok(src.includes("只影响屏幕复习，不影响默写打印卷"));
+  const print = read("src/pages/PrintDictationSheetPage.tsx");
+  assert.ok(!print.includes("answer"), "打印卷不得引入 answer");
+});

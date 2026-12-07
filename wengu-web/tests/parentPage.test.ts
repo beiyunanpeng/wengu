@@ -113,3 +113,10 @@ test("P8-36：背诵维护 kind/context 透传 + 形态列", () => {
   assert.ok(src.includes('label="形态（可选）"'));
   assert.ok(src.includes('label="例句 / 上下文（可选）"'));
 });
+
+
+test("P8-37：单词多义提示（一词一条；「；」分隔）", () => {
+  const src = read("src/pages/ParentPage.tsx");
+  assert.ok(src.includes("一词一条；多义用「；」分隔"));
+  assert.ok(src.includes("放弃；抛弃"));
+});

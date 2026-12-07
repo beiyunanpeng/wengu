@@ -555,7 +555,8 @@ function RecitationMaintenance() {
               label="答案（可选）"
               value={answer}
               onChange={(event) => setAnswer(event.currentTarget.value)}
-              placeholder="放弃"
+              placeholder="放弃；抛弃"
+              description="一词一条；多义用「；」分隔（看英默中写任一义即可）"
             />
             <TextInput
               label="单元（可选）"

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import pytest
 from app.services.recitation import (
+    IRREGULAR_LEMMAS,
     MAX_CANDIDATES,
     RecitationInvalid,
     english_word_tokens,
     extract_word_candidates,
+    lemma,
 )
 
 
@@ -99,3 +101,47 @@ def test_limit_truncates_ranked_candidates() -> None:
 def test_limit_outside_range_is_rejected(limit: int) -> None:
     with pytest.raises(RecitationInvalid):
         extract_word_candidates(["alpha"], limit=limit)
+
+
+def test_lemma_rules_are_pure_stdlib_and_conservative() -> None:
+    """P8-37/Q5：规则归一 + 例外表；未命中保留原形（不猜不抛）。"""
+
+    assert lemma("runs") == "run"
+    assert lemma("running") == "run"
+    assert lemma("ran") == "run"  # IRREGULAR
+    assert lemma("went") == "go"
+    assert lemma("stopped") == "stop"
+    assert lemma("studies") == "study"
+    assert lemma("boxes") == "box"
+    assert lemma("walking") == "walk"
+    assert lemma("children") == "child"
+    # 不在规则内/过短的一律保留原形
+    assert lemma("gas") == "gas"
+    assert lemma("bus") == "bus"
+    assert lemma("news") == "news"
+    assert lemma("this") == "this"
+    assert lemma("x") == "x"
+    assert IRREGULAR_LEMMAS["ran"] == "run"
+
+
+def test_candidates_merge_inflections_across_problems() -> None:
+    """runs/ran/running 归一到 run 后合并计数（题内仍只算一次）。"""
+
+    candidates = extract_word_candidates(
+        [
+            "He runs fast.",
+            "She ran fast yesterday.",
+            "Running fast is fun.",
+        ]
+    )
+    scores = {entry.word: entry.mistake_count for entry in candidates}
+    assert scores["run"] == 3
+    assert "runs" not in scores and "ran" not in scores
+    assert scores["fast"] == 3
+
+
+def test_existing_prompt_excludes_any_inflection() -> None:
+    candidates = extract_word_candidates(
+        ["runs ran running"], existing_prompts=["run"]
+    )
+    assert _words(candidates) == []

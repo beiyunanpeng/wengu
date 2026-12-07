@@ -219,6 +219,76 @@ def is_due(state: ItemState, today: date) -> bool:
     return state.scheduled_next <= today
 
 
+# P8-37/Q5：纯标准库词形归一的例外表（规则推不出来的不规则形）。
+IRREGULAR_LEMMAS: dict[str, str] = {
+    "ran": "run",
+    "went": "go",
+    "bought": "buy",
+    "taught": "teach",
+    "thought": "think",
+    "brought": "bring",
+    "found": "find",
+    "made": "make",
+    "took": "take",
+    "gave": "give",
+    "ate": "eat",
+    "saw": "see",
+    "did": "do",
+    "was": "be",
+    "were": "be",
+    "has": "have",
+    "had": "have",
+    "children": "child",
+    "men": "man",
+    "women": "woman",
+    "feet": "foot",
+    "teeth": "tooth",
+}
+
+# 形似复数但本身是单数的常见词：规则「去 s」会造成误归，直接保护原形。
+LEMMA_PROTECTED: frozenset[str] = frozenset(
+    {"news", "series", "species", "means", "physics", "mathematics", "always"}
+)
+
+
+def _strip_double(stem: str) -> str:
+    if len(stem) >= 3 and stem[-1] == stem[-2] and stem[-1] not in "aeiou":
+        return stem[:-1]
+    return stem
+
+
+def lemma(word: str) -> str:
+    """纯规则词形归一（Q5：不引词形库）。未命中规则一律保留原形，不猜不抛。"""
+
+    token = word.strip().casefold()
+    if not token:
+        return token
+    if token in IRREGULAR_LEMMAS:
+        return IRREGULAR_LEMMAS[token]
+    if token in LEMMA_PROTECTED:
+        return token
+    if len(token) <= 3:
+        return token
+    if token.endswith("ies") and len(token) > 4:
+        return token[:-3] + "y"
+    if token.endswith("ing") and len(token) >= 5:
+        stem = _strip_double(token[:-3])
+        return stem if len(stem) >= 3 else token
+    if token.endswith("ied") and len(token) > 4:
+        return token[:-3] + "y"
+    if token.endswith("ed") and len(token) >= 5:
+        stem = _strip_double(token[:-2])
+        return stem if len(stem) >= 3 else token
+    if token.endswith("es") and len(token) > 4 and (
+        token[-3] in "sxzo" or token[-3:-1] in ("ch", "sh")
+    ):
+        return token[:-2]
+    if token.endswith("s") and not token.endswith(("ss", "us", "is")):
+        stem = token[:-1]
+        return stem if len(stem) >= 3 else token
+    return token
+
+
 def english_word_tokens(text: str) -> tuple[str, ...]:
     """题面 → 英文 token：小写、去尾 `'s`、长度 ≥2。中文按正则自然被跳过。"""
 
@@ -246,15 +316,20 @@ def extract_word_candidates(
 
     if limit < 1 or limit > MAX_CANDIDATES:
         raise RecitationInvalid(f"limit 必须在 1..{MAX_CANDIDATES}")
+    # P8-37：已有条目同时按原文与归一形排除（pool 里的 run 能挡住候选 runs）。
     existing = {prompt.strip().casefold() for prompt in existing_prompts}
+    existing |= {lemma(prompt) for prompt in existing}
     counts: dict[str, int] = {}
     for text in problem_texts:
         seen: set[str] = set()
         for token in english_word_tokens(text):
-            if token in CANDIDATE_STOPWORDS or token in existing or token in seen:
+            if token in CANDIDATE_STOPWORDS:
                 continue
-            seen.add(token)
-            counts[token] = counts.get(token, 0) + 1
+            word = lemma(token)
+            if word in CANDIDATE_STOPWORDS or word in existing or word in seen:
+                continue
+            seen.add(word)
+            counts[word] = counts.get(word, 0) + 1
     ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
     return tuple(
         WordCandidate(word=word, mistake_count=count)
