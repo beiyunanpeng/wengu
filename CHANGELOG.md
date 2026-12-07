@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-34 错题入库 list（含后端·迁移 0029）**（2026-12-07，交付分支 `feat/p8-34-intake-unified-list`，基线 `7cf421b`；**PR→SHA 锚点待合并后回填**）：
+- **P8-34 错题入库 list（含后端·迁移 0029）**（2026-12-07，交付分支 `feat/p8-34-intake-unified-list`，基线 `7cf421b`；**PR #116 → main `3f118b6`**）：
   `/import`+`/intake` 两菜单合并为「错题入库」：草稿队列（途径/状态/时间列 + 学科/关键词/状态/途径/
   起止日期筛选）与顶部导入/手填入口容器；`/import` 重定向统一页。`import_batches` 加 `entry_kind`
   （'agent'|'manual'，NULL 旧行按 agent）：手填路径写 manual、监听/粘贴/文件写 agent；迁移 0029

@@ -7868,6 +7868,19 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【禁止】新增表（表数仍 24）；加 feature flag/旧双菜单回退开关；漏 head 锚点五处+闸门（第 73 次教训）；漏 test_migrations head/up-down-up 断言（第 28 次教训）；动 promote 流程与 /mistakes；改 SUPPORTED_CHANNELS 契约（entry_kind 是新列，不是新 channel——通道契约/校验器/模板真源零碰）；迁移漏回退说明；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-34-intake-unified-list origin/main`；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。P8-35 依赖本票，勿并行抢改同一页面。
 
+### P8-34 合并留痕（2026-12-07，审核方）
+
+- **PR #116 → main `3f118b6`**（squash；交付分支 `feat/p8-34-intake-unified-list` 提交 `d470007`；基线 `7cf421b` 实取复核；分支合并后已删）。
+- 审核方独立复验（宿主复跑，非采信自报）：改动面 24 文件 +684/−53 吻合；迁移 0029 纯加列/down=0028/表数24/无CHECK/幂等；定向 intake+migrations **46 passed**；写入面回归子集（imports/events幂等/mistakes/闭环×2）**59 passed**；2 个背诵闭环红经移开 config 复现转绿=**§7 第32条污染非本票**；ruff 全绿、docs 守卫 13 passed、前端 **177/0**、tsc 0。
+- 闸门红线取证：`draft.status='promoted'`/promote 函数体零改（仅 DraftInfo 加字段）、`api/mistakes.py`+`MistakesPage.tsx` diff=0、`services/ingestion.py`（SUPPORTED_CHANNELS）diff=0。
+- head 锚点：STATUS×4 + recitations.py:866 闸门全 0029，docs 守卫自派生权威证明无残留 0028。
+- 备份：`.backups/p834-wengu-pre0029.db` 3,420,160 字节 sha256 `5c5ee670…805ea243` 逐字一致（VACUUM 只读导出、未碰生产库）。
+- 审核方自造换靶（独立于施工方五靶）：破 NULL=agent 去 `is_(None)` → `test_legacy_null_entry_kind_reads_as_agent` 红；破日期含当天 `created_to` 改 `< 当天00:00` → `test_entry_kind_written_filtered_and_validated` 红；各 `git checkout d470007 --` 字节还原 diff=0。
+- 卡面缺陷第 75/76 次登 §7 第 61 条（写入面落点漏 events.py/inbox.py、README 止点臆断 0028 实为 0026）；施工方均正当补齐/如实上报，未越界。
+- CI 三 job 全绿：api 4m32s / web 16s / transcribe 6s（日志实取）。
+- 本机 config 全程移开跑测后字节还原 sha `4e5eafbd`。
+- **下一步 = P8-35 出卡**（依赖本票，导入/录入 tab 化 + 说明提示词进产品 + audio 首启）。
+
 ### P8-19 交付补记（2026-12-06，施工方）
 
 - **交付分支** `feat/p8-19-timetable-term-range`，基线 `70ddca7`（fetch 失败但本地 main/origin 同为
