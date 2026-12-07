@@ -8070,3 +8070,13 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - CI 三 job 全绿：api 5m4s / web 28s / transcribe 8s（日志实取）。
 - 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
 - **下一张 = P8-38 合并（已交付，STATUS/CHANGELOG/TICKETS/build-plan 与本票并行改同一处，串行合并须保留两票条目）。**
+
+### P8-38 合并留痕（2026-12-07，审核方）
+
+- **PR #120 → main `6f66e50`**（squash；交付提交 `b94f703` rebase 至 `7e08899`（基线 `a5b36d6`=P8-37 留痕后 main）；分支合并后已删）。
+- **并行冲突处理**：P8-37/P8-38 同基线 `ed0480c` 且都改 STATUS/CHANGELOG/build-plan → 先合 P8-37（`0242156`+留痕 `a5b36d6`），P8-38 rebase 到 `a5b36d6`，三处文档冲突取 main 版（`--ours`）弃施工方占位、代码文件干净应用，再强推（`--force-with-lease=<branch>:b94f703` 显式期望 SHA，因显式 URL 无 tracking ref）→ PR 转 MERGEABLE。P8-38 真实留痕（含 CHANGELOG 功能条目）由审核方合并后自写。
+- 审核方独立复验（宿主复跑）：diff 面 4 代码文件、**后端改动=0**（纯前端）；前端 **186/0**、tsc 0、守卫 25。
+- 定案⑤红线取证：`assert print.includes(".answer")==false`；审核方自造换靶给 `dictationPrint.ts` 引入 `it.answer` → 该断言红、字节还原 diff=0（守卫有牙，施工方退格控制符恒绿 bug 修复坐实）。
+- kind=passage 出挖空、非 passage 不受影响、缺上句标 clozeMissing；挂音频仍不出 prompt/挖空（定案⑥）。
+- CI 三 job 全绿：api 7m17s / web 21s / transcribe 9s（日志实取）。
+- **第 6 批 P8-36/37/38 全部收官。** 下一批 = 穿插小票（P8-23/26/27/28/29 + J3 退役缓存清单）或人工核对，待决策人定。

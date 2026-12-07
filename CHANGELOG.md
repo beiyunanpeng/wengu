@@ -9,6 +9,9 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-38 语文挖空默写（前端打印链·零后端·零迁移）**（2026-12-07，交付分支 `feat/p8-38-chinese-cloze-dictation`，基线 `ed0480c` rebase 至 `a5b36d6`；**PR #120 → main `6f66e50`**）：
+  `kind=passage` 默写卷出挖空版——打印模板 `buildPrintRows` 增 kind/cloze/clozeMissing，仅 passage 且上句非空时印「上句 + 加高留空行」默下句，非 passage 保持原默写形态；挂音频听写卷仍不出 prompt/挖空（定案⑥）。**定案⑤红线守住**：SheetItem/孩子可达 API/打印 HTML 无 answer（源码守卫 `assert print.includes(".answer")==false`），缺上句的 passage 不出挖空并卷尾如实报告。纯前端、后端改动=0、零迁移。施工方自检发现并修复新增静态断言初版把 `\b` 误写成退格控制符导致恒绿、改为字面 `.includes(".answer")` 复验有牙。
+
 - **P8-37 英语双向互译 + 纯标准库词形归一（收编 P8-16；零迁移）**（2026-12-07，交付分支 `feat/p8-37-english-lemma-bidirectional`，基线 `ed0480c`；**PR #119 → main `0242156`**）：
   候选抽词加纯标准库词形归一（规则 + 手工例外 ran→run/went→go + 保护词），runs/ran/running 合并为 run
   计数；英语复习卡片支持看英默中/看中默英两方向（中文侧仅屏幕展示，打印卷保持无 answer），answer 以
