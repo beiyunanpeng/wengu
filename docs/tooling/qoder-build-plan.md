@@ -7942,3 +7942,21 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 蕴含靶 1–5 各单独见红后字节还原（sha256 一致）；promote 与 /mistakes 零改动由 diff 证明。
 - DoD 截图（scratch 隔离实例）存工作区外 `.scratch-p834/shots/`。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写。
+
+### P8-35 交付补记（2026-12-07，施工方）
+
+- **交付分支** `feat/p8-35-import-tabs`，基线 `7096ebd`；**PR→SHA 待审核方推送/合并后回填**。
+- A：`ImportPage` 增 `section?: "batch" | "manual"` 分流；IntakePage 两入口改真 Tabs。手填表单字段/
+  校验/提交（handleSubmit/importTranscribe）行为零改动。
+- B/C：新增生成期常量 `src/lib/transcribeHelp.ts`（v4，用量 279 字、指令段 3145 字，逐字来自模板）与
+  `TranscribeHelpCard`；守卫测试从模板两锚点提取并逐字比对 + 长度存在性断言，改一字即红；无运行时 fetch。
+- D：`main.py` 首启加 `settings.audio_dir.mkdir(...)`（与 dictation_audio 同源，无第二处路径定义）；
+  `test_backup_api` 增首启建目录探针与「zip 无 audio」断言（P9 红线，不改排除逻辑）。P8-15 剩余范围收编。
+- 卡面口径差异（如实报）：详卡 D4「纯前端零后端改动」与投单块「audio 首启一处后端」冲突，按投单块执行；
+  后端 app/ diff 仅 main.py + 测试。
+- 实跑：后端全量 **1121**（config 移开→跑→字节还原 sha256 `4e5eafbd…` 一致）；前端 **180/0**；
+  `tsc` 0；`ruff` 全仓绿；守卫 25；presentation sub101→102、compact-sm72→74（sm 不变）。
+- 蕴含靶 1（模板改字）/2（手填面板禁）/3（删 audio mkdir）/4（audio 入备份包）各单独见红后字节还原。
+- DoD 截图两张（scratch 隔离实例）：批量 tab 含 v4 提示词/复制成功、家长手填 tab；scratch `data/audio/`
+  首启已建空目录。存工作区外 `.scratch-p835/shots/`。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写。

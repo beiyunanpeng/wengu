@@ -89,7 +89,9 @@ test("P8-34：错题入库统一页（标题/两入口 tab/途径与状态列/�
   const src = read("src/pages/IntakePage.tsx");
   assert.ok(src.includes('<Title order={2}>错题入库</Title>'));
   assert.ok(src.includes("批量导入") && src.includes("家长手填"));
-  assert.ok(src.includes("setEntryOpen("), "缺两入口开关");
+  assert.ok(src.includes("<Tabs") && src.includes("<Tabs.Tab"));
+  assert.ok(src.includes('<ImportPage section="batch" />'));
+  assert.ok(src.includes('<ImportPage section="manual" />'));
   assert.ok(src.includes("entry_kind: entryKind ?? undefined,"));
   assert.ok(src.includes("created_from: createdFrom || undefined,"));
   assert.ok(src.includes("created_to: createdTo || undefined,"));
@@ -122,4 +124,18 @@ test("P8-34：不留旧双菜单 feature flag（D16 同族）", () => {
       assert.ok(!src.includes(token), `${rel}: ${token}`);
     }
   }
+});
+
+
+test("P8-35：ImportPage 按 section 拆分（批量=提示词+粘贴+监听；手填=原表单）", () => {
+  const src = read("src/pages/ImportPage.tsx");
+  assert.ok(src.includes('section?: "batch" | "manual"'));
+  assert.ok(src.includes("const showBatch = section !== \"manual\";"));
+  assert.ok(src.includes("const showManual = section !== \"batch\";"));
+  assert.ok(src.includes("<TranscribeHelpCard />"), "批量 tab 必须含说明/提示词");
+  assert.ok(src.includes('label="学科"'));
+  assert.ok(src.includes('label="题目（卷面原文）"') || src.includes('label="题目"'));
+  // 手填行为面锚点保持不变（字段/提交函数）
+  assert.ok(src.includes("async function handleSubmit()"));
+  assert.ok(src.includes("importTranscribe(["));
 });
