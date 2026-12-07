@@ -8080,3 +8080,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - kind=passage 出挖空、非 passage 不受影响、缺上句标 clozeMissing；挂音频仍不出 prompt/挖空（定案⑥）。
 - CI 三 job 全绿：api 7m17s / web 21s / transcribe 9s（日志实取）。
 - **第 6 批 P8-36/37/38 全部收官。** 下一批 = 穿插小票（P8-23/26/27/28/29 + J3 退役缓存清单）或人工核对，待决策人定。
+
+### P8-27 投单块（2026-12-07，审核方出卡·含后端·零迁移·第7批首发·串行投）
+
+【依赖】无前置未满足。决策人 2026-12-03 确认随批；§6「申诉改判不重复计数」。串行第 1 票，基线须含第 7 批落盘 `27802c8`。
+【实测前提（出卡已核，勿再臆断）】① `append_user_decision(session, ..., action: Literal["confirmed","appealed"])` 已在 `services/grading.py:156`，**机制/枚举已在**；② 看板 `appealed_gradings = count(distinct grading_id where action='appealed')`（dashboard.py:534-536）——**「不重复计数」由看板 DISTINCT 聚合天然保证**（同题多次申诉只计 1），非 append 侧去重；另有 `appeal_count`（总追加版本数，line 540）；③ **全仓无 API 端点调用 `append_user_decision`**（grep 空，申诉入口缺失即本票要补）；④ 前端错题详情页 = `wengu-web/src/pages/MistakeDetailPage.tsx`。
+【任务】A) 新增错题「申诉改判」端点（落点 `api/mistakes.py` 错题详情面，或施工方按盘上更合适的 grading 路由，须报审核方），内部调既有 `append_user_decision(action="appealed")`，**不新建任何判分/改判逻辑**；B) 端点门禁复用既有错题详情写权限（require_parent 或孩子可达面按盘上现状，勿新造门禁口径）；C) MistakeDetailPage 加「申诉改判」按钮 + endpoints/types 接线；D) 治理留痕。
+【DoD】1. 申诉端点追加 `action="appealed"` 版本事实、看板 `appealed_gradings` 计入该题（存在性断言：申诉一次后 appealed_gradings>0）；2. **不重复计数**：同题重复申诉 appealed_gradings **不二次累加**（DISTINCT grading_id 保证；变异「把看板 DISTINCT 改成普通 count」→ 重复申诉红，坐实断言有牙）；3. **零新建判分**：不改判分/归一化/掌握度/排期逻辑（`judge/`、`services/mastery`、`review.py` 排期 diff=0 取证）；4. 申诉不改原判分结论、只追加决策版本（append-only，learning_events/grading_versions 只追加纪律不破）；5. 零迁移；6. CI 后端全量+新增、前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥1（不重复计数或判分零碰）+ 字节还原。
+【蕴含表】申诉端点不调 append_user_decision（自造改判）→ DoD3 红；看板 DISTINCT 被改普通 count → DoD2 红；动判分/掌握度/排期 → DoD3 红；破坏 append-only → DoD4 红。
+【必改清单（文件名到文件级）】`wengu-api/app/api/mistakes.py`（申诉端点，或经审核方确认的 grading 路由）、`wengu-web/src/pages/MistakeDetailPage.tsx`、`wengu-web/src/api/endpoints.ts`/`types.ts`、`wengu-api/tests/integration/test_mistakes_api.py`（或对应 grading api 测试，路径 ls-tree 到文件级）、`wengu-api/tests/integration/test_dashboard_api.py`（appealed_gradings 不重复计数断言）、docs/STATUS.md（交付区+指针句）、CHANGELOG、TICKETS、build-plan。明确不改：`services/grading.py::append_user_decision` 本体、判分/归一化/掌握度/排期链路、看板 appealed_gradings 的 DISTINCT 口径。
+【禁止】新建判分/改判逻辑（必须复用 append_user_decision）；把申诉写成覆盖原结论（违 append-only）；改看板 DISTINCT 口径；动判分/掌握度/排期；新增迁移；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-27-appeal-entry origin/main`（基线须含第 7 批落盘 `27802c8`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，勿并行抢改 mistakes/grading/dashboard。
