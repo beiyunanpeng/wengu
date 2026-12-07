@@ -14,8 +14,7 @@ export interface NavGroup {
 
 export const NAV: NavItem[] = [
   { to: "/dashboard", label: "看板" },
-  { to: "/import", label: "错题导入" },
-  { to: "/intake", label: "错题入库核对" },
+  { to: "/intake", label: "错题入库" },
   { to: "/mistakes", label: "错题本" },
   { to: "/review", label: "复习考核" },
   { to: "/papers", label: "套卷" },

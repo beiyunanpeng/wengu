@@ -34,6 +34,7 @@ import type {
   IntakeDraft,
 } from "../api/types";
 import CategoryPicker from "../components/CategoryPicker";
+import ImportPage from "./ImportPage";
 import MathText from "../components/MathText";
 import { useSubjects } from "../lib/useSubjects";
 
@@ -41,7 +42,16 @@ const PLACEHOLDER = "〔?〕";
 const PAGE_SIZE = 20;
 // 队列列头唯一真源：表头与行单元格都由 LIST_COLUMNS 派生（intakePage.test 静态断言两侧一致）。
 // 排序键：草稿 id 倒序（后端 ORDER BY id DESC）；列头不提供点击排序。
-const LIST_COLUMNS = ["草稿", "学科", "题目（卷面原文）", "出处", "操作"] as const;
+const LIST_COLUMNS = [
+  "草稿",
+  "途径",
+  "状态",
+  "学科",
+  "题目（卷面原文）",
+  "时间",
+  "出处",
+  "操作",
+] as const;
 // D10=A：只对操作列 sticky（行尾固定），标题与其余列随滚动走。
 const STICKY_OPERATION: CSSProperties = {
   position: "sticky",
@@ -402,10 +412,17 @@ export default function IntakePage() {
   const [errorCauses, setErrorCauses] = useState<ErrorCauseOption[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [subject, setSubject] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"draft" | "promoted" | "all">(
+    "draft",
+  );
+  const [entryKind, setEntryKind] = useState<"agent" | "manual" | null>(null);
+  const [createdFrom, setCreatedFrom] = useState("");
+  const [createdTo, setCreatedTo] = useState("");
   const [qInput, setQInput] = useState("");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [entryOpen, setEntryOpen] = useState<"agent" | "manual" | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -427,9 +444,12 @@ export default function IntakePage() {
     let active = true;
     setLoading(true);
     listIntakeDrafts({
-      status: "draft",
+      status: statusFilter,
       subject: subject ?? undefined,
       q: q || undefined,
+      entry_kind: entryKind ?? undefined,
+      created_from: createdFrom || undefined,
+      created_to: createdTo || undefined,
       limit: PAGE_SIZE,
       offset,
     })
@@ -454,22 +474,24 @@ export default function IntakePage() {
     return () => {
       active = false;
     };
-  }, [refreshKey, subject, q, offset]);
+  }, [refreshKey, subject, q, statusFilter, entryKind, createdFrom, createdTo, offset]);
 
   const applySearch = () => {
     setQ(qInput.trim());
     setOffset(0);
   };
 
-  const hasFilter = Boolean(subject || q);
+  const hasFilter = Boolean(
+    subject || q || entryKind || createdFrom || createdTo || statusFilter !== "draft",
+  );
 
   return (
     <Stack gap="md">
       <Group justify="space-between" align="center">
-        <Title order={2}>入库核对</Title>
+        <Title order={2}>错题入库</Title>
         <Group gap="xs">
           <Text size="sm" c="dimmed">
-            待确认 {total} 条
+            当前筛选 {total} 条
           </Text>
           <Button
             size="compact-sm"
@@ -482,9 +504,43 @@ export default function IntakePage() {
       </Group>
 
       <Alert color="blue" variant="light">
-        外部 agent 转录的错题只会停在这里；确认后才进错题本、才排复习。确认成功后
-        「待确认」计数会即时递减。题目/错答含占位符的草稿需要重新拍照转录。
+        错题入库 = 草稿队列 + 导入/手填入口。外部转录与手填的错题只会停在这里；
+        逐行展开核对、确认后才进错题本、才排复习（转正闸门不变）。错题本页独立不动。
       </Alert>
+
+      {/* P8-34：顶部两入口容器；入口内容拆分归 P8-35，本票先把入口立住。 */}
+      <Card withBorder>
+        <Group justify="space-between" align="center" wrap="wrap">
+          <Group gap="xs" wrap="wrap">
+            <Button
+              size="sm"
+              variant={entryOpen === "agent" ? "filled" : "light"}
+              onClick={() =>
+                setEntryOpen(entryOpen === "agent" ? null : "agent")
+              }
+            >
+              批量导入
+            </Button>
+            <Button
+              size="sm"
+              variant={entryOpen === "manual" ? "filled" : "light"}
+              onClick={() =>
+                setEntryOpen(entryOpen === "manual" ? null : "manual")
+              }
+            >
+              家长手填
+            </Button>
+          </Group>
+          <Text size="sub" c="dimmed">
+            入口内容与提示词展示由 P8-35 细化
+          </Text>
+        </Group>
+        {entryOpen && (
+          <Stack pt="sm">
+            <ImportPage />
+          </Stack>
+        )}
+      </Card>
 
       <Group align="flex-end" gap="xs" wrap="wrap">
         <Select
@@ -498,6 +554,58 @@ export default function IntakePage() {
           clearable
           placeholder="全部学科"
           w={150}
+        />
+        <Select
+          label="状态"
+          data={[
+            { value: "draft", label: "未核对" },
+            { value: "promoted", label: "已核对" },
+            { value: "all", label: "全部" },
+          ]}
+          value={statusFilter}
+          onChange={(value) => {
+            setStatusFilter(
+              value === "promoted" || value === "all" ? value : "draft",
+            );
+            setOffset(0);
+          }}
+          allowDeselect={false}
+          w={130}
+        />
+        <Select
+          label="途径"
+          data={[
+            { value: "agent", label: "导入" },
+            { value: "manual", label: "录入" },
+          ]}
+          value={entryKind}
+          onChange={(value) => {
+            setEntryKind(value === "agent" || value === "manual" ? value : null);
+            setOffset(0);
+          }}
+          clearable
+          placeholder="全部途径"
+          w={130}
+        />
+        <TextInput
+          label="起始日期"
+          type="date"
+          value={createdFrom}
+          onChange={(event) => {
+            setCreatedFrom(event.currentTarget.value);
+            setOffset(0);
+          }}
+          w={160}
+        />
+        <TextInput
+          label="结束日期"
+          type="date"
+          value={createdTo}
+          onChange={(event) => {
+            setCreatedTo(event.currentTarget.value);
+            setOffset(0);
+          }}
+          w={160}
         />
         <TextInput
           label="题目关键词"
@@ -543,11 +651,11 @@ export default function IntakePage() {
       {!loading && !error && drafts.length === 0 && (
         hasFilter ? (
           <Alert color="gray" variant="light" title="没有匹配的草稿">
-            换个学科/关键词或清除筛选后再看；清除后显示全部待核对草稿。
+            换个学科/途径/时间或清除筛选后再看；清除后显示全部草稿。
           </Alert>
         ) : (
-          <Alert color="gray" variant="light" title="还没有待核对草稿">
-            把外部 agent 转录好的 JSON 放进 inbox 监听目录（或到导入页手填），
+          <Alert color="gray" variant="light" title="还没有草稿">
+            在上方「批量导入」放 JSON（监听目录/粘贴/文件）或在「家长手填」录入，
             生成草稿后会出现在这里。
           </Alert>
         )
@@ -594,10 +702,29 @@ export default function IntakePage() {
                       </Group>
                     </Table.Td>
                     <Table.Td>
+                      <Badge
+                        color={draft.entry_kind === "manual" ? "grape" : "blue"}
+                        variant="light"
+                      >
+                        {draft.entry_kind === "manual" ? "录入" : "导入"}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge
+                        color={draft.status === "promoted" ? "teal" : "gray"}
+                        variant="light"
+                      >
+                        {draft.status === "promoted" ? "已核对" : "未核对"}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
                       <Text size="sm">{draft.subject || "—"}</Text>
                     </Table.Td>
                     <Table.Td>
                       <MathText text={draft.problem_text || "（空）"} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{draft.created_at.slice(0, 10)}</Text>
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm">

@@ -35,3 +35,17 @@
   降级 `downgrade -1` 删该列与该 CHECK，**既有行其余字段内容零变化**，
   但 source 标记随列丢失、不可找回——需要保留时先备份。
   up/down/up 与 stamp 重跑幂等已实测（`tests/integration/test_migrations.py` 覆盖）。
+- `0027_papers`（P8-22 套卷持久实体）：新增 `papers` 表（id + name/subject/topic_id/seed/
+  count/status/published_at），**不存题面、不存完成计数**；topic_id 引用 knowledge_seed
+  `ON DELETE SET NULL`。表数 23→24。降级 `downgrade -1` 只 drop `papers`，learning_events
+  里的 `paper_completed` 历史事实保留可审计。
+- `0028_timetable_term_range`（P8-19 课表学期区间）：`timetable_slots` 加
+  `date_start`/`date_end`（NOT NULL）、period CHECK 1–12→1–16、UNIQUE 改
+  (weekday, period, date_start)；SQLite 两趟 `batch_alter_table(recreate="always")`
+  （第一趟加列带哨兵默认 1970-01-01 并换约束，第二趟去默认对齐模型 DDL）。不新增表。
+  降级回旧列/旧约束，既有行 weekday/period/subject/note 保留；跨学期同节已并存时
+  回退会与旧 UNIQUE 冲突，需先删重复行。
+- `0029_import_entry_kind`（P8-34 错题入库途径）：`import_batches` 加 `entry_kind TEXT NULL`
+  （'agent'|'manual'；NULL 历史行按 agent 解释），只加列、不新增表、无 CHECK（应用层校验）。
+  降级只删该列，业务数据零变化但途径标记丢失。
+  up/down/up 已实测（`tests/integration/test_migrations.py` 覆盖）。

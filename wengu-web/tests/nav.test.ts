@@ -3,9 +3,9 @@ import test from "node:test";
 
 import { groupNavItems, isNavActive, NAV } from "../src/lib/nav.ts";
 
-test("NAV 共 16 项：10 枚孩子可见 + 6 枚家长专属", () => {
-  assert.equal(NAV.length, 16);
-  assert.equal(NAV.filter((item) => !item.parentOnly).length, 10);
+test("NAV 共 15 项：9 枚孩子可见 + 6 枚家长专属", () => {
+  assert.equal(NAV.length, 15);
+  assert.equal(NAV.filter((item) => !item.parentOnly).length, 9);
   assert.equal(NAV.filter((item) => item.parentOnly).length, 6);
 });
 
@@ -14,8 +14,7 @@ test("导航命名三改 + 家长组两项：label 列表逐字钉死（P8-6）"
     NAV.map((item) => item.label),
     [
       "看板",
-      "错题导入",
-      "错题入库核对",
+      "错题入库",
       "错题本",
       "复习考核",
       "套卷",
@@ -33,17 +32,16 @@ test("导航命名三改 + 家长组两项：label 列表逐字钉死（P8-6）"
   );
 });
 
-test("家长未解锁：只有孩子组 10 枚，家长组整组不渲染", () => {
+test("家长未解锁：只有孩子组 9 枚，家长组整组不渲染", () => {
   const groups = groupNavItems(NAV, false);
   assert.deepEqual(
     groups.map((group) => [group.key, group.title, group.items.length]),
-    [["student", "孩子组", 10]],
+    [["student", "孩子组", 9]],
   );
   assert.deepEqual(
     groups[0].items.map((item) => item.to),
     [
       "/dashboard",
-      "/import",
       "/intake",
       "/mistakes",
       "/review",
@@ -56,12 +54,12 @@ test("家长未解锁：只有孩子组 10 枚，家长组整组不渲染", () =
   );
 });
 
-test("家长已解锁：孩子组 10 枚 + 家长组 6 枚，顺序与原 NAV 一致", () => {
+test("家长已解锁：孩子组 9 枚 + 家长组 6 枚，顺序与原 NAV 一致", () => {
   const groups = groupNavItems(NAV, true);
   assert.deepEqual(
     groups.map((group) => [group.key, group.title, group.items.length]),
     [
-      ["student", "孩子组", 10],
+      ["student", "孩子组", 9],
       ["parent", "家长组", 6],
     ],
   );

@@ -88,6 +88,7 @@ async def ingest_raw_payload(
     *,
     filename: str | None = None,
     allow_bank: bool = False,
+    entry_kind: str = "agent",
 ) -> IngestOutcome:
     """HTTP 导入与目录监听共用的落库核心：校验 → 去重 → batch + 草稿。
 
@@ -122,7 +123,12 @@ async def ingest_raw_payload(
     digest = hashlib.sha256(raw).hexdigest()
     async with session.begin():
         batch, created = await create_import_batch(
-            session, channel, digest, filename=filename, item_count=len(result.drafts)
+            session,
+            channel,
+            digest,
+            filename=filename,
+            item_count=len(result.drafts),
+            entry_kind=entry_kind,
         )
         if created:
             batch.status = "imported" if not result.errors else "partial"

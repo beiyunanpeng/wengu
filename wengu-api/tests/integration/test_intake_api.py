@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -21,6 +21,7 @@ from app.models import (
     Concept,
     GradingResult,
     GradingVersion,
+    ImportBatch,
     IngestionDraft,
     KnowledgeSeed,
     LearningEvent,
@@ -815,3 +816,191 @@ async def test_pending_drafts_filter_by_subject_and_keyword(tmp_path) -> None:
             "/api/imports/drafts", params={"q": "解方程", "status": "promoted"}
         )
         assert promoted_view.json()["total"] == 1
+
+
+async def _post_entry_kind(
+    client: AsyncClient, items: list[dict], *, entry_kind: str | None
+) -> dict:
+    suffix = "" if entry_kind is None else f"?entry_kind={entry_kind}"
+    response = await client.post(
+        f"/api/imports{suffix}",
+        content=json.dumps({"channel": CHANNEL, "items": items}, ensure_ascii=False),
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+@pytest.mark.integration
+async def test_entry_kind_written_filtered_and_validated(tmp_path) -> None:
+    """P8-34：手填=manual、导入=agent；筛选三态 + 非法值 422 + 日期闭区间。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topics(factory)
+    utc_today = datetime.now(UTC).date()
+    async with _client(factory) as client:
+        manual = await _post_entry_kind(
+            client, [_item(problem_text="手填题")], entry_kind="manual"
+        )
+        agent = await _post_entry_kind(
+            client, [_item(problem_text="导入题")], entry_kind=None
+        )
+
+        async with factory() as session:
+            kinds = {
+                row.id: row.entry_kind
+                for row in (
+                    await session.scalars(select(ImportBatch))
+                ).all()
+            }
+        # 存在性：手填批必须落 manual（空集断言无效）
+        assert kinds[manual["batch_id"]] == "manual"
+        assert kinds[agent["batch_id"]] == "agent"
+
+        all_rows = (await client.get("/api/imports/drafts")).json()
+        assert all_rows["total"] == 2
+        assert {row["entry_kind"] for row in all_rows["items"]} == {
+            "agent",
+            "manual",
+        }
+
+        only_manual = (
+            await client.get("/api/imports/drafts", params={"entry_kind": "manual"})
+        ).json()
+        assert only_manual["total"] == 1
+        assert [row["problem_text"] for row in only_manual["items"]] == ["手填题"]
+        assert only_manual["items"][0]["entry_kind"] == "manual"
+
+        only_agent = (
+            await client.get("/api/imports/drafts", params={"entry_kind": "agent"})
+        ).json()
+        assert only_agent["total"] == 1
+        assert [row["problem_text"] for row in only_agent["items"]] == ["导入题"]
+
+        bad = await client.get(
+            "/api/imports/drafts", params={"entry_kind": "other"}
+        )
+        assert bad.status_code == 422, bad.text
+        bad_write = await client.post(
+            "/api/imports?entry_kind=other",
+            content=json.dumps({"channel": CHANNEL, "items": [_item()]}),
+        )
+        assert bad_write.status_code == 422, bad_write.text
+
+        # 时间范围闭区间含当天：今天 → 2；明天起 → 0；昨天止 → 0
+        today_rows = (
+            await client.get(
+                "/api/imports/drafts",
+                params={
+                    "created_from": utc_today.isoformat(),
+                    "created_to": utc_today.isoformat(),
+                },
+            )
+        ).json()
+        assert today_rows["total"] == 2
+        future_rows = (
+            await client.get(
+                "/api/imports/drafts",
+                params={
+                    "created_from": (
+                        utc_today + timedelta(days=1)
+                    ).isoformat()
+                },
+            )
+        ).json()
+        assert future_rows["total"] == 0
+        past_rows = (
+            await client.get(
+                "/api/imports/drafts",
+                params={
+                    "created_to": (
+                        utc_today - timedelta(days=1)
+                    ).isoformat()
+                },
+            )
+        ).json()
+        assert past_rows["total"] == 0
+
+
+@pytest.mark.integration
+async def test_legacy_null_entry_kind_reads_as_agent(tmp_path) -> None:
+    """旧行 entry_kind=NULL 按 agent 解释；manual 筛选不含旧行。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topics(factory)
+    async with factory() as session, session.begin():
+        batch = ImportBatch(
+            channel=CHANNEL,
+            sha256="legacy-null-kind-batch",
+            filename=None,
+            item_count=1,
+            status="imported",
+            created_at=datetime.now(UTC),
+        )
+        session.add(batch)
+        await session.flush()
+        session.add(
+            IngestionDraft(
+                import_batch_id=batch.id,
+                seq=1,
+                normalized_json=json.dumps(
+                    _item(problem_text="历史导入题"), ensure_ascii=False
+                ),
+                has_placeholder=False,
+                is_incomplete=False,
+                status="draft",
+                created_at=datetime.now(UTC),
+            )
+        )
+
+    async with _client(factory) as client:
+        agent = (
+            await client.get("/api/imports/drafts", params={"entry_kind": "agent"})
+        ).json()
+        assert agent["total"] == 1
+        assert agent["items"][0]["problem_text"] == "历史导入题"
+        assert agent["items"][0]["entry_kind"] == "agent"
+        manual = (
+            await client.get("/api/imports/drafts", params={"entry_kind": "manual"})
+        ).json()
+        assert manual["total"] == 0
+
+
+@pytest.mark.integration
+async def test_promote_flow_keeps_manual_batch_and_record(tmp_path) -> None:
+    """闸门红线：确认转正路径不改，草稿记录保留且途径不变。"""
+
+    factory = _migrated(tmp_path)
+    equation_id, _ = await _seed_topics(factory)
+    async with _client(factory) as client:
+        batch = await _post_entry_kind(client, [_item()], entry_kind="manual")
+        drafts = await client.get(f"/api/imports/{batch['batch_id']}/drafts")
+        (draft_id,) = (row["id"] for row in drafts.json()["drafts"])
+
+        confirmed = await client.post(
+            f"/api/imports/drafts/{draft_id}/confirm",
+            json={
+                "primary_topic_id": "cnm_001",
+                "concept_ids": [equation_id],
+                "error_cause": "calculation",
+                "actor": "parent",
+            },
+        )
+        assert confirmed.status_code == 200, confirmed.text
+
+        promoted = (
+            await client.get(
+                "/api/imports/drafts",
+                params={"status": "promoted", "entry_kind": "manual"},
+            )
+        ).json()
+        assert promoted["total"] == 1
+        assert promoted["items"][0]["id"] == draft_id
+        assert promoted["items"][0]["status"] == "promoted"
+        assert promoted["items"][0]["entry_kind"] == "manual"
+
+    async with factory() as session:
+        assert (
+            await session.scalar(
+                select(func.count()).select_from(Mistake)
+            )
+        ) == 1

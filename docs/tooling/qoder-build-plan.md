@@ -7897,3 +7897,24 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 审核方独立复验：20 文件 +970/-63、脏文件=0（.commit-msgs/p819_*.py 未入库）；迁移 0028 down_revision=0027、两趟 recreate（第一趟加列带哨兵 1970-01-01 + drop 旧 UNIQUE/period CHECK + 建 NEW_UNIQUE/date_range/period16；第二趟移除 server_default 对齐模型 DDL，规避 SQLite batch「加带默认列+去默认」复制 SELECT 漏列 NOT NULL 失败）、不新增表（表数仍24）、downgrade 完整；模型/端点与迁移一致（date_start/end、period16、UNIQUE 含 date_start、list date 过滤、copy 两模式 term/week）；复跑后端关键 66 passed（迁移三断言+docs 守卫13+连带+夹具）、ruff 绿、守卫25；前端 174/0、tsc 0；自造换靶禁用 date 过滤→test_term_date_filter_period_natural_order_null_last 红字节还原。
 - 卡面缺陷：必改清单漏预 api/recitations seed-vocab 闸门 + test_review_calendar_api + test_subject_source 夹具三处连带，且基线前端写 167 实为 171，记第 74 次缺陷 §7 第 60 条；合并时误 checkout 70ddca7 -- tests 污染本地工作树已还原（流程失误非卡面缺陷）。
 - 本票含迁移 0028 + 后端改动，部署需 alembic upgrade head（重建 timetable_slots）+ 重启后端 + 重建 bundle；部署前生产库须先备份（AGENTS §8）。生产库 timetable_slots 现 0 行旧 5 列，部署后升为 7 列。
+
+### P8-34 交付补记（2026-12-07，施工方）
+
+- **交付分支** `feat/p8-34-intake-unified-list`，基线 `7cf421b`；**PR→SHA 待审核方推送/合并后回填**。
+- 迁移 0029：`import_batches.entry_kind TEXT NULL`（应用层 Literal 校验，NULL 旧行按 agent），只加列、
+  不新增表（24）、无 CHECK/无 feature flag；head 锚点五处（目录结构/README/STATUS×3）与 seed-vocab
+  闸门同步 0029；`test_migrations` head/表数/up-down-up 同轮。**迁移前生产库备份**：
+  `.backups/p834-wengu-pre0029.db`（3,420,160 字节，
+  sha256 `5c5ee670ca3942718b81c7bbdc78f97e72cef23c6d61fe6492a65599805ea243`）。
+- 写入面：`POST /api/imports?entry_kind=`（Literal 默认 agent）；前端 `importTranscribe` 固定 manual，
+  inbox/粘贴/文件默认 agent；去重命中旧批保留首见途径。
+- 查询面：`list_drafts` entry_kind=manual|agent（agent=agent∪NULL）、created_from/to UTC 日闭区间。
+- 前端：nav 合并「错题入库」、`/import` 重定向 `/intake`、IntakePage 标题/列头/筛选/入口 tab 容器；
+  **tab 内容暂内嵌既有 ImportPage**（避免手填/导入入口在 P8-35 前不可用；P8-35 再拆分）。
+- 卡面与盘上不符（如实报）：`migrations/README.md` 现有条目实际止于 **0026**（卡面写"止于 0028"）；
+  本次补 0027/0028/0029 三条。
+- 实跑：后端全量 **1120**（config 移开→跑→字节还原 sha256 `4e5eafbd…` 一致）；前端 **177/0**；
+  `tsc` 0；`ruff` 全仓绿；守卫 25；presentation sm165→166、sub100→102；nav 16→15。
+- 蕴含靶 1–5 各单独见红后字节还原（sha256 一致）；promote 与 /mistakes 零改动由 diff 证明。
+- DoD 截图（scratch 隔离实例）存工作区外 `.scratch-p834/shots/`。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写。

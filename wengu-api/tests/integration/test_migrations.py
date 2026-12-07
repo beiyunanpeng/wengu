@@ -168,7 +168,7 @@ def test_migrations_upgrade_and_downgrade(tmp_path) -> None:
             head = connection.scalar(text("SELECT version_num FROM alembic_version"))
     finally:
         engine.dispose()
-    assert head == "0028_timetable_term_range"
+    assert head == "0029_import_entry_kind"
 
     command.downgrade(config, "base")
     assert _tables(db_path) - {"alembic_version"} == set()
@@ -2127,7 +2127,7 @@ def test_0028_timetable_term_range_up_down_up(tmp_path) -> None:
     finally:
         engine.dispose()
 
-    command.upgrade(config, "head")
+    command.upgrade(config, "0028_timetable_term_range")
     tables_after = _tables(db_path)
     assert len(tables_after - {"alembic_version"}) == 24  # 不新增表
     engine = create_engine(f"sqlite:///{db_path.as_posix()}")
@@ -2193,7 +2193,7 @@ def test_0028_timetable_term_range_up_down_up(tmp_path) -> None:
     assert "uq_timetable_slots_weekday_period" in ddl
 
     # 再升级可重入
-    command.upgrade(config, "head")
+    command.upgrade(config, "0028_timetable_term_range")
     engine = create_engine(f"sqlite:///{db_path.as_posix()}")
     try:
         with engine.connect() as connection:
@@ -2207,3 +2207,83 @@ def test_0028_timetable_term_range_up_down_up(tmp_path) -> None:
         engine.dispose()
     assert head == "0028_timetable_term_range"
     assert count == 1
+
+
+@pytest.mark.integration
+def test_0029_import_entry_kind_up_down_up(tmp_path) -> None:
+    """P8-34：import_batches 加 entry_kind（只加列，不新增表，表数仍 24）。
+
+    - 升级后列存在；旧行 NULL 保留（查询层按 agent 解释）。
+    - 回退删列、业务行保留；再升级可重入。
+    """
+
+    db_path = tmp_path / "entry-kind.db"
+    config = _alembic_config(db_path)
+
+    command.upgrade(config, "0028_timetable_term_range")
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO import_batches"
+                    " (channel, sha256, filename, item_count, status, created_at)"
+                    " VALUES ('agent_transcribe_v1', 'legacy-batch', NULL, 1,"
+                    " 'imported', CURRENT_TIMESTAMP)"
+                )
+            )
+    finally:
+        engine.dispose()
+
+    command.upgrade(config, "0029_import_entry_kind")
+    tables = _tables(db_path)
+    assert len(tables - {"alembic_version"}) == 24  # 不新增表
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(
+                text("SELECT version_num FROM alembic_version")
+            )
+            columns = {
+                c["name"]
+                for c in inspect(connection).get_columns("import_batches")
+            }
+            kind = connection.scalar(
+                text("SELECT entry_kind FROM import_batches WHERE sha256='legacy-batch'")
+            )
+    finally:
+        engine.dispose()
+    assert head == "0029_import_entry_kind"
+    assert "entry_kind" in columns
+    assert kind is None
+
+    command.downgrade(config, "0028_timetable_term_range")
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(
+                text("SELECT version_num FROM alembic_version")
+            )
+            columns = {
+                c["name"]
+                for c in inspect(connection).get_columns("import_batches")
+            }
+            count = connection.scalar(
+                text("SELECT COUNT(*) FROM import_batches")
+            )
+    finally:
+        engine.dispose()
+    assert head == "0028_timetable_term_range"
+    assert "entry_kind" not in columns
+    assert count == 1  # 业务行保留
+
+    command.upgrade(config, "head")
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(
+                text("SELECT version_num FROM alembic_version")
+            )
+    finally:
+        engine.dispose()
+    assert head == "0029_import_entry_kind"

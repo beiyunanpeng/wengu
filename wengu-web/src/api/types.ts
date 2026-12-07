@@ -378,6 +378,7 @@ export interface IntakeDraft {
   id: number;
   batch_id: number;
   filename: string | null;
+  entry_kind: "agent" | "manual";
   seq: number;
   status: string;
   has_placeholder: boolean;

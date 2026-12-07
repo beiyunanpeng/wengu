@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from typing import Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.judge.normalize import PLACEHOLDER
@@ -78,6 +78,7 @@ class DraftGateError(ValueError):
 class DraftInfo:
     draft: IngestionDraft
     filename: str | None
+    entry_kind: str
     normalized: dict[str, str]
     grading_id: int | None
     mistake_id: int | None
@@ -162,6 +163,9 @@ async def list_drafts(
     status: Literal["draft", "promoted", "all"] = "draft",
     subject: str | None = None,
     q: str | None = None,
+    entry_kind: Literal["agent", "manual"] | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[DraftInfo], int]:
@@ -180,14 +184,34 @@ async def list_drafts(
                 f"%{escaped}%", escape="\\"
             )
         )
+    # P8-34：途径筛选。NULL 旧行按 'agent' 解释；manual 只见手填。
+    if entry_kind == "manual":
+        conditions.append(ImportBatch.entry_kind == "manual")
+    elif entry_kind == "agent":
+        conditions.append(
+            or_(ImportBatch.entry_kind == "agent", ImportBatch.entry_kind.is_(None))
+        )
+    # 时间范围按 UTC 自然日闭区间（含当天整日）。
+    if created_from is not None:
+        conditions.append(
+            IngestionDraft.created_at >= datetime.combine(created_from, time.min)
+        )
+    if created_to is not None:
+        conditions.append(
+            IngestionDraft.created_at
+            < datetime.combine(created_to + timedelta(days=1), time.min)
+        )
     total = (
         await session.execute(
-            select(func.count()).select_from(IngestionDraft).where(*conditions)
+            select(func.count())
+            .select_from(IngestionDraft)
+            .join(ImportBatch, ImportBatch.id == IngestionDraft.import_batch_id)
+            .where(*conditions)
         )
     ).scalar_one()
     rows = (
         await session.execute(
-            select(IngestionDraft, ImportBatch.filename)
+            select(IngestionDraft, ImportBatch.filename, ImportBatch.entry_kind)
             .join(ImportBatch, ImportBatch.id == IngestionDraft.import_batch_id)
             .where(*conditions)
             .order_by(IngestionDraft.id.desc())
@@ -197,7 +221,7 @@ async def list_drafts(
     ).all()
 
     items: list[DraftInfo] = []
-    for draft, filename in rows:
+    for draft, filename, batch_kind in rows:
         normalized = load_normalized(draft.normalized_json)
         grading = await get_by_source(session, SOURCE_INGESTION_DRAFT, draft.id)
         mistake_id: int | None = None
@@ -216,6 +240,7 @@ async def list_drafts(
             DraftInfo(
                 draft=draft,
                 filename=filename,
+                entry_kind="manual" if batch_kind == "manual" else "agent",
                 normalized=normalized,
                 grading_id=grading.id if grading is not None else None,
                 mistake_id=mistake_id,
