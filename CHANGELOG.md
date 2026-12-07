@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-27 U4 申诉改判入口（含后端·零迁移）**（2026-12-07，交付分支 `feat/p8-27-appeal-entry`，基线 `86cc066`；**PR→SHA 锚点待合并后回填**）：
+- **P8-27 U4 申诉改判入口（含后端·零迁移）**（2026-12-07，交付分支 `feat/p8-27-appeal-entry`，基线 `86cc066`；**PR #121 → main `7009b47`**）：
   错题详情新增 `POST /api/mistakes/{mistake_id}/appeal`，复用既有
   `append_user_decision(action="appealed", verdict="wrong")` 追加决策版本 + `grading:{id}:v{n}`
   事实事件，不改判分结论、错题状态、标签与复习排期；已作废错题 409。孩子/家长均可在详情页

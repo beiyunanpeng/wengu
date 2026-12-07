@@ -8104,3 +8104,16 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   DoD 截图（scratch 隔离实例，独立 SQLite/端口，未触在线服务）存工作区外 `.scratch-p827/shots/`。
 - 换靶：「看板 `appealed_gradings` 的 `count(distinct grading_id)` → 普通 count」→ 申诉重复计数两测试同红，
   字节还原后 sha256 一致再跑 GREEN。判分/归一化/掌握度/排期与 `services/grading.py` diff=0。
+
+### P8-27 合并留痕（2026-12-07，审核方）
+
+- **PR #121 → main `7009b47`**（squash；交付提交 `1fe7f35`；基线 `86cc066`；分支合并后已删）。
+- 审核方独立复验（宿主复跑）：diff 面 9 文件 +286/−3；定向后端（test_mistakes_api + test_dashboard_api）**41 passed**；前端 **190/0**、tsc 0、ruff 全绿、docs 守卫 13 passed。
+- 后端红线取证：`services/grading.py`/`review.py`/`judge/`/`migrations`/`requirements.txt` diff=0；`dashboard.py` appealed_gradings 的 `count(distinct grading_id)` 口径**未改**。
+- 申诉端点复用 `append_user_decision(action="appealed", verdict="wrong")`（mistakes.py:435），append-only 只追加版本、不改原判结论/错题状态/标签/排期。
+- 审核方自造换靶（独立于施工方 DISTINCT 靶）：把申诉端点 `verdict="wrong"` 改 `"correct"` → `test_appeal_appends_versions_and_dashboard_counts_distinct` + `test_dashboard_appeal_counts_dedupe_repeated_endpoint_appeals` **2 failed**（破「不改原判结论」不变量），字节还原 diff=0。
+- **门禁裁定**：申诉端点做成孩子可达（actor 默认 student、未挂 require_parent），施工方经决策人直接通道确认、审核方追认（申诉比标签更轻、不翻转判分，风险低）。非卡面缺陷。
+- 残留（可接受）：孩子可重复申诉 appeal_count 随版本增（明确口径），appealed_gradings 与掌握度重算按 grading 最高版本去重不二次累计；未加频率限制（卡片未要求）。
+- CI 三 job 全绿：api 5m6s / web 29s / transcribe 7s（日志实取）。
+- 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- **串行下一票 = P8-28 掌握度归因（待出投单块投单）。**
