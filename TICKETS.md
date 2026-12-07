@@ -6362,3 +6362,63 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - D2 上句→下句映射正确（answer 为待默内容）；prompt/answer 缺一→该条不生成挖空并如实报告（存在性断言：至少一条 passage 出挖空）。
 - D3 自评二档不变、不建错题、不计掌握度红线零碰；默写 item_ids 快照逻辑不回退。
 - D4 CI 后端+前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥1 + 字节还原。
+
+---
+
+### P8-27 详卡 · U4 申诉改判入口（含后端·零迁移；批次 7）
+
+**背景（2026-12-07 复验）**：`appealed` 仅出现在看板计数（dashboard.py:106/231 `appealed_gradings`），**全仓无 API 端点传 `action="appealed"` 调 `append_user_decision`**（机制/枚举/看板计数已在，只缺入口）。§6 铁律「申诉改判不重复计数」。
+
+**任务**：A) 新增错题详情「申诉改判」端点，调既有 `append_user_decision(action="appealed")`（不新建判分逻辑）；B) 错题详情页按钮（孩子/家长可达，挂 require_parent 或既有门禁）；C) 申诉后看板 `appealed_gradings` 计数递增、**不重复计数**（同题多次申诉幂等）。
+
+**必改清单**：`wengu-api/app/api/`（申诉端点落点，实读 mistakes/gradings 路由归属）、`wengu-api/app/services/`（append_user_decision 复用不改）、错题详情前端页 + endpoints/types、`wengu-api/tests/integration/test_*`（申诉幂等 + 不重复计数断言，路径 ls-tree 到文件级）、STATUS 交付区+指针、CHANGELOG、TICKETS、build-plan。零迁移。
+
+**DoD（蕴含/空集/兜底）**：D1 申诉端点写 `appealed` 决策事实、看板 appealed_gradings +1（存在性断言：至少一次申诉后计数>0）；D2 **不重复计数**：同题重复申诉 appealed_gradings 不二次累加（变异「去掉幂等去重」→ 计数翻倍红；兜底：确认 append_user_decision 既有幂等键）；D3 判分/掌握度/排期链路零碰（diff 取证）；D4 CI 全绿 + 换靶 ≥1 + 字节还原。
+
+---
+
+### P8-28 详卡 · U2 掌握度归因（含后端·零迁移；批次 7）
+
+**背景（2026-12-07 复验）**：`_mastery_for`（review.py:383-399）当 `concept_ids` 为空直接 `return 0.0`；已确认 concept 未充分写入事实 → mastery 恒 0.0、间隔只取基础档。§5 事实源纪律：掌握度由 learning_events 确定性重算、不存易变字段。
+
+**任务**：A) 确保核对页/复习确认时**已确认 concept 写入 learning_events 事实**（confirmed_concept_ids 落库，供 `_mastery_for` 取到非空）；B) mastery 不再恒 0.0（无 concept 时仍走基础档，不报错）；C) 整体可重算（不引入易变缓存字段）。
+
+**必改清单**：`wengu-api/app/services/review.py`（_mastery_for 消费侧确认）、写入侧（intake 确认/复习自评落 confirmed_concept_ids 的 service/api，实读落点）、`wengu-api/tests/`（mastery 非 0 + 可重算 + 无 concept 基础档三断言，路径到文件级）、STATUS/CHANGELOG/TICKETS/build-plan。零迁移。
+
+**DoD（蕴含/空集/兜底）**：D1 有已确认 concept 时 mastery 由事件重算非恒 0（存在性断言：构造带 concept 的事件 → mastery>0）；D2 无 concept 走基础档不报错（变异「删 `if not concept_ids: return 0.0` 兜底」→ 空集合 min() 抛 ValueError 红）；D3 整体重算幂等（同事件序列两次算得同值，不存易变字段）；D4 判分/排期算法本身零改（只补 concept 事实写入面）；D5 CI 全绿 + 换靶 ≥1 + 字节还原。
+
+---
+
+### P8-23 详卡 · 日历整天顺延窄版（含后端·零迁移；批次 7）
+
+**背景（2026-12-07 复验）**：D22=C 已确认；日历事件 infra 在（calendar.py `_calendar_day`、schedule.py:310 `list_calendar_events`、backup 含 calendar_events）。本票 = 到期任务/复习「整天顺延」窄版：把当天未完成项整体顺延到次日，**写事件、可重算**（不存易变字段）。
+
+**任务**：A) 顺延操作端点：将指定日到期未完成项写为**新日期的事件**（learning_events 只追加，UNIQUE 幂等防重复顺延）；B) 可整体重算（重放事件得同结果）；C) 窄版范围 = 整天整体顺延，不做逐项/部分顺延（D22=C 口径）。
+
+**必改清单**：`wengu-api/app/services/calendar.py`/`review.py`（顺延写事件落点，实读归属）、`wengu-api/app/api/schedule.py`（顺延端点）、前端日历页顺延按钮 + endpoints/types、`wengu-api/tests/integration/test_*`（顺延幂等 + 可重算 + 不重复计数断言，路径到文件级）、STATUS/CHANGELOG/TICKETS/build-plan。零迁移。
+
+**DoD（蕴含/空集/兜底）**：D1 顺延写事件、次日到期集含被顺延项（存在性断言）；D2 重复顺延同日幂等不双份（变异「去 UNIQUE 幂等键」→ 重复顺延红）；D3 可整体重算（重放同结果、不存易变字段）；D4 排期算法本身零改（只写事件）；D5 CI 全绿 + 换靶 ≥1 + 字节还原。
+
+---
+
+### P8-26 详卡 · 知识点覆盖浏览页 + I4 版本可见（含后端·零迁移；批次 7）
+
+**背景（2026-12-07 复验）**：coverage 枚举在（practice.py:89 ok/thin/gap）；覆盖率分母 = `grade_scope_condition()` 作用域可见集（P8-21 D20=B 同口径）；**无独立浏览页端点**。I4 = 数据版本/上游 commit 展示（seeds/data/_source.json 有 commit_evidence 人工策展键）。
+
+**任务**：A) 知识点覆盖浏览页：学科→年级→册→章 层级浏览，与覆盖率同分母（复用 grade_scope_condition 作用域，禁第二套分母）；B) I4 更新版本可见：展示 seed 数据版本 + 上游 commit（读 _source.json commit_evidence，只读不改）；C) 消费 P8-30 /api/subjects 真源，禁硬编码学科清单。
+
+**必改清单**：`wengu-api/app/api/`（浏览端点落点，实读 seed/knowledge 路由归属）、`wengu-api/app/services/`（复用 grade_scope_condition 不新造分母）、前端新浏览页 + nav + endpoints/types、`wengu-api/tests/`（同分母断言 + 版本展示，路径到文件级）、STATUS/CHANGELOG/TICKETS/build-plan。零迁移。
+
+**DoD（蕴含/空集/兜底）**：D1 浏览页层级正确、分母与覆盖率同源（变异「另造分母」→ 与 P8-21 覆盖率断言不一致红）；D2 I4 版本/commit 只读展示（不改 _source.json 人工策展键，diff 取证）；D3 禁硬编码学科清单（消费 P8-30 真源，变异「写死清单」→ 守卫红）；D4 纯查询页零模型调用（§5）；D5 CI 全绿 + 换靶 ≥1 + 字节还原。
+
+---
+
+### P8-29 详卡 · U12 备份包只读校验 + 恢复步骤 + J1 文案（含后端·零迁移；批次 7）
+
+**背景（2026-12-07 复验）**：backup.py manifest 结构在（MANIFEST_NAME、manifest dict、_add_tree uploads/seeds_local/inbox/config）。本票 = 便宜半：备份包**只读校验**（导出后校验 zip 完整性/manifest 一致，不改动包）+ 恢复步骤链接化 + J1 文案写清「不含 PIN/音频/退役缓存」。**热恢复/加密云备份仍缓做**（不在本票）。
+
+**任务**：A) 备份包只读校验：导出后校验 zip 可打开、manifest head/表数/文件数与实际一致（只读，不重写包）；B) 恢复步骤 UI 链接化（指向文档，不新造恢复逻辑）；C) J1 文案：备份页写清不含 PIN/音频/退役缓存（退役缓存已由 J3 清理）。
+
+**必改清单**：`wengu-api/app/services/backup.py`（只读校验函数，禁改打包排除逻辑）、备份前端页文案 + 校验触发、`wengu-api/tests/integration/test_backup_api.py`（校验一致 + 不含 audio/PIN/退役缓存断言，路径到文件级）、STATUS/CHANGELOG/TICKETS/build-plan。零迁移。**禁**：把 audio/PIN 加进包（P9 红线）、热恢复、加密云备份。
+
+**DoD（蕴含/空集/兜底）**：D1 只读校验对完整包绿、对损坏/不一致包红（变异「篡改 manifest 表数」→ 校验红）；D2 校验为只读、不改包字节（diff 取证导出包字节不变）；D3 J1 文案含「不含 PIN/音频/退役缓存」三要素；D4 打包排除逻辑零改（audio 仍不进包，复用 P8-35 断言）；D5 CI 全绿 + 换靶 ≥1 + 字节还原。
