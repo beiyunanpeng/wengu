@@ -7960,3 +7960,16 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - DoD 截图两张（scratch 隔离实例）：批量 tab 含 v4 提示词/复制成功、家长手填 tab；scratch `data/audio/`
   首启已建空目录。存工作区外 `.scratch-p835/shots/`。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写。
+
+### P8-35 合并留痕（2026-12-07，审核方）
+
+- **PR #117 → main `064fe5a`**（squash；交付分支 `feat/p8-35-import-tabs` 提交 `d207ed1`；基线 `7096ebd` 实取复核；分支合并后已删）。
+- 审核方独立复验（宿主复跑，非采信自报）：改动面 13 文件 +311/−43 吻合；前端 **180/0**、tsc 0、守卫 transcribeHelp 2 passed；后端 `test_backup_api` **8 passed**、ruff 全绿、docs 守卫 13 passed。
+- 后端越界红线取证：`wengu-api/app` diff 仅 `main.py`（audio 首启 mkdir）；`services/ingestion.py`（SUPPORTED_CHANNELS）/`migrations`/`docs/templates`/`transcribe/` diff=0。
+- audio 首启路径复用 `settings.audio_dir`（config.py:68 单一 property，与 dictation_audio 同源，无第二处定义）；P9 红线：备份 `backup.py` 本就不含 audio，施工方加断言「zip namelist 无 audio」保持现状。
+- 手填行为零回归：`handleSubmit`/`importTranscribe`/`submitRaw` 不在 diff，改动纯加 `section?` 条件渲染。
+- 防漂移守卫有牙：锚点提取 + 存在性断言（usage≥50/prompt≥1000/含关键串）+ 逐字 `assert.equal`；审核方自造换靶A 改前端常量 `TRANSCRIBE_PROMPT` 一字 → 守卫红、字节还原 diff=0（独立于施工方模板侧靶，坐实常量侧也有牙）。
+- 卡面缺陷第 77 次登 §7 第 62 条（详卡 D4「纯前端零后端」与本票任务 D audio 首启需改 main.py 互斥；施工方按投单块为准，处理正确）。另记审核方靶B 探针不够对抗（`includes` 子串未判出加后缀），非缺陷。
+- CI 三 job 全绿：api 6m45s / web 28s / transcribe 8s（日志实取）。
+- 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- **第 5 批 P8-34/P8-35 收官。下一批 = 第 6 批（背诵分科 tab + P8-16），出卡前先给决策人过票组草案。**
