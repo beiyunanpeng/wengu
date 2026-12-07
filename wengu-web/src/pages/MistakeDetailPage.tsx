@@ -21,6 +21,7 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/client";
 import {
+  appealMistake,
   createConcept,
   deleteMistakeImage,
   getMistake,
@@ -68,6 +69,8 @@ export default function MistakeDetailPage() {
   const [saving, setSaving] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
   const [voidReason, setVoidReason] = useState("");
+  const [appealOpen, setAppealOpen] = useState(false);
+  const [appealReason, setAppealReason] = useState("");
   const [statusBusy, setStatusBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -444,6 +447,30 @@ export default function MistakeDetailPage() {
     }
   }
 
+  async function handleAppeal() {
+    if (!detail || statusBusy) {
+      return;
+    }
+    setStatusBusy(true);
+    setActionError(null);
+    setMessage(null);
+    try {
+      applyDetail(
+        await appealMistake(detail.id, {
+          actor: parentUnlocked ? "parent" : "student",
+          reason: appealReason.trim() || "申请改判",
+        }),
+      );
+      setAppealOpen(false);
+      setAppealReason("");
+      setMessage("已提交申诉：结论与复习排期不变，家长看板按题去重计数");
+    } catch (cause) {
+      setActionError(errorMessage(cause));
+    } finally {
+      setStatusBusy(false);
+    }
+  }
+
   function adoptSuggestion() {
     if (!detail) {
       return;
@@ -539,6 +566,11 @@ export default function MistakeDetailPage() {
           </Badge>
         </Group>
         <Group gap="xs">
+          {detail.status === "active" && (
+            <Button variant="light" onClick={() => setAppealOpen(true)}>
+              申诉改判
+            </Button>
+          )}
           {parentUnlocked ? (
             detail.status === "active" ? (
               <Button
@@ -1021,6 +1053,35 @@ export default function MistakeDetailPage() {
               loading={statusBusy}
             >
               确认作废
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={appealOpen}
+        onClose={() => setAppealOpen(false)}
+        title="申诉改判"
+      >
+        <Stack gap="sm">
+          <Text>
+            申诉只追加一条决策事实，不会立即改判，也不改错题标签、掌握度与复习排期；家长看板按题去重计数。
+          </Text>
+          <Textarea
+            label="申诉理由（可选）"
+            value={appealReason}
+            maxLength={200}
+            autosize
+            minRows={2}
+            onChange={(event) => setAppealReason(event.currentTarget.value)}
+            placeholder="例如：标准答案有误，孩子这一步其实是对的"
+          />
+          <Group justify="flex-end">
+            <Button variant="subtle" onClick={() => setAppealOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={() => void handleAppeal()} loading={statusBusy}>
+              提交申诉
             </Button>
           </Group>
         </Stack>

@@ -206,6 +206,17 @@ export function unvoidMistake(
   );
 }
 
+export function appealMistake(
+  mistakeId: number,
+  payload: { actor?: "student" | "parent"; reason?: string } = {},
+): Promise<MistakeDetail> {
+  return requestJson<MistakeDetail>(
+    `/api/mistakes/${mistakeId}/appeal`,
+    "POST",
+    payload,
+  );
+}
+
 export function uploadMistakeImage(
   mistakeId: number,
   file: File,

@@ -9,6 +9,14 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-27 U4 申诉改判入口（含后端·零迁移）**（2026-12-07，交付分支 `feat/p8-27-appeal-entry`，基线 `86cc066`；**PR→SHA 锚点待合并后回填**）：
+  错题详情新增 `POST /api/mistakes/{mistake_id}/appeal`，复用既有
+  `append_user_decision(action="appealed", verdict="wrong")` 追加决策版本 + `grading:{id}:v{n}`
+  事实事件，不改判分结论、错题状态、标签与复习排期；已作废错题 409。孩子/家长均可在详情页
+  「申诉改判」按钮提交理由；看板 `appeal_count` 记版本数、`appealed_gradings` 按 grading DISTINCT，
+  同题重复申诉不二次累加。验证：后端全量 **1130**（+2）、前端 **190/0**、`tsc` 0、`ruff` 绿、守卫 25；
+  换靶 DISTINCT→普通 count 两测试同红后字节还原；judge/append_user_decision/掌握度/排期 diff=0。
+
 - **P8-38 语文挖空默写（前端打印链·零后端·零迁移）**（2026-12-07，交付分支 `feat/p8-38-chinese-cloze-dictation`，基线 `ed0480c` rebase 至 `a5b36d6`；**PR #120 → main `6f66e50`**）：
   `kind=passage` 默写卷出挖空版——打印模板 `buildPrintRows` 增 kind/cloze/clozeMissing，仅 passage 且上句非空时印「上句 + 加高留空行」默下句，非 passage 保持原默写形态；挂音频听写卷仍不出 prompt/挖空（定案⑥）。**定案⑤红线守住**：SheetItem/孩子可达 API/打印 HTML 无 answer（源码守卫 `assert print.includes(".answer")==false`），缺上句的 passage 不出挖空并卷尾如实报告。纯前端、后端改动=0、零迁移。施工方自检发现并修复新增静态断言初版把 `\b` 误写成退格控制符导致恒绿、改为字面 `.includes(".answer")` 复验有牙。
 

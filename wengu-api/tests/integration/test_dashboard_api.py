@@ -785,3 +785,45 @@ async def test_error_cause_distribution_reclassification_changes_counts(tmp_path
         assert sum(item["count"] for item in payload["error_cause_distribution"]) == sum(
             item["active"] for item in payload["subjects"]
         ) == 1
+
+
+@pytest.mark.integration
+async def test_dashboard_appeal_counts_dedupe_repeated_endpoint_appeals(
+    tmp_path,
+) -> None:
+    """P8-27：看板申诉数来自端点追加事实；同题重复申诉只按 grading 计一次。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory, topic_id="cnm_test_equation", name="一元一次方程")
+
+    async with _client(factory) as client:
+        body = await _create_mistake(
+            client,
+            primary_topic_id="cnm_test_equation",
+            problem_text="解方程 2x=4",
+        )
+        mistake_id = body["mistake_id"]
+
+        empty = (await client.get("/api/dashboard")).json()["governance"]
+        assert empty["appeal_count"] == 0
+        assert empty["appealed_gradings"] == 0
+
+        first = await client.post(
+            f"/api/mistakes/{mistake_id}/appeal",
+            json={"actor": "student", "reason": "复核"},
+        )
+        assert first.status_code == 200, first.text
+        after_one = (await client.get("/api/dashboard")).json()["governance"]
+        assert after_one["appeal_count"] == 1
+        assert after_one["appealed_gradings"] == 1
+        second = await client.post(
+            f"/api/mistakes/{mistake_id}/appeal",
+            json={"actor": "parent", "reason": "再次复核"},
+        )
+        assert second.status_code == 200, second.text
+
+        governance = (await client.get("/api/dashboard")).json()["governance"]
+        assert governance["appeal_count"] == 2
+        assert governance["appealed_gradings"] == 1
+        assert first.json()["id"] == second.json()["id"] == mistake_id
+        assert second.json()["status"] == "active"
