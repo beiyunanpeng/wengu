@@ -91,6 +91,8 @@ class ItemView(BaseModel):
     prompt: str
     answer: str | None
     unit: str | None
+    kind: str | None
+    context: str | None
     status: ItemStatus
     created_by: str
     created_at: datetime
@@ -106,12 +108,16 @@ class CreateItemRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=500)
     answer: str | None = Field(default=None, max_length=2000)
     unit: str | None = Field(default=None, max_length=80)
+    kind: Literal["word", "phrase", "passage", "formula", "concept"] | None = None
+    context: str | None = Field(default=None, max_length=500)
 
 
 class UpdateItemRequest(BaseModel):
     prompt: str | None = Field(default=None, max_length=500)
     answer: str | None = Field(default=None, max_length=2000)
     unit: str | None = Field(default=None, max_length=80)
+    kind: Literal["word", "phrase", "passage", "formula", "concept"] | None = None
+    context: str | None = Field(default=None, max_length=500)
     status: ItemStatus | None = None
 
 
@@ -175,6 +181,7 @@ class SheetItemView(BaseModel):
     item_id: int
     prompt: str
     unit: str | None
+    kind: str | None
     status: ItemStatus
 
 
@@ -330,6 +337,8 @@ def _item_view(item: RecitationItem) -> ItemView:
         prompt=item.prompt,
         answer=item.answer,
         unit=item.unit,
+        kind=item.kind,
+        context=item.context,
         status=item.status,
         created_by=item.created_by,
         created_at=item.created_at,
@@ -373,6 +382,7 @@ def _sheet_detail_response(detail: SheetDetail) -> SheetDetailResponse:
                 item_id=item.item_id,
                 prompt=item.prompt,
                 unit=item.unit,
+                kind=item.kind,
                 status=item.status,
             )
             for item in detail.items
@@ -862,8 +872,8 @@ async def seed_recitation_vocab(
             text("SELECT version_num FROM alembic_version")
         )
     await session.rollback()
-    # 与迁移 head 同步：加新迁移时本闸必须前移（P8-34 起 0029_import_entry_kind）。
-    if revision != "0029_import_entry_kind":
+    # 与迁移 head 同步：加新迁移时本闸必须前移（P8-36 起 0030_recitation_kind_context）。
+    if revision != "0030_recitation_kind_context":
         raise HTTPException(
             status_code=409,
             detail={
@@ -914,6 +924,8 @@ async def create_recitation(
                 prompt=payload.prompt,
                 answer=payload.answer,
                 unit=payload.unit,
+                kind=payload.kind,
+                context=payload.context,
                 created_by="parent",
             )
         except RecitationDuplicate as exc:
@@ -946,6 +958,8 @@ async def patch_recitation(
                 prompt=payload.prompt,
                 answer=payload.answer,
                 unit=payload.unit,
+                kind=payload.kind,
+                context=payload.context,
                 status=payload.status,
             )
         except RecitationNotFound as exc:

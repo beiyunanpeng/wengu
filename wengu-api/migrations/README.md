@@ -49,3 +49,8 @@
   （'agent'|'manual'；NULL 历史行按 agent 解释），只加列、不新增表、无 CHECK（应用层校验）。
   降级只删该列，业务数据零变化但途径标记丢失。
   up/down/up 已实测（`tests/integration/test_migrations.py` 覆盖）。
+- `0030_recitation_kind_context`（P8-36 背诵分科形态）：`recitation_items` 加
+  `kind TEXT NULL`（word/phrase/passage/formula/concept，应用层白名单校验；NULL=未分类，
+  旧行不回填）与 `context TEXT NULL`（可选例句，纯展示）。只加列、不新增表、无 CHECK。
+  降级只删两列，条目与复习事实零变化，但形态/例句标记丢失。
+  up/down/up 已实测（`tests/integration/test_migrations.py` 覆盖）。

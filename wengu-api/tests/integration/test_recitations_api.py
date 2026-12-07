@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -594,3 +594,75 @@ async def test_due_queue_orders_by_unit_natural_order_null_last(tmp_path) -> Non
         "Unit 10",
         None,
     ]
+
+
+@pytest.mark.integration
+async def test_kind_and_context_validation_and_legacy_null(tmp_path) -> None:
+    """P8-36：五值 kind + context 入库/视图/更新；非法 422；NULL 旧行不丢。"""
+
+    factory = _migrated(tmp_path)
+    async with _client(factory) as client:
+        created = await client.post(
+            "/api/recitations",
+            json={
+                "subject": "英语",
+                "prompt": "abandon",
+                "answer": "放弃",
+                "kind": "word",
+                "context": "Never abandon hope.",
+            },
+        )
+        assert created.status_code == 200, created.text
+        body = created.json()
+        assert body["kind"] == "word"
+        assert body["context"] == "Never abandon hope."
+
+        for kind in ("phrase", "passage", "formula", "concept"):
+            response = await client.post(
+                "/api/recitations",
+                json={
+                    "subject": "英语",
+                    "prompt": f"item-{kind}",
+                    "kind": kind,
+                },
+            )
+            assert response.status_code == 200, (kind, response.text)
+            assert response.json()["kind"] == kind
+
+        bad = await client.post(
+            "/api/recitations",
+            json={"subject": "英语", "prompt": "bad-kind", "kind": "poem"},
+        )
+        assert bad.status_code == 422, bad.text
+
+        patched = await client.patch(
+            f"/api/recitations/{body['id']}",
+            json={"kind": "phrase", "context": "改例句"},
+        )
+        assert patched.status_code == 200, patched.text
+        assert patched.json()["kind"] == "phrase"
+        assert patched.json()["context"] == "改例句"
+        bad_patch = await client.patch(
+            f"/api/recitations/{body['id']}", json={"kind": "poem"}
+        )
+        assert bad_patch.status_code == 422, bad_patch.text
+
+        # NULL 旧行：列表与到期队列都保留，kind=None（未分类）
+        async with factory() as session, session.begin():
+            session.add(
+                RecitationItem(
+                    subject="英语",
+                    prompt="legacy-null-kind",
+                    answer="旧词",
+                    status="active",
+                    created_by="parent",
+                    created_at=datetime.now(UTC),
+                )
+            )
+        listing = await client.get("/api/recitations")
+        rows = {row["prompt"]: row for row in listing.json()["items"]}
+        assert "legacy-null-kind" in rows
+        assert rows["legacy-null-kind"]["kind"] is None
+        # due_total 不被日上限截断：6 条都到期（NULL 行不因分科/形态被丢）
+        due = await client.get(f"/api/recitations/due?today={BASE.isoformat()}")
+        assert due.json()["due_total"] == 6

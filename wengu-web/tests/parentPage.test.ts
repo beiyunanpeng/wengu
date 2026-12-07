@@ -51,10 +51,13 @@ test("迁入后列表规范（P8-12 随迁）：PAGE_SIZE=20 + Pagination + 学�
   assert.ok(src.includes("limit: PAGE_SIZE,"));
   assert.ok(src.includes("setItemsOffset((page - 1) * PAGE_SIZE)"));
   assert.ok(src.includes("const subjects = useSubjects();"));
+  // P8-36：条目表改学科 tab（Tabs 由 useSubjects 派生），默写卷区仍一个 Select。
+  assert.ok(src.includes("<Tabs"), "条目表必须按学科分 tab");
+  assert.ok(src.includes("subjects.map((name) => ("), "tab 必须由 useSubjects 派生");
   assert.equal(
     (src.match(/data={subjects\.map\(/g) ?? []).length,
-    2,
-    "条目表与默写卷区两处筛选必须都从 useSubjects 派生",
+    1,
+    "默写卷区学科筛选仍从 useSubjects 派生",
   );
   // sheets 学科贯通
   assert.ok(src.includes("sheetsSubject ?? undefined"));
@@ -96,4 +99,17 @@ test("P8-30：ParentPage 导入学科改吃 API 派生标记（无硬编码）",
   assert.ok(src.includes('useEligibleSubjects("vocab_import")'));
   assert.ok(src.includes("data={importSubjects}"));
   assert.ok(!/const IMPORT_SUBJECTS = /.test(src));
+});
+
+
+test("P8-36：背诵维护 kind/context 透传 + 形态列", () => {
+  const src = read("src/pages/ParentPage.tsx");
+  assert.ok(src.includes("KIND_OPTIONS"));
+  assert.ok(src.includes("setItemKind"));
+  assert.ok(src.includes("setItemContext"));
+  assert.ok(src.includes("kind: itemKind,"));
+  assert.ok(src.includes("context: itemContext.trim() || null,"));
+  assert.ok(src.includes("<Table.Th>形态</Table.Th>"));
+  assert.ok(src.includes('label="形态（可选）"'));
+  assert.ok(src.includes('label="例句 / 上下文（可选）"'));
 });

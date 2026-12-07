@@ -6,8 +6,8 @@ import {
   Group,
   Loader,
   Progress,
-  Select,
   Stack,
+  Tabs,
   Text,
   Title,
 } from "@mantine/core";
@@ -30,6 +30,14 @@ import VocabCard from "../components/VocabCard";
 import { toISODate } from "../lib/dates";
 import { useSubjects } from "../lib/useSubjects";
 import { collectPagePrompts } from "../lib/vocabCard";
+
+const KIND_LABELS: Record<string, string> = {
+  word: "单词",
+  phrase: "短语",
+  passage: "背诵段",
+  formula: "公式",
+  concept: "概念",
+};
 
 // 孩子页只做今日复习自评；条目维护/导入/组卷/回录已整体移至家长区（P8-13）。
 // A 形态护栏：到期复习保持卡片流 + 「记得 / 没记住」，不得表格化。
@@ -179,17 +187,20 @@ export default function RecitationsPage() {
             </Stack>
           </Card>
 
-          <Group align="flex-end" gap="sm" wrap="wrap">
-            <Select
-              label="按学科筛选"
-              data={subjects.map((name) => ({ value: name, label: name }))}
-              value={dueSubject}
-              onChange={setDueSubject}
-              clearable
-              placeholder="全部学科"
-              w={160}
-            />
-          </Group>
+          {/* P8-36：分科 tab（全部 + 各学科）；纯筛选，goal/上限仍全局。 */}
+          <Tabs
+            value={dueSubject ?? "all"}
+            onChange={(value) => setDueSubject(value === "all" ? null : value)}
+          >
+            <Tabs.List>
+              <Tabs.Tab value="all">全部</Tabs.Tab>
+              {subjects.map((name) => (
+                <Tabs.Tab key={name} value={name}>
+                  {name}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </Tabs>
 
           {due?.items.map((entry: RecitationDueItem) => {
             const shown = revealed[entry.item.id] ?? false;
@@ -200,6 +211,11 @@ export default function RecitationsPage() {
                   <Group justify="space-between" align="flex-start" wrap="wrap">
                     <Group gap="xs" wrap="wrap">
                       <Badge variant="light">{entry.item.subject}</Badge>
+                      {entry.item.kind && (
+                        <Badge color="blue" variant="outline">
+                          {KIND_LABELS[entry.item.kind] ?? entry.item.kind}
+                        </Badge>
+                      )}
                       {entry.item.unit && (
                         <Badge color="gray" variant="light">
                           {entry.item.unit}
@@ -218,6 +234,11 @@ export default function RecitationsPage() {
                   <Text size="lg" fw={600} style={{ whiteSpace: "pre-wrap" }}>
                     {entry.item.prompt}
                   </Text>
+                  {entry.item.context && (
+                    <Text size="sm" c="dimmed" style={{ whiteSpace: "pre-wrap" }}>
+                      例句：{entry.item.context}
+                    </Text>
+                  )}
                   {entry.item.answer && (
                     <Group gap="xs" align="center" wrap="wrap">
                       <Button
@@ -230,7 +251,13 @@ export default function RecitationsPage() {
                           }))
                         }
                       >
-                        {shown ? "收起答案" : "看答案"}
+                        {shown
+                          ? "收起答案"
+                          : entry.item.kind === "formula"
+                            ? "看公式"
+                            : entry.item.kind === "concept"
+                              ? "看定义"
+                              : "看答案"}
                       </Button>
                       {shown && (
                         <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>

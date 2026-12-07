@@ -168,7 +168,7 @@ def test_migrations_upgrade_and_downgrade(tmp_path) -> None:
             head = connection.scalar(text("SELECT version_num FROM alembic_version"))
     finally:
         engine.dispose()
-    assert head == "0029_import_entry_kind"
+    assert head == "0030_recitation_kind_context"
 
     command.downgrade(config, "base")
     assert _tables(db_path) - {"alembic_version"} == set()
@@ -1069,6 +1069,8 @@ def test_p3_3a_recitation_tables_up_down_up(tmp_path) -> None:
             "created_by": False,
             "created_at": False,
             "source": False,
+            "kind": True,
+            "context": True,
         }
         assert review_columns == {
             "id": False,
@@ -1362,8 +1364,12 @@ def test_p6_2_recitation_source_up_down_up(tmp_path) -> None:
     after = _master_ddl(db_path, involved)
     after_canon = _canonical_table_ddl(after["table:recitation_items"])
     assert after_canon[0] == before_canon[0]
-    assert after_canon[1][:-1] == before_canon[1]
-    assert after_canon[1][-1] == "source TEXT DEFAULT 'manual' NOT NULL"
+    assert after_canon[1][:-3] == before_canon[1]
+    assert after_canon[1][-3:] == (
+        "source TEXT DEFAULT 'manual' NOT NULL",
+        "kind TEXT",
+        "context TEXT",
+    )
     assert set(after_canon[2]) == set(before_canon[2]) | {
         "CONSTRAINT ck_recitation_items_source CHECK (source IN ('seed','manual','candidate'))"
     }
@@ -2277,7 +2283,7 @@ def test_0029_import_entry_kind_up_down_up(tmp_path) -> None:
     assert "entry_kind" not in columns
     assert count == 1  # 业务行保留
 
-    command.upgrade(config, "head")
+    command.upgrade(config, "0029_import_entry_kind")
     engine = create_engine(f"sqlite:///{db_path.as_posix()}")
     try:
         with engine.connect() as connection:
@@ -2287,3 +2293,65 @@ def test_0029_import_entry_kind_up_down_up(tmp_path) -> None:
     finally:
         engine.dispose()
     assert head == "0029_import_entry_kind"
+
+
+@pytest.mark.integration
+def test_0030_recitation_kind_context_up_down_up(tmp_path) -> None:
+    """P8-36：recitation_items 加 kind/context（只加列，表数仍 24）。"""
+
+    db_path = tmp_path / "recitation-kind.db"
+    config = _alembic_config(db_path)
+
+    command.upgrade(config, "0029_import_entry_kind")
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO recitation_items"
+                    " (subject, prompt, status, created_by, created_at, source)"
+                    " VALUES ('英语', 'legacy-word', 'active', 'parent',"
+                    " CURRENT_TIMESTAMP, 'manual')"
+                )
+            )
+    finally:
+        engine.dispose()
+
+    command.upgrade(config, "0030_recitation_kind_context")
+    tables = _tables(db_path)
+    assert len(tables - {"alembic_version"}) == 24
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(text("SELECT version_num FROM alembic_version"))
+            columns = {
+                c["name"]
+                for c in inspect(connection).get_columns("recitation_items")
+            }
+            row = connection.execute(
+                text(
+                    "SELECT kind, context FROM recitation_items"
+                    " WHERE prompt='legacy-word'"
+                )
+            ).one()
+    finally:
+        engine.dispose()
+    assert head == "0030_recitation_kind_context"
+    assert {"kind", "context"} <= columns
+    assert row == (None, None)
+
+    command.downgrade(config, "0029_import_entry_kind")
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            columns = {
+                c["name"]
+                for c in inspect(connection).get_columns("recitation_items")
+            }
+            count = connection.scalar(text("SELECT COUNT(*) FROM recitation_items"))
+    finally:
+        engine.dispose()
+    assert "kind" not in columns and "context" not in columns
+    assert count == 1
+
+    command.upgrade(config, "head")

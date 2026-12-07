@@ -121,6 +121,7 @@ def test_sheet_projection_and_schemas_have_no_answer_field() -> None:
         "item_id",
         "prompt",
         "unit",
+        "kind",
         "status",
     }
     for schema in (

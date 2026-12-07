@@ -1074,3 +1074,54 @@ async def test_sheet_list_filters_by_subject(tmp_path) -> None:
         assert [s["id"] for s in recorded_english.json()["items"]] == [
             english_sheet["sheet"]["id"]
         ]
+
+
+@pytest.mark.integration
+async def test_formula_and_concept_items_can_be_dictated(tmp_path) -> None:
+    """P8-36 Q4：数理化 formula/concept 都可入默写卷（同科一张卷、投影带 kind）。"""
+
+    factory = _migrated(tmp_path)
+    async with factory() as session, session.begin():
+        session.add(
+            KnowledgeSeed(
+                id="p836_phys", subject="物理", name="物理", unaudited=True
+            )
+        )
+    async with _client(factory) as client:
+        formula = await client.post(
+            "/api/recitations",
+            json={
+                "subject": "物理",
+                "prompt": "牛顿第二定律的用途",
+                "answer": "F=ma",
+                "unit": None,
+                "kind": "formula",
+                "context": "已知质量与加速度求合外力",
+            },
+        )
+        concept = await client.post(
+            "/api/recitations",
+            json={
+                "subject": "物理",
+                "prompt": "惯性",
+                "answer": "物体保持原有运动状态的性质",
+                "unit": None,
+                "kind": "concept",
+            },
+        )
+        assert formula.status_code == 200, formula.text
+        assert concept.status_code == 200, concept.text
+
+        sheet = await _sheet(
+            client, [formula.json()["id"], concept.json()["id"]]
+        )
+        assert [item["kind"] for item in sheet["items"]] == [
+            "formula",
+            "concept",
+        ]
+        assert [item["prompt"] for item in sheet["items"]] == [
+            "牛顿第二定律的用途",
+            "惯性",
+        ]
+        # 卷面投影仍不含 answer
+        assert all("answer" not in item for item in sheet["items"])

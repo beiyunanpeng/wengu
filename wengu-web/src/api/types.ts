@@ -768,6 +768,7 @@ export interface DashboardResponse {
 }
 
 export type RecitationStatus = "active" | "retired";
+export type RecitationKind = "word" | "phrase" | "passage" | "formula" | "concept";
 export type RecitationVerdict = "remembered" | "forgot";
 
 export interface PaperItem {
@@ -819,6 +820,8 @@ export interface RecitationItem {
   prompt: string;
   answer: string | null;
   unit: string | null;
+  kind: RecitationKind | null;
+  context: string | null;
   status: RecitationStatus;
   created_by: string;
   created_at: string;

@@ -48,6 +48,11 @@ VERDICTS = (VERDICT_REMEMBERED, VERDICT_FORGOT)
 
 MAX_LIST_LIMIT = 200
 
+# P8-36：分科形态白名单（NULL = 未分类/旧行）。非法值一律 422。
+ITEM_KINDS = ("word", "phrase", "passage", "formula", "concept")
+MAX_CONTEXT = 500
+
+
 # P3-3c：候选词只从 active 英语错题的当前版本题面里抽；候选是现算视图，不落表。
 CANDIDATE_SUBJECT = "英语"
 MAX_CANDIDATES = 50
@@ -337,6 +342,24 @@ async def _reviews_for(
     )
 
 
+def _clean_kind(kind: str | None) -> str | None:
+    if kind is None:
+        return None
+    value = kind.strip() if isinstance(kind, str) else ""
+    if value not in ITEM_KINDS:
+        raise RecitationInvalid(f"kind 只能是 {ITEM_KINDS} 或留空")
+    return value
+
+
+def _clean_context(context: str | None) -> str | None:
+    if not isinstance(context, str):
+        return None
+    value = context.strip()
+    if len(value) > MAX_CONTEXT:
+        raise RecitationInvalid(f"context 最多 {MAX_CONTEXT} 字")
+    return value or None
+
+
 async def create_item(
     session: AsyncSession,
     *,
@@ -344,6 +367,8 @@ async def create_item(
     prompt: str,
     answer: str | None = None,
     unit: str | None = None,
+    kind: str | None = None,
+    context: str | None = None,
     created_by: str = "parent",
     source: str = "manual",
     now: datetime | None = None,
@@ -354,6 +379,8 @@ async def create_item(
     prompt = _normalize_text(prompt, "prompt")
     cleaned_answer = answer.strip() if isinstance(answer, str) else None
     cleaned_unit = unit.strip() if isinstance(unit, str) else None
+    cleaned_kind = _clean_kind(kind)
+    cleaned_context = _clean_context(context)
     existing = (
         await session.execute(
             select(RecitationItem.id).where(
@@ -370,6 +397,8 @@ async def create_item(
         prompt=prompt,
         answer=cleaned_answer or None,
         unit=cleaned_unit or None,
+        kind=cleaned_kind,
+        context=cleaned_context,
         status=ITEM_ACTIVE,
         created_by=created_by,
         created_at=now or datetime.now(UTC),
@@ -391,6 +420,8 @@ async def update_item(
     prompt: str | None = None,
     answer: str | None = None,
     unit: str | None = None,
+    kind: str | None = None,
+    context: str | None = None,
     status: str | None = None,
 ) -> RecitationItem:
     item = await _get_item(session, item_id)
@@ -413,6 +444,10 @@ async def update_item(
         item.answer = answer.strip() or None
     if unit is not None:
         item.unit = unit.strip() or None
+    if kind is not None:
+        item.kind = _clean_kind(kind)
+    if context is not None:
+        item.context = _clean_context(context)
     if status is not None:
         item.status = status
     try:

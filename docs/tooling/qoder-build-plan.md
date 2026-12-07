@@ -7984,3 +7984,24 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单】models/recitation.py、migrations/0030（+README.md 补 0030 条目，实读现状止于 0029）、services/recitation.py、api/recitations.py（视图 + :866 闸门前移）、tests/integration/test_recitations_api.py + test_dictation*.py + test_migrations.py、tests/unit/test_docs_current_state.py（自派生 head 须绿）、前端 RecitationsPage.tsx/ParentPage.tsx/dictation 打印、api/types.ts/endpoints.ts、`wengu-web/tests/recitationPage.test.ts`/`parentPage.test.ts`（**路径 ls-tree 到目录级确认，第 73 次教训**）、presentation.test.ts 机械连带、docs/STATUS.md（head 锚点四处 + 交付区 + 指针句）、目录结构.md:98、wengu-api/README.md:22、CHANGELOG、TICKETS、build-plan。明确不改：自评二档/rung 阶梯/判分/排期链路、背诵维护家长区归属、dictation item_ids 快照逻辑、SUPPORTED_CHANNELS/转录契约。
 【禁止】新增表（表数仍 24）；加 feature flag/回填语义（"不用考虑老家庭"）；漏 head 锚点五处+闸门（第 73/74 次教训）；漏 test_migrations head/up-down-up 断言（第 28 次教训）；动自评二档或判分/排期；把背诵维护搬回孩子页；迁移漏回退说明；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-36-recitation-kind-tabs origin/main`；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。P8-37/38 依赖本票，勿并行抢改 recitation 模型。
+
+### P8-36 交付补记（2026-12-07，施工方）
+
+- **交付分支** `feat/p8-36-recitation-kind-tabs`，基线 `5316938`（含 P8-36 投单块；STATUS 指针原写
+  `d45845a`，以盘上投单提交为准）；**PR→SHA 待审核方推送/合并后回填**。
+- 迁移 0030 只加 `kind`/`context` 两列（应用层白名单，无 CHECK），表数仍 24；模型列序放在最后以对齐
+  SQLite ADD COLUMN 物理顺序（既有 DDL 守卫比对）；head 锚点五处 + seed-vocab 闸门同步 0030；
+  README 补 0030（现状止于 0029 实读成立）。**迁移前生产库备份** `.backups/p836-wengu-pre0030.db`
+  （3,420,160 字节，sha256 `18701cbd3238623cd021f7f00fbcdcc39692de0a28c9b1aa44317184f4af39cb`）。
+- 服务/API：create/update 透传 kind/context；`_clean_kind` 白名单（API Literal 上游同口径，双闸）；
+  ItemView/SheetItemView 增字段；默写投影带 kind。
+- 前端：到期复习与家长维护改为学科分 tab（全部 + useSubjects 各科）；kind 徽标与公式/概念按钮文案；
+  例句展示；维护表单加「形态」「例句」。自评二档/rung/判分/排期/错题链路零改动。
+- 卡面与盘上：卡面写 `recitationPage.test.ts`，盘上为 `recitationsPage.test.ts`（按盘上更新）；
+  其余实测前提成立。
+- 实跑：后端全量 **1124**（config 移开→跑→字节还原 sha256 `4e5eafbd…` 一致）；前端 **182/0**；
+  `tsc` 0；`ruff` 全仓绿；守卫 25；presentation sm168→169、sub102→103。
+- 蕴含靶 1（kind 双闸删除）/2（NULL 行丢弃）/3（formula/concept 排除默写）/4（head 锚点漏同步）
+  各单独见红后字节还原（sha256 一致）。
+- DoD 截图（scratch 隔离实例）存工作区外 `.scratch-p836/shots/`。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写。
