@@ -6392,6 +6392,8 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-39 详卡 · U2-A 上游考点/概念关联引导（含后端·零迁移；批次 7 后续；决策人 2026-12-08 定三口径）
 
+- **状态**：**已交付待审**（2026-12-08 施工；交付分支 `feat/p8-39-topic-required-guidance`、基线 `2e08ff6`；**PR→SHA 锚点待合并后回填**。实跑：后端全量 1131、前端 191/0、tsc 0、ruff 绿、守卫 25；新确认无主考点 422 topic_required，概念默认预选可清空，列仍 nullable、老数据留空、零迁移；换靶删闸红字节还原；7 个既有测试夹具适配 legacy NULL。投单块见 `docs/tooling/qoder-build-plan.md`，交付补记见该文件末尾追加段）。
+
 **背景（2026-12-08 复验）**：mastery 脱离恒 0.0 的前提是错题挂主考点+细概念。现状——`intake.py:96` `primary_topic_id: str|None` **可空**、`models/mistakes.py:41` primary_topic_id **nullable**、IntakePage `topicId` 默认取 `draft.suggestion.topic_id`（:84，有建议才填）、`conceptIds` 默认 **空**（:87）。生产 0 错题挂考点 → mastery 全 0.0。
 
 **决策人三口径（2026-12-08）**：① 主考点**强制必填**（转正/录入门禁）；② 细概念**默认预选引导**（选定考点后自动带出建议概念、家长可增减）；③ 无考点老数据**留空不管**（现均测试数据，不做批量补挂、不做 DB 约束回填）。

@@ -148,8 +148,11 @@ async def _confirm_wrong(
     drafts = await client.get(f"/api/imports/{batch_id}/drafts")
     assert drafts.status_code == 200, drafts.text
     (draft_id,) = (draft["id"] for draft in drafts.json()["drafts"])
+    payload: dict = {"actor": "student"}
+    if suggested_topic_id:
+        payload["primary_topic_id"] = suggested_topic_id
     confirmed = await client.post(
-        f"/api/imports/drafts/{draft_id}/confirm", json={"actor": "student"}
+        f"/api/imports/drafts/{draft_id}/confirm", json=payload
     )
     assert confirmed.status_code == 200, confirmed.text
     return confirmed.json()["mistake_id"]
@@ -240,7 +243,7 @@ async def test_calendar_unassigned_subject_is_none(tmp_path) -> None:
     await _seed_topic(factory)
     today = date(2026, 11, 15)
     async with _client(factory) as client:
-        m = await _confirm_wrong(client, suggested_topic_id=None)
+        m = await _confirm_wrong(client)
         await _clear_primary_topic(factory, m)
         await _set_due(factory, m, today)
         payload = await _get_calendar(

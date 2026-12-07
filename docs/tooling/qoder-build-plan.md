@@ -8128,3 +8128,22 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单（文件名到文件级）】`wengu-api/app/services/intake.py`（topic_required 闸）、`wengu-web/src/pages/IntakePage.tsx`（必填禁用 + 概念预选 + suggested_topic 预填）、`wengu-web/tests/intakePage.test.ts`、`wengu-api/tests/integration/test_intake_api.py`（topic_required 断言）、docs/STATUS.md（交付区+指针句）、CHANGELOG、TICKETS、build-plan。明确不改：`models/mistakes.py` primary_topic_id nullable 约束、migrations、`judge/`/`recompute.py`/`review_policy.py` 判分掌握度排期算法、老数据回填。
 【禁止】加迁移/改 DB NOT NULL/回填老行（决策人③留空）；把概念预选做成硬必填（只有主考点硬必填）；动判分/掌握度/排期算法；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-39-topic-required-guidance origin/main`（基线须含 P8-39 落盘 `aafa6f0`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，勿并行抢改 intake/IntakePage。
+
+### P8-39 交付补记（2026-12-08，施工方）
+
+- 交付分支 `feat/p8-39-topic-required-guidance`，基线 `2e08ff6`（含 P8-39 落盘 `aafa6f0`）；**PR→SHA 锚点待合并后回填**。
+- 后端：`services/intake.py::promote_draft` 在幂等早退之后、写入之前新增
+  `cleaned_topic is None → DraftGateError("topic_required", "必须先选择主考点才能转正入本")`；
+  空白串同拒。列仍 nullable，`migrations/` 与 `models/` diff=0，老数据不回填。
+- 前端：IntakePage 主考点未选 → blockingReason 置顶、确认按钮禁用；suggested_topic 已预填；
+  选定考点后 listConcepts 结果默认全选（可清空，软引导），无细标签提示可留空/先新建；
+  文案改为「主考点必填」。
+- 实跑：后端全量 **1131 passed**（基线 1130 + 1）、前端 **191/0**、`tsc` 0、`ruff` 全仓绿、
+  守卫 25；DoD 截图（scratch 隔离实例，独立 SQLite/端口）存工作区外 `.scratch-p839/shots/`：
+  无考点禁用+提示、建议考点下细概念默认选中。
+- 换靶：「删 topic 必填闸」→ `test_confirm_without_primary_topic_is_gated` 红（无考点也转正），
+  字节还原 sha256 一致后再跑 GREEN。
+- 连带适配（仅测试夹具）：test_intake_api 新增 topic_required/legacy NULL 两断言；
+  test_mistakes_api/test_dashboard_api/test_reviews_api/test_review_calendar_api/
+  test_calendar_projection/test_formula_fallback_api 先建有效考点，再直接落库模拟历史 NULL 行，
+  未扩大产品接口面。

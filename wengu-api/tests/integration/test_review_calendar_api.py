@@ -134,8 +134,11 @@ async def _confirm_wrong(
     drafts = await client.get(f"/api/imports/{batch_id}/drafts")
     assert drafts.status_code == 200, drafts.text
     (draft_id,) = (draft["id"] for draft in drafts.json()["drafts"])
+    payload: dict = {"actor": "student"}
+    if suggested_topic_id:
+        payload["primary_topic_id"] = suggested_topic_id
     confirmed = await client.post(
-        f"/api/imports/drafts/{draft_id}/confirm", json={"actor": "student"}
+        f"/api/imports/drafts/{draft_id}/confirm", json=payload
     )
     assert confirmed.status_code == 200, confirmed.text
     return confirmed.json()["mistake_id"]

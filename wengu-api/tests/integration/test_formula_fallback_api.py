@@ -407,7 +407,8 @@ async def _import_draft(client: AsyncClient) -> int:
 async def _confirm_wrong(client: AsyncClient) -> int:
     draft_id = await _import_draft(client)
     confirmed = await client.post(
-        f"/api/imports/drafts/{draft_id}/confirm", json={"actor": "student"}
+        f"/api/imports/drafts/{draft_id}/confirm",
+        json={"actor": "student", "primary_topic_id": TOPIC},
     )
     assert confirmed.status_code == 200, confirmed.text
     return int(confirmed.json()["mistake_id"])
