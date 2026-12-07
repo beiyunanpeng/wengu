@@ -4900,6 +4900,9 @@ seeds/vocab/
 | P8-33 | 复习考核队列学科筛选（后端 `/api/reviews/due` 复用 `_resolve_subject` 派生 subject + DueReviewItem 补 subject + 端点加 subject 过滤 + 前端 ReviewPage 学科筛选；自 P8-17 R5 收窄登记；**含后端**、零迁移、纯筛选不改排期、due_total 与筛后 items 一致） | D29/B4 纯筛选模式 | P8-1 | 零 | 2 |
 | P8-34 | **错题入库 list**：/import + /intake 菜单合并为一项「错题入库」；进去是草稿 list 页，筛选：学科 / 时间范围 / 途径（导入、录入）/ 状态（未核对=draft、已核对=promoted）+ 题干模糊查询；顶部「批量导入」「家长手填」两入口进 tab（内容=P8-35）；**迁移 0029**：`import_batches` 加 nullable `entry_kind`（'agent'|'manual'，NULL 旧行视为 agent；手填端点写 'manual'，监听目录/粘贴/文件写 'agent'）——今日手填与批量共用 `agent_transcribe_v1`，途径筛选无现成字段（2026-12-07 实测 endpoints.ts:446）；**转正闸门红线**：草稿行保留显式核对入口、promote 流程零改动、错题本 /mistakes 不动；页面标题统一「错题入库」；孩子/家长可见性维持现状（本轮不拍归属变更） | L/M 板块 + 2026-12-07 决策人拍板 N1/N4（错题本独立、导入+核对合一） | 无 | **有**（0029） | 3 |
 | P8-35 | **导入/录入 tab 化 + 说明提示词进产品**：同入口页内 2 tab——①批量导入 = 粘贴 JSON + 监听目录 + **产品内直接展示可复制「使用说明 + 提示词」**（真源 `docs/templates/doubao_transcribe_v1.md` v4，UI 标注版本；守卫测试防漂移）+ data/audio 首启创建 + 空态文案；②家长手填 = 现有表单。**收编作废票 P8-15 全部剩余范围**（L3、P9：禁把 audio 加进备份包） | L3、P9 + 2026-12-07 决策人拍板 N2/N3 | P8-34 | 零 | 2 |
+| P8-36 | **背诵分科数据模型 + tab 骨架 + 数理化通用形态**：迁移 0030 给 `recitation_items` 加 `kind`（word/phrase/passage/formula/concept，应用层校验非法值 422，NULL=未分类）+ `context`（可选例句 TEXT NULL）；**加列不新增表（表数仍 24）**；背诵页（孩子到期复习 + 家长维护）按 subject 分 tab、tab 内按 kind 驱动差异化形态；数理化 formula/concept 通用形态（prompt=公式用途/概念名、answer=公式/定义）先落地，默写卷 formula/concept **都默**；head 锚点五处 + seed-vocab 闸门 + test_migrations 同步 0030 | 2026-12-07 决策人拍板 Q1/Q3/Q4 | 无 | **有**（0030） | 3 |
+| P8-37 | **英语双向互译 + 词形归一（收编 P8-16）+ 例句展示**：依赖 P8-36 kind/context；① 词形归一 = `english_word_tokens`/`extract_word_candidates`/`candidate_words` 加**纯标准库规则**（复数 s/es/ing/ed/'s/ies 等）+ 手工例外表（ran→run/went→go），**不引 nltk/离线词库**（requirements diff=0 红线）；② 双向默写 = 英语 tab 出「看英默中 / 看中默英」两方向（一词一条、answer 分隔符并列多义、自评二档不判分）；③ context 例句展示；④ **词卡 exchange/词根展示已在 P6-7 VocabDetailView 落地，本票复用不重建**（P8-16 原卡「词卡展示」部分作废）；含后端 | 2026-12-07 决策人拍板 Q2/Q5 + P8-16 收编 | P8-36 | 零（归一运行时算、不建反查表；kind/context 已在 0030） | 3 |
+| P8-38 | **语文挖空默写**：依赖 P8-36 kind=passage；语文条目 prompt=上句/提示、answer=要默下句/原文；默写卷对 passage 类出**挖空版**（印上句留空下句）；自评二档不变 | 2026-12-07 决策人拍板 Q3（全做） | P8-36 | 零 | 2 |
 
 另线小票（不占 P8 号，随批插队）：I3 自建知识点批量导入。
 J3 退役缓存清理属**运维动作**（只读清单→批准→可回收删除），不出工单卡。
@@ -6281,3 +6284,75 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - D2 说明+提示词可见、可复制、标注 v4；守卫测试对漂移必红（改模板一字测试红=取证）。
 - D3 audio 首启创建存在；备份导出不含 audio（P9）。
 - D4 纯前端零后端改动（红线）；CI 前端全绿 + 换靶 ≥1 靶 + 字节还原。
+
+---
+
+### P8-36 详卡 · 背诵分科数据模型 + tab 骨架 + 数理化通用形态（含迁移 0030；批次 6）
+
+**背景（2026-12-07 实测）**：`recitation_items` 现字段 subject/prompt/answer/unit/status/created_by/source，**无 kind/context**，UNIQUE(subject,prompt)；自评二档 `remembered`/`forgot`（recitation.py:45-46，rung 阶梯，不倒退）；默写卷 `dictation_sheets.item_ids` 为条目 id JSON 快照；背诵维护/灌库/组卷已在家长区（P8-13）；迁移链 head=0029，表数 24（test_migrations 断言 796/2114/2132/2240）。
+
+**任务**：
+1. **迁移 0030**：`recitation_items` 加 `kind TEXT NULL`（∈{word,phrase,passage,formula,concept}，应用层校验非法值 422，NULL=未分类）+ `context TEXT NULL`（可选例句）。**加列不新增表（表数仍 24）、无 feature flag、up/down/up 可逆**。旧行 kind 留 NULL（"不用考虑老家庭"，不回填语义）。
+2. **分科 tab 骨架**：背诵孩子页（RecitationsPage 到期复习）与家长维护页（ParentPage 背诵维护）按 subject 分 tab；tab 内按 kind 驱动差异化展示（word/phrase→prompt+answer+context；formula/concept→prompt=公式用途/概念名、answer=公式/定义；passage→上句/原文，本票只立形态，挖空归 P8-38）。
+3. **数理化通用形态**：formula/concept 条目可手填/维护，默写卷对 formula/concept **都默**（Q4）。
+4. head 锚点五处（STATUS×4 + 目录结构.md + README）+ seed-vocab 闸门 recitations.py:866 + test_migrations:171 同步 0029→**0030**。
+
+**必改清单（含铁律三类必然连带，出卡已实读）**：
+- `wengu-api/app/models/recitation.py`（加 kind/context 列 + CHECK 或应用层校验）；
+- `wengu-api/migrations/versions/0030_*.py`（down_revision=0029）+ `wengu-api/migrations/README.md` 补 0030 条目（**实读现状：README 止于 0029**，第 76 次教训）；
+- `wengu-api/app/api/recitations.py`（视图加 kind/context + **seed-vocab 闸门 :866 前移 0030**，第 74 次教训）；
+- `wengu-api/app/services/recitation.py`（kind 校验、addItem 透传 kind/context）；
+- `wengu-api/tests/integration/test_migrations.py`（head 断言 0029→0030、0030 up/down/up 表数仍 24、EXPECTED_TABLES **不变**）；
+- `wengu-api/tests/unit/test_docs_current_state.py`（自派生 head，无需手改但须绿）；
+- 前端：`wengu-web/src/pages/RecitationsPage.tsx`、`wengu-web/src/pages/ParentPage.tsx`（背诵维护区）、`api/types.ts`/`endpoints.ts`、`wengu-web/tests/recitationPage.test.ts`/`parentPage.test.ts`（**路径 ls-tree 到目录级确认，第 73 次教训**）、`presentation.test.ts` 机械连带；
+- `docs/STATUS.md`（head 锚点四处 + 交付区新增本票条目 + 指针句）、目录结构.md:98、wengu-api/README.md:22、CHANGELOG、TICKETS、build-plan；
+- **迁移前生产库新鲜备份**（§8 纪律，路径+sha256 写交付报告）。
+
+**DoD（蕴含/空集/兜底自检）**：
+- D1 迁移 0030：down=0029、表数仍 24、head=0030、up/down/up 可逆、旧行 kind NULL 保留；EXPECTED_TABLES 未新增表（若被改说明走偏，回查）。
+- D2 kind 校验：合法五值入库、非法值 422（变异「去掉 kind 白名单校验」必红——兜底：确认无下游等价校验）；NULL 旧行 tab 归「未分类」不丢条目（存在性断言：至少一条 NULL kind 仍显示）。
+- D3 分科 tab：按 subject 分组、kind 驱动形态；数理化 formula/concept 可维护且默写卷出（Q4，formula 与 concept 各至少一条入默写，缺一→红）。
+- D4 **红线**：自评二档 `remembered/forgot` 逻辑、rung 阶梯、不建错题、不计掌握度、判分/排期链路 **零改动**（diff 取证）；背诵维护仍只在家长区（P8-13 面不回退）。
+- D5 head 锚点五处 + 闸门 + test_migrations 同步 0030（漏一处→docs 守卫/CI 红，第 73/74 次教训）；同批若并行投票 rebase 不得简单取 ours 丢 head 锚点（第 74 次教训）。
+- D6 CI 后端全量+新增、前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥2 + 字节还原。
+
+---
+
+### P8-37 详卡 · 英语双向互译 + 词形归一（收编 P8-16）+ 例句（含后端·零迁移；批次 6；依赖 P8-36）
+
+**背景（2026-12-07 实测）**：`english_word_tokens` 现只小写+去 `'s`+len≥2+停用词过滤，**无词形还原**（runs/ran 两词）；`candidate_words` 从 active 英语错题题面现算候选、排除背诵池已有词；**词卡 exchange/词根展示已在 P6-7 `VocabDetailView`（root:300/exchange:310/word_roots:314）落地**——P8-16 原卡「词卡展示」部分**作废、本票复用不重建**；kind/context 列由 P8-36 迁移 0030 提供。
+
+**任务**：
+1. **词形归一（纯标准库，Q5）**：新增 lemma 规则函数（复数 s/es、ing/ed 去缀、ies→y 等）+ 手工例外表（ran→run、went→go、bought→buy…）；`extract_word_candidates`/`candidate_words` 按归一后原形聚合计数。**不引 nltk/离线词库**（`wengu-api/requirements.txt` diff=0 红线）。归一失败/未命中规则→保留原形（不猜）。
+2. **双向互译默写**：英语 tab 默写卷出「看英默中 / 看中默英」两方向；**一词一条**、`answer` 用分隔符（如 `；`）并列多义；看英默中写任一义即算记住、看中默英拼该英文词（自评二档，系统不判多解）。
+3. **例句展示**：`context` 例句在词条目/词卡展示（可选，空则不显示）。
+4. **词卡复用**：背诵英语词关联到 P6-7 词卡（exchange/词根），复用现有 VocabDetailView，不新建端点/表。
+
+**必改清单**：`wengu-api/app/services/recitation.py`（lemma 规则 + 例外表 + extract_word_candidates/candidate_words 归一）、`wengu-api/app/api/recitations.py`（双向默写参数 + context 透传，词卡视图复用不改结构）、`wengu-web/src/pages/ParentPage.tsx`（背诵维护 kind=word 例句/多义录入）+ RecitationsPage（双向默写入口）、`api/types.ts`/`endpoints.ts`、`wengu-api/tests/integration/test_recitations_api.py` + `wengu-web/tests/*`、`docs/STATUS.md` 交付区+指针句、CHANGELOG、TICKETS（P8-16 标注词卡部分作废收编）、build-plan。**零迁移**（归一运行时算、不建反查表；kind/context 已在 0030）。
+
+**DoD（蕴含/空集/兜底自检）**：
+- D1 归一：`runs`/`ran`/`running` 归一到 `run` 后**合并计数**（变异「删 lemma 归一」→ 候选分裂成多词，测试红；兜底：确认 candidate_words 无其它去重掩盖——现仅按 token 去重，归一删除后 runs/ran 会分开，红成立）。
+- D2 例外表命中（ran→run 非规则可推，须例外表；变异「删例外表项」→ 该词不红即说明测试无牙，须补断言）。
+- D3 停用词仍过滤、归一未命中保留原形（不猜、不抛）。
+- D4 双向默写两方向可选、answer 多义分隔符解析、context 空则不显示。
+- D5 **requirements.txt diff=0**（引 nltk 即红，Q5 红线）；**词卡不重建**（VocabDetailView 结构 diff=0，复用取证）。
+- D6 自评二档/不建错题/不计掌握度红线零碰；CI 后端+前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥2 + 字节还原。
+
+---
+
+### P8-38 详卡 · 语文挖空默写（含后端·零迁移；批次 6；依赖 P8-36）
+
+**背景（2026-12-07 实测）**：kind=passage 由 P8-36 迁移 0030 提供；默写卷 `dictation.py` 按 item_ids 生成、`normalize_item_ids` 校验；现默写模板对 passage 无挖空处理。
+
+**任务**：
+1. 语文 passage 条目：`prompt`=上句/提示、`answer`=要默的下句/原文、`context`=出处篇目（可选）。
+2. **挖空默写模板**：默写卷对 kind=passage 生成挖空版（印上句、留空下句供默写），非 passage 保持原默写形态。
+3. 挖空版并入现有默写卷打印链（PrintDictationSheetPage/dictationPrint），不新建端点。
+
+**必改清单**：`wengu-api/app/services/dictation.py`（passage 挖空模板分支）、`wengu-api/app/api/recitations.py`（sheet detail 视图挖空字段透传，若需）、`wengu-web/src/pages/dictationPrint.ts`/`PrintDictationSheetPage.tsx`、`wengu-api/tests/integration/test_dictation*.py`、`wengu-web/tests/*`、`docs/STATUS.md` 交付区+指针句、CHANGELOG、TICKETS、build-plan。**零迁移**。
+
+**DoD（蕴含/空集/兜底自检）**：
+- D1 kind=passage 默写卷出挖空（印上句留空下句）；非 passage 不受影响（变异「挖空分支去掉 kind 判定」→ 非 passage 也被挖空，红）。
+- D2 上句→下句映射正确（answer 为待默内容）；prompt/answer 缺一→该条不生成挖空并如实报告（存在性断言：至少一条 passage 出挖空）。
+- D3 自评二档不变、不建错题、不计掌握度红线零碰；默写 item_ids 快照逻辑不回退。
+- D4 CI 后端+前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥1 + 字节还原。
