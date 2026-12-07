@@ -53,6 +53,7 @@ export default function PrintDictationSheetPage() {
   const rows = detail ? buildPrintRows(detail) : [];
   const listening = detail?.sheet.audio_ref != null;
   const printable = rows.length > 0;
+  const clozeMissing = rows.filter((row) => row.clozeMissing).length;
   const sheetKind = listening ? "听写卷" : "默写卷";
 
   return (
@@ -127,12 +128,17 @@ export default function PrintDictationSheetPage() {
               className="print-question"
               key={row.item_id}
               data-dictation-item={row.item_id}
+              data-cloze={row.cloze ? "true" : undefined}
             >
               <header className="print-question-head">
-                <span>第 {index + 1} 词</span>
+                <span>{row.cloze ? `第 ${index + 1} 句` : `第 ${index + 1} 词`}</span>
                 <span>
                   {row.unit ? `${row.unit} · ` : ""}
-                  {listening ? "听音频写" : "看提示写"}
+                  {row.cloze
+                    ? "上句已印，默写下一句"
+                    : listening
+                      ? "听音频写"
+                      : "看提示写"}
                   {row.status === "retired" ? " · 条目已停用" : ""}
                 </span>
               </header>
@@ -142,7 +148,7 @@ export default function PrintDictationSheetPage() {
               <div
                 style={{
                   borderBottom: "1px solid #999",
-                  height: "2.4em",
+                  height: row.cloze ? "5.4em" : "2.4em",
                   marginTop: "0.6em",
                 }}
               />
@@ -155,11 +161,17 @@ export default function PrintDictationSheetPage() {
           </p>
         )}
 
+        {clozeMissing > 0 && (
+          <p className="print-note" data-cloze-missing={clozeMissing}>
+            有 {clozeMissing} 条背诵段缺上句（prompt 为空），未生成挖空；请在家长区补全后重新组卷。
+          </p>
+        )}
+
         {printable && (
           <p className="print-note">
             {listening
               ? "孩子听上方音频在横线上听写（卷面不印提示）；家长用红笔批改后，回「背诵与默写」页按卷勾选回录。"
-              : "孩子看提示在横线上默写；家长用红笔批改后，回「背诵与默写」页按卷勾选回录。"}
+              : "孩子看提示在横线上默写；语文背诵段：上句已印，请在横线上默写下一句；答句绝不上卷面。家长用红笔批改后，回「背诵与默写」页按卷勾选回录。"}
           </p>
         )}
       </main>

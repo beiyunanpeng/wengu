@@ -966,6 +966,7 @@ export interface DictationSheetItem {
   item_id: number;
   prompt: string;
   unit: string | null;
+  kind: RecitationKind | null;
   status: RecitationStatus;
 }
 
