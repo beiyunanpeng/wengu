@@ -4893,7 +4893,7 @@ seeds/vocab/
 | P8-26 | 知识点覆盖浏览页（学科→年级→册→章；与覆盖率同分母）+ **I4 更新版本可见**（数据版本/上游 commit 展示，2026-12-03 并入） | D20=B、A2/I2、I4 | P8-1 | 零 | 2/3 |
 | P8-27 | **U4 申诉改判入口**：端点调既有 `append_user_decision(action="appealed")` + 错题详情按钮 + 不重复计数断言（机制/枚举/看板计数已在，只缺入口；盘上实读：全仓无 API 传 `appealed`） | 2026-12-03 决策人确认随批；§6"申诉改判不重复计数" | P8-21 同口径族（自评分列） | 零 | 3 |
 | P8-28 | **U2 掌握度归因**（2026-12-07 复验改判）：**B 已结案、无需施工**——代码契约正确，`test_recompute.py:64` 已证「ATTEMPT payload 带非空 concept_ids → mastery 非 0」；生产 mastery 恒 0.0 系试用数据未挂考点/概念（数据态非缺陷）。**A（上游挂考点/概念引导）拆出为 P8-39** | 2026-12-07 运行态实证（7 ATTEMPT 事件 0 带非空 concept_ids、看板 31 mastery 全 0.0、mistakes primary_topic_id 非空=0）；决策人「先B再A」 | — | 零 | — |
-| P8-39 | **U2-A 上游考点/概念关联引导**：让错题在核对转正/录入时**挂上主考点（primary_topic_id）+ 细概念**，使 concept 信号进 learning_events 事实，mastery 才真正脱离 0.0；含核对页/录入面引导改造（非"便宜半"，是产品功能） | 2026-12-07 决策人「先B再A」；P8-28 B 结案后转此票 | P8-1/2/3、P8-27 同错题详情面 | 待定 | 3 |
+| P8-39 | **U2-A 上游考点/概念关联引导**：转正确认**强制主考点**（primary_topic_id 空→DraftGateError，仅约束新确认、列仍 nullable、老行不回填）+ 细概念**默认预选引导** + 转录 suggested_topic 预填；mastery 才脱离恒 0.0 | 2026-12-08 决策人三口径（强制/预选引导/老数据留空） | P8-1/2/3、P8-27 同错题详情面 | **零** | 3 |
 | P8-29 | **U12 便宜半**：备份包只读校验 + 恢复步骤链接化 + J1 文案（写清不含 PIN/音频/退役缓存）；**热恢复/加密云备份仍缓做** | 2026-12-03 决策人确认随批；原另线 J1/J2 转正占号 | 无 | 零 | 2 |
 | P8-30 | **白名单入 API**：`/api/subjects` SubjectItem 加 `local_seed_eligible` / `vocab_import_eligible` 标记，**从 `derive_subject_manifest` 动态派生**（决策人确认，不维护硬清单）；收编 LocalSeedPage `SUBJECTS`（["语文","化学"]）与 **ParentPage** `IMPORT_SUBJECTS`（票表原写 RecitationsPage 已过时，P8-13 迁家长区）两处前端镜像 + 后端 `MEMORY_SUBJECTS` 改派生（道法归并道德与法治、科学纳入）；含后端、零迁移 | P8-2 裁定②派生；eligible 规则决策人确认 manifest 派生 | P8-1/2 | 零 | 2 |
 | P8-31 | 大字档字号随 scale 放大修复（P8-4 回归 T5）+ 运行时测量守卫 | 台账 T5（12-04 六单并一实测）；§7 第 39 条（第 57 次缺陷） | P8-4 | 零 | 2 |
@@ -6390,15 +6390,19 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ---
 
-### P8-39 详卡 · U2-A 上游考点/概念关联引导（含后端·待定迁移；批次 7 后续）
+### P8-39 详卡 · U2-A 上游考点/概念关联引导（含后端·零迁移；批次 7 后续；决策人 2026-12-08 定三口径）
 
-**背景（承接 P8-28 B 实证）**：mastery 脱离恒 0.0 的前提是错题挂上主考点（primary_topic_id）+ 细概念，使 `_concepts_for_topic`/`_confirmed_concepts` 解析出非空 concept_ids 进 ATTEMPT 事实。生产现状 0 错题挂考点。
+**背景（2026-12-08 复验）**：mastery 脱离恒 0.0 的前提是错题挂主考点+细概念。现状——`intake.py:96` `primary_topic_id: str|None` **可空**、`models/mistakes.py:41` primary_topic_id **nullable**、IntakePage `topicId` 默认取 `draft.suggestion.topic_id`（:84，有建议才填）、`conceptIds` 默认 **空**（:87）。生产 0 错题挂考点 → mastery 全 0.0。
 
-**任务（待决策人细化口径后出投单块）**：A) 核对页转正/录入引导挂**主考点**（primary_topic_id 必填或强提示，实读 intake 现有 cleaned_topic 是否已支持）；B) 细概念确认链路使 confirmed_concept_ids 落库非空；C) 挂上后 ATTEMPT 事件自然带 concept_ids（复用既有写入代码，不改判分/排期算法）；D) 若涉及新表/列（如强制考点）再定迁移。
+**决策人三口径（2026-12-08）**：① 主考点**强制必填**（转正/录入门禁）；② 细概念**默认预选引导**（选定考点后自动带出建议概念、家长可增减）；③ 无考点老数据**留空不管**（现均测试数据，不做批量补挂、不做 DB 约束回填）。
 
-**注意**：这是**产品功能改动**（非"便宜半"），范围可能牵涉核对页 UI + 数据约束，出卡前须与决策人确认「考点是否必填、必填的摩擦成本、无考点老数据如何处置」等口径。暂列 backlog，待 P8-27 后续串行推进时单独出投单块。
+**任务**：A) **后端强制**：`services/intake.py` 转正确认时若 `primary_topic_id` 为空 → 抛 `DraftGateError`（新错误码如 `topic_required`），**仅约束新确认、不改 nullable 列、不回填老行**；B) **前端拦截**：IntakePage 主考点未选时「确认入本」按钮禁用 + 明确提示；C) **概念预选引导**：选定 topicId 后 `listConcepts({categoryId})` 自动加载并**默认预选建议概念**（无则提示可新建/留空可放行——概念仍软引导、主考点才硬必填）；D) 转录 `suggested_topic_id` 命中时预填主考点（减少摩擦）。
 
-**DoD（占位，出卡时细化）**：挂考点后新错题复习/考核 ATTEMPT 事件 payload 带非空 concept_ids、看板对应 concept mastery 脱离 0.0（存在性断言）；判分/排期算法零改；可整体重算。
+**必改清单（文件名到文件级）**：`wengu-api/app/services/intake.py`（topic 必填闸）、`wengu-api/app/api/intake.py`（错误码透传，若在此）、`wengu-web/src/pages/IntakePage.tsx`（必填禁用 + 概念预选）、`wengu-web/tests/intakePage.test.ts`、`wengu-api/tests/integration/test_intake_api.py`（topic_required 断言）、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。**零迁移**（列保持 nullable，仅应用层校验）。明确不改：判分/掌握度/排期算法、老数据回填、DB NOT NULL 约束。
+
+**DoD（蕴含/空集/兜底）**：D1 新确认无主考点 → DraftGateError `topic_required`（存在性断言：无 topic 转正必红；有 topic 转正 mastery 侧 ATTEMPT 后续带 concept_ids）；D2 老数据 NULL 不受影响（primary_topic_id IS NULL 行仍可查询/展示，不报错——兜底：确认校验只在新转正路径，不追溯历史）；D3 概念预选：选 topic 后建议概念自动进 conceptIds（可清空，软引导）；D4 **零迁移**（migrations diff=0）、列仍 nullable（models diff=0 或仅注释）；D5 判分/掌握度/排期算法零改（diff 取证）；D6 CI 后端全量+新增、前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥1（去 topic 必填闸→无 topic 转正红）+ 字节还原。
+
+**风险/待观察**：强制主考点会增加转正摩擦——若家长乱选考点，mastery 归因到错概念。缓解 = 转录 suggested_topic 预填 + 概念预选引导。人工核对阶段观察实际摩擦。
 
 ---
 
