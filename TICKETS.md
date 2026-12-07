@@ -6235,6 +6235,8 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-34 详卡 · 错题入库 list（含后端 + 迁移 0029；批次 5）
 
+- **状态**：**已交付待审**（2026-12-07 施工；交付分支 `feat/p8-34-intake-unified-list`、基线 `7cf421b` 实取复核；**PR→SHA 锚点待合并后回填**。实跑：后端全量 1120、前端 177/0、tsc 0、ruff 绿、守卫 25；迁移 0029 表数仍 24、up/down/up 实录；靶 1–5 各自见红；迁移前生产库备份 `.backups/p834-wengu-pre0029.db`（sha256 `5c5ee670…`）。投单块见 `docs/tooling/qoder-build-plan.md`，交付补记见该文件末尾追加段）。
+
 **背景（2026-12-07 实测）**：`/import` 与 `/intake` 是两个菜单（nav.ts:17-18）；草稿生命周期在单表 `ingestion_drafts`（status: draft→promoted，intake.py:424 确认后保留记录）；`intake.py:162` 已支持 `status: Literal["draft","promoted","all"]` + subject + q 筛选；**途径无字段承载**——手填 `importTranscribe` 与批量共用 `channel="agent_transcribe_v1"`（endpoints.ts:446）。「已删除（voided）」归错题本 /mistakes，本票不涉及。
 
 **任务**：

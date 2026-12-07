@@ -92,6 +92,7 @@ class IntakeDraftInfo(BaseModel):
     id: int
     batch_id: int
     filename: str | None
+    entry_kind: Literal["agent", "manual"]
     seq: int
     status: str
     has_placeholder: bool
@@ -145,11 +146,13 @@ class InboxInfo(BaseModel):
 
 @router.post("/api/imports", response_model=ImportResult, status_code=201)
 async def import_json(
-    request: Request, session: AsyncSession = Depends(get_session)
+    request: Request,
+    entry_kind: Literal["agent", "manual"] = Query(default="agent"),
+    session: AsyncSession = Depends(get_session),
 ) -> ImportResult:
     raw = await request.body()
     try:
-        outcome = await ingest_raw_payload(session, raw)
+        outcome = await ingest_raw_payload(session, raw, entry_kind=entry_kind)
     except PayloadTooLargeError as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from None
     except PayloadJsonError as exc:
@@ -180,6 +183,9 @@ async def list_intake_drafts(
     status: Literal["draft", "promoted", "all"] = "draft",
     subject: str | None = Query(default=None, max_length=20),
     q: str | None = Query(default=None, max_length=200),
+    entry_kind: Literal["agent", "manual"] | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_session),
@@ -196,6 +202,9 @@ async def list_intake_drafts(
             status=status,
             subject=subject,
             q=q,
+            entry_kind=entry_kind,
+            created_from=created_from,
+            created_to=created_to,
             limit=limit,
             offset=offset,
         )
@@ -205,6 +214,7 @@ async def list_intake_drafts(
                     id=item.draft.id,
                     batch_id=item.draft.import_batch_id,
                     filename=item.filename,
+                    entry_kind=item.entry_kind,
                     seq=item.draft.seq,
                     status=item.draft.status,
                     has_placeholder=item.draft.has_placeholder,

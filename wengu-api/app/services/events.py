@@ -73,14 +73,22 @@ async def create_import_batch(
     *,
     filename: str | None = None,
     item_count: int | None = None,
+    entry_kind: str = "agent",
 ) -> tuple[ImportBatch, bool]:
-    """sha256 去重：同一文件重复导入返回旧 batch（P1-3 '重复导入提醒'的根基）。"""
+    """sha256 去重：同一文件重复导入返回旧 batch（P1-3 '重复导入提醒'的根基）。
 
+    entry_kind（P8-34）：'agent'=监听目录/粘贴/文件导入，'manual'=家长手填；
+    命中去重时保留旧批次的首见来源，不改写。
+    """
+
+    if entry_kind not in ("agent", "manual"):
+        raise ValueError("entry_kind 只能是 agent 或 manual")
     batch = ImportBatch(
         channel=channel,
         sha256=sha256,
         filename=filename,
         item_count=item_count,
+        entry_kind=entry_kind,
         created_at=_utcnow(),
     )
     conflict_where = select(ImportBatch).where(ImportBatch.sha256 == sha256)

@@ -27,6 +27,8 @@ class ImportBatch(Base):
     filename: Mapped[str | None] = mapped_column(Text, nullable=True)
     item_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="received")
+    # P8-34：来源途径 'agent'|'manual'；NULL 为历史行，按 'agent' 解释（应用层校验）。
+    entry_kind: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 

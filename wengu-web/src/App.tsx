@@ -4,7 +4,6 @@ import AppLayout from "./components/AppLayout";
 import BackupPage from "./pages/BackupPage";
 import BankPage from "./pages/BankPage";
 import DashboardPage from "./pages/DashboardPage";
-import ImportPage from "./pages/ImportPage";
 import IntakePage from "./pages/IntakePage";
 import LocalSeedPage from "./pages/LocalSeedPage";
 import MistakeDetailPage from "./pages/MistakeDetailPage";
@@ -36,7 +35,7 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route index element={<Navigate to="/import" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="import" element={<ImportPage />} />
+            <Route path="import" element={<Navigate to="/intake" replace />} />
             <Route path="intake" element={<IntakePage />} />
             <Route path="mistakes" element={<MistakesPage />} />
             <Route path="mistakes/:mistakeId" element={<MistakeDetailPage />} />

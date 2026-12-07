@@ -444,8 +444,9 @@ export interface TranscribeItem {
 export function importTranscribe(
   items: TranscribeItem[],
 ): Promise<ImportResult> {
+  // P8-34：家长手填路径带 entry_kind=manual；监听目录/粘贴/文件导入不带（默认 agent）。
   return requestJson<ImportResult>(
-    "/api/imports",
+    "/api/imports?entry_kind=manual",
     "POST",
     { channel: "agent_transcribe_v1", items },
     60_000,
@@ -531,6 +532,9 @@ export interface IntakeDraftFilters {
   status?: "draft" | "promoted" | "all";
   subject?: string;
   q?: string;
+  entry_kind?: "agent" | "manual";
+  created_from?: string;
+  created_to?: string;
   limit?: number;
   offset?: number;
 }
@@ -547,6 +551,15 @@ export function listIntakeDrafts(
   }
   if (filters.q) {
     params.set("q", filters.q);
+  }
+  if (filters.entry_kind) {
+    params.set("entry_kind", filters.entry_kind);
+  }
+  if (filters.created_from) {
+    params.set("created_from", filters.created_from);
+  }
+  if (filters.created_to) {
+    params.set("created_to", filters.created_to);
   }
   return apiRequest<IntakeDraftListResponse>(
     `/api/imports/drafts?${params.toString()}`,

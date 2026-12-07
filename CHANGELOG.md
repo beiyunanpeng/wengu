@@ -9,6 +9,16 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-34 错题入库 list（含后端·迁移 0029）**（2026-12-07，交付分支 `feat/p8-34-intake-unified-list`，基线 `7cf421b`；**PR→SHA 锚点待合并后回填**）：
+  `/import`+`/intake` 两菜单合并为「错题入库」：草稿队列（途径/状态/时间列 + 学科/关键词/状态/途径/
+  起止日期筛选）与顶部导入/手填入口容器；`/import` 重定向统一页。`import_batches` 加 `entry_kind`
+  （'agent'|'manual'，NULL 旧行按 agent）：手填路径写 manual、监听/粘贴/文件写 agent；迁移 0029
+  只加列不新增表（表数仍 24，head=0029_import_entry_kind）。promote 转正闸门与 /mistakes 零改动。
+  验证：后端全量 **1120**、前端 **177/0**、`tsc` 0、`ruff` 绿、守卫 25；蕴含靶 1–5 各单独见红后字节
+  还原；迁移 up/down/up 实录；迁移前生产库备份 `.backups/p834-wengu-pre0029.db`
+  （sha256 `5c5ee670…`）。DoD 截图（scratch 隔离实例）并入人工验收六单并一。残留：tab 内容暂内嵌
+  既有 ImportPage（P8-35 拆分）；去重命中旧批保留首见途径。
+
 - **P8-19 课表按学期日期区间制 + period 16 + copy 端点 + 两消费点（迁移 0028）**（2026-12-06，交付分支 `feat/p8-19-timetable-term-range`，基线 `70ddca7`；**已合并 PR #115 → main `e7d1c2e`**）：
   `timetable_slots` 加学期区间 `date_start`/`date_end`（NOT NULL），UNIQUE 改为
   (weekday, period, date_start)，period CHECK 1–12→1–16；迁移 `0028_timetable_term_range` 以

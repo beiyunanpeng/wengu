@@ -14,7 +14,16 @@ test("LIST_COLUMNS 列头字面集合与行单元格一致（表头由集合派�
   const columns = src.match(/const LIST_COLUMNS = \[([\s\S]*?)\] as const;/);
   assert.ok(columns, "缺 LIST_COLUMNS 定义");
   const names = [...columns[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(names, ["草稿", "学科", "题目（卷面原文）", "出处", "操作"]);
+  assert.deepEqual(names, [
+    "草稿",
+    "途径",
+    "状态",
+    "学科",
+    "题目（卷面原文）",
+    "时间",
+    "出处",
+    "操作",
+  ]);
   assert.ok(
     src.includes("{LIST_COLUMNS.map((column) => ("),
     "表头必须由 LIST_COLUMNS 派生",
@@ -72,6 +81,45 @@ test("学科/关键词贯通：IntakeDraftFilters + listIntakeDrafts 函数体�
 test("空态双态：有筛选/搜索 → 没有匹配的草稿；无 → 还没有待核对草稿", () => {
   const src = read("src/pages/IntakePage.tsx");
   assert.ok(src.includes("没有匹配的草稿"));
-  assert.ok(src.includes("还没有待核对草稿"));
+  assert.ok(src.includes("还没有草稿"));
   assert.ok(src.includes("hasFilter ? ("));
+});
+
+test("P8-34：错题入库统一页（标题/两入口 tab/途径与状态列/日期筛选）", () => {
+  const src = read("src/pages/IntakePage.tsx");
+  assert.ok(src.includes('<Title order={2}>错题入库</Title>'));
+  assert.ok(src.includes("批量导入") && src.includes("家长手填"));
+  assert.ok(src.includes("setEntryOpen("), "缺两入口开关");
+  assert.ok(src.includes("entry_kind: entryKind ?? undefined,"));
+  assert.ok(src.includes("created_from: createdFrom || undefined,"));
+  assert.ok(src.includes("created_to: createdTo || undefined,"));
+  assert.ok(src.includes('label="状态"') && src.includes('label="途径"'));
+  // 状态徽标映射：未核对=draft / 已核对=promoted
+  assert.ok(src.includes('draft.status === "promoted" ? "已核对" : "未核对"'));
+  assert.ok(src.includes('draft.entry_kind === "manual" ? "录入" : "导入"'));
+  assert.ok(src.includes("status: statusFilter,"));
+});
+
+test("P8-34：/import 旧路由重定向 + 手填 API 带 entry_kind=manual", () => {
+  const app = read("src/App.tsx");
+  assert.ok(
+    app.includes('element={<Navigate to="/intake" replace />}'),
+    "/import 必须重定向统一页",
+  );
+  const endpoints = read("src/api/endpoints.ts");
+  assert.ok(endpoints.includes('"/api/imports?entry_kind=manual"'));
+  assert.ok(endpoints.includes('params.set("created_from", filters.created_from)'));
+});
+
+test("P8-34：不留旧双菜单 feature flag（D16 同族）", () => {
+  for (const rel of [
+    "src/pages/IntakePage.tsx",
+    "src/lib/nav.ts",
+    "src/App.tsx",
+  ]) {
+    const src = read(rel);
+    for (const token of ["feature_flag", "FEATURE_FLAG", "INTAKE_UNIFIED", "use_legacy"]) {
+      assert.ok(!src.includes(token), `${rel}: ${token}`);
+    }
+  }
 });
