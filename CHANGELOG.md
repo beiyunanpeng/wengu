@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-37 英语双向互译 + 纯标准库词形归一（收编 P8-16；零迁移）**（2026-12-07，交付分支 `feat/p8-37-english-lemma-bidirectional`，基线 `ed0480c`；**PR→SHA 锚点待合并后回填**）：
+- **P8-37 英语双向互译 + 纯标准库词形归一（收编 P8-16；零迁移）**（2026-12-07，交付分支 `feat/p8-37-english-lemma-bidirectional`，基线 `ed0480c`；**PR #119 → main `0242156`**）：
   候选抽词加纯标准库词形归一（规则 + 手工例外 ran→run/went→go + 保护词），runs/ran/running 合并为 run
   计数；英语复习卡片支持看英默中/看中默英两方向（中文侧仅屏幕展示，打印卷保持无 answer），answer 以
   「；」并列多义；context 例句展示；P6-7 词卡结构复用零改。requirements.txt diff=0。验证：后端全量

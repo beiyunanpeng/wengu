@@ -8058,3 +8058,15 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 蕴含靶 1（删 lemma 调用）/2（删例外 ran）/3（看中默英 front 不翻译）各单独见红后字节还原。
 - DoD 截图（scratch 隔离实例）存工作区外 `.scratch-p837/shots/`。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写。
+
+### P8-37 合并留痕（2026-12-07，审核方）
+
+- **PR #119 → main `0242156`**（squash；交付提交 `5228f57`；基线 `ed0480c`；分支合并后已删）。
+- 审核方独立复验（宿主复跑）：diff 面 14 文件；定向后端（candidates+tokens+recitations_api）**35 passed**；前端 **186/0**、tsc 0、ruff 全绿、docs 守卫 13 passed。
+- 后端红线取证：requirements.txt diff=0（未引 nltk/spacy/inflect，Q5 守住）、VocabDetailItem/VocabRootView 结构 diff=0（词卡复用 P6-7 不重建）、review/judge/grading diff=0、migrations diff=0（零迁移）。
+- 审核方自造换靶（独立于施工方三靶）：中和 `lemma()` 调用（恒返回原形）→ **12 failed**，含 `test_candidates_merge_verb_forms_after_lemma`（runs/ran/running 分裂），字节还原 diff=0——归一合并计数有真牙。
+- **卡面缺陷第 79 次登 §7 第 64 条**：卡面把双向落点写成「默写卷」，与定案⑤（打印卷不含 answer）互斥；施工方经决策人 AskUserQuestion 直接通道裁定改落**复习卡片**（打印卷保持无 answer），决策人以「合」确认、审核方追认。属第 36–41/71/77 次两约束互斥同族。
+- 第 78 次教训本票生效：归一测试文件名 `test_recitation_candidate_tokens.py` 出卡已 ls-tree 到文件级，无文件名臆断。
+- CI 三 job 全绿：api 5m4s / web 28s / transcribe 8s（日志实取）。
+- 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- **下一张 = P8-38 合并（已交付，STATUS/CHANGELOG/TICKETS/build-plan 与本票并行改同一处，串行合并须保留两票条目）。**
