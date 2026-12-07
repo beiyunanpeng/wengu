@@ -4879,7 +4879,7 @@ seeds/vocab/
 | P8-9…12 | 六页列表落地（题库/核对/错题本/背诵/默写卷/练习记录；核对页补 subject/q 后端参数） | D07/D08、S2 学科口径 D18=A | P8-1/4/8 | 零 | 2 |
 | P8-13 | 家长维护归位（背诵手填/灌库/组卷入家长新页） | D09=A、P4/P6/O3(a) | P8-6 | 零 | 2 |
 | P8-14 | 悬浮操作区 + 番茄钟全局浮层 | D10=A 只操作区、D11=A 全局 | P8-4 | 零 | 2 |
-| P8-15 | 导入页模板/提示词可达 + data/audio 首启创建 + 空态文案 | L3、P9（禁把 audio 加进备份包） | 无 | 零 | 2 |
+| P8-15 | ~~作废（2026-12-07 决策人确认第 5 批方案）~~：范围整体收编入 P8-35（模板/提示词从"可达"升级为"产品内展示"，导入页同时 tab 化） | L3、P9 | — | 零 | — |
 | P8-16 | 英语词形反查索引 + 抽词归一 + 词卡 exchange/词根展示 | D14=A 归一到原形 | 无 | 零 | 3 |
 | P8-17 | 学科筛选控件落地（**纯前端·5 页**：BankPage 手填主考点纯筛选下拉 / MistakesPage 页面级学科筛选 / SchedulePage 课表 / ReviewCalendarPage 复习日历 / ReviewPage 复习队列；纯筛选不写库，D29/B4） | D29/B4（2026-12-04 拍板） | P8-1 | 零 | 2 |
 | P8-18 | 背诵到期队列单元优先排序（收窄·回填砍·灌库写unit已实现） | D12=B（仓内无展开·采审核方默认键序） | 无 | **零** | 1 |
@@ -4898,6 +4898,8 @@ seeds/vocab/
 | P8-31 | 大字档字号随 scale 放大修复（P8-4 回归 T5）+ 运行时测量守卫 | 台账 T5（12-04 六单并一实测）；§7 第 39 条（第 57 次缺陷） | P8-4 | 零 | 2 |
 | P8-32 | 背诵 due 分科参数（后端 `/api/recitations/due` 补 subject 查询参数 + 孩子页到期复习学科筛选；自 P8-17 拆出含后端部分；纯筛选不改排期） | D29/B4 纯筛选模式 | P8-12 | 零 | 3 |
 | P8-33 | 复习考核队列学科筛选（后端 `/api/reviews/due` 复用 `_resolve_subject` 派生 subject + DueReviewItem 补 subject + 端点加 subject 过滤 + 前端 ReviewPage 学科筛选；自 P8-17 R5 收窄登记；**含后端**、零迁移、纯筛选不改排期、due_total 与筛后 items 一致） | D29/B4 纯筛选模式 | P8-1 | 零 | 2 |
+| P8-34 | **错题入库 list**：/import + /intake 菜单合并为一项「错题入库」；进去是草稿 list 页，筛选：学科 / 时间范围 / 途径（导入、录入）/ 状态（未核对=draft、已核对=promoted）+ 题干模糊查询；顶部「批量导入」「家长手填」两入口进 tab（内容=P8-35）；**迁移 0029**：`import_batches` 加 nullable `entry_kind`（'agent'|'manual'，NULL 旧行视为 agent；手填端点写 'manual'，监听目录/粘贴/文件写 'agent'）——今日手填与批量共用 `agent_transcribe_v1`，途径筛选无现成字段（2026-12-07 实测 endpoints.ts:446）；**转正闸门红线**：草稿行保留显式核对入口、promote 流程零改动、错题本 /mistakes 不动；页面标题统一「错题入库」；孩子/家长可见性维持现状（本轮不拍归属变更） | L/M 板块 + 2026-12-07 决策人拍板 N1/N4（错题本独立、导入+核对合一） | 无 | **有**（0029） | 3 |
+| P8-35 | **导入/录入 tab 化 + 说明提示词进产品**：同入口页内 2 tab——①批量导入 = 粘贴 JSON + 监听目录 + **产品内直接展示可复制「使用说明 + 提示词」**（真源 `docs/templates/doubao_transcribe_v1.md` v4，UI 标注版本；守卫测试防漂移）+ data/audio 首启创建 + 空态文案；②家长手填 = 现有表单。**收编作废票 P8-15 全部剩余范围**（L3、P9：禁把 audio 加进备份包） | L3、P9 + 2026-12-07 决策人拍板 N2/N3 | P8-34 | 零 | 2 |
 
 另线小票（不占 P8 号，随批插队）：I3 自建知识点批量导入。
 J3 退役缓存清理属**运维动作**（只读清单→批准→可回收删除），不出工单卡。
@@ -6228,3 +6230,50 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 - **收尾**：P1-9（五页 UI）依赖以上；P1-9b 依赖 P1-3d；**P1-12（退役视觉栈/Provider）后置到 P1-3d + P1-10 + P1-11 实跑通过之后**。
 - Phase 0 不再是入本前置（批改外移绕过识别瓶颈）；P0-2 黄金集转供 P1-5/P1-4b 回归。
 - Phase2 → Phase3（增量）→ Phase5；Phase4 任意时点（孩子用起来后）。
+
+---
+
+### P8-34 详卡 · 错题入库 list（含后端 + 迁移 0029；批次 5）
+
+**背景（2026-12-07 实测）**：`/import` 与 `/intake` 是两个菜单（nav.ts:17-18）；草稿生命周期在单表 `ingestion_drafts`（status: draft→promoted，intake.py:424 确认后保留记录）；`intake.py:162` 已支持 `status: Literal["draft","promoted","all"]` + subject + q 筛选；**途径无字段承载**——手填 `importTranscribe` 与批量共用 `channel="agent_transcribe_v1"`（endpoints.ts:446）。「已删除（voided）」归错题本 /mistakes，本票不涉及。
+
+**任务**：
+1. **迁移 0029**：`import_batches` 加 `entry_kind Text NULL`（CHECK IN ('agent','manual') 或应用层校验，二选一在卡内定死）；旧行 NULL 筛选语义 == 'agent'；up/down/up 可重入；迁移 README 补 0029 条目；**迁移前按 §8 备份生产库**。
+2. **写入面**：手填端点（`importTranscribe` → POST /api/imports 手填路径）落 `entry_kind='manual'`；监听目录/粘贴 JSON/文件上传三条路径落 `entry_kind='agent'`。
+3. **查询面**（intake drafts 列表服务）：在既有 status/subject/q 之上新增 `entry_kind` 过滤（'agent'|'manual'|缺省全部）与 `created_from`/`created_to` 时间范围过滤（`ingestion_drafts.created_at`）。
+4. **前端**：nav.ts 两项合为一项「错题入库」；统一页 = list 主体（列头含 途径/状态/时间，状态列映射 未核对/已核对 徽标）+ 顶部「批量导入」「家长手填」两入口（内容区 = P8-35 的 2 tab，本票先把入口与容器立住，tab 内容改造归 P8-35）；页面标题统一「错题入库」；/import 旧路由重定向到统一页。
+5. **STATUS 交付区新增本票条目**（留痕时双写，出卡即登记此要求）。
+
+**必改清单（状态类票纪律）**：
+- `wengu-api/tests/integration/test_migrations.py` head 断言 `"0028_timetable_term_range"` → `"0029_import_entry_kind"`（实读：171 行一处 head 字面；0027 专属测试 199 行**不动**）；
+- `wengu-api/migrations/README.md` 补 0029 条目（照 0028 风格，实读现有条目止于 0028）；
+- `wengu-web/src/lib/nav.ts:17-18` 两行 → 一行；
+- `docs/STATUS.md` 待审指针句 + 交付区新增条目；
+- 加列不加表：`EXPECTED_TABLES` 与表数断言**不应被炸**（若实测炸了说明方案走偏，回查）。
+
+**DoD（蕴含/空集/兜底三自检已过）**：
+- D1 迁移 0029 up/down/up 绿；head 断言 0029；表数断言不变。
+- D2 手填一条 → 该批 `entry_kind=='manual'`（**存在性断言**：测试至少落一条 manual 再断言）；批量路径 → =='agent'；变异「删 manual 写入点必红」成立——**兜底已查**：`entry_kind` 无其他写入方、下游无等价拦截（实读 imports.py/ingestion.py 确认）。
+- D3 筛选：entry_kind=manual 只见录入、agent 只见导入、缺省全部；非法值 422；时间范围边界含当天。
+- D4 **闸门红线**：promote 端点与 `draft.status='promoted'` 路径**零改动**（字节级 diff 取证）；草稿行保留显式「核对」操作入口；/mistakes 零改动。
+- D5 nav 单入口；旧 /import 路由重定向可达；标题统一。
+- D6 CI 后端/前端全绿 + 换靶变异 ≥2 靶 + 字节还原。
+
+---
+
+### P8-35 详卡 · 导入/录入 tab 化 + 说明提示词进产品（纯前端；零迁移；批次 5；依赖 P8-34）
+
+**背景（2026-12-07 实测）**：现 `ImportPage.tsx` 三卡片竖排一页（粘贴 JSON:210 / 监听目录:346 / 家长手填:382）；页面对 `docs/templates / 提示词 / prompt` 引用**为零**——模板真源 `docs/templates/doubao_transcribe_v1.md`（frontmatter version 4，含「使用方法」+「===[ 发给模型的指令 ]===」整段）家长在产品内看不到。
+
+**任务**：
+1. 导入区改 **2 tab**：①「批量导入」= 粘贴 JSON + 监听目录说明；②「家长手填」= 现有表单原样迁入。
+2. 批量导入 tab 内展示**可复制「使用说明 + 提示词」**：内容取自 `doubao_transcribe_v1.md` 的「使用方法」节 +「发给模型的指令」整段，UI 标注 `v4` + 复制按钮；**防漂移守卫**：测试从 `docs/templates/doubao_transcribe_v1.md` 提取「发给模型的指令」段与前端常量逐字比对，模板升版未同步 UI 即红（蕴含自检：比对的是字面段，非摘要，段内任一字改动必红）。
+3. 收编 P8-15 剩余范围：data/audio 目录首启创建 + 空态文案；**P9 红线：禁把 audio 加进备份包**（backup 白名单保持不含 audio，留痕时以测试/实读取证）。
+
+**必改清单**：`docs/STATUS.md` 待审指针句 + 交付区新增条目；P8-15 行作废标注已落（票表），留痕时在 STATUS 登记收编关系。
+
+**DoD**：
+- D1 两 tab 可切，手填表单字段/校验/提交行为零变化（对照现 ImportPage.tsx:380-485 行为面）。
+- D2 说明+提示词可见、可复制、标注 v4；守卫测试对漂移必红（改模板一字测试红=取证）。
+- D3 audio 首启创建存在；备份导出不含 audio（P9）。
+- D4 纯前端零后端改动（红线）；CI 前端全绿 + 换靶 ≥1 靶 + 字节还原。
