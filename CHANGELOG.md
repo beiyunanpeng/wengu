@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-36 背诵分科数据模型 + tab 骨架 + 数理化通用形态（含迁移 0030）**（2026-12-07，交付分支 `feat/p8-36-recitation-kind-tabs`，基线 `5316938`；**PR→SHA 锚点待合并后回填**）：
+- **P8-36 背诵分科数据模型 + tab 骨架 + 数理化通用形态（含迁移 0030）**（2026-12-07，交付分支 `feat/p8-36-recitation-kind-tabs`，基线 `5316938`；**PR #118 → main `5b66aec`**）：
   `recitation_items` 加 `kind`（word/phrase/passage/formula/concept，NULL=未分类）与 `context` 例句；
   迁移 0030 只加列不新增表（表数 24、head=0030_recitation_kind_context）。创建/更新透传并做 kind
   白名单校验；孩子到期复习与家长维护改**学科分 tab**、按 kind 显示形态（公式「看公式」/概念「看定义」）

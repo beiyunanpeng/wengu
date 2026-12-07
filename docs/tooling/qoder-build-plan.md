@@ -8005,3 +8005,17 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   各单独见红后字节还原（sha256 一致）。
 - DoD 截图（scratch 隔离实例）存工作区外 `.scratch-p836/shots/`。
 - 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写。
+
+### P8-36 合并留痕（2026-12-07，审核方）
+
+- **PR #118 → main `5b66aec`**（squash；交付分支 `feat/p8-36-recitation-kind-tabs` 提交 `4c4d6bd`；基线 `5316938` 实取复核；分支合并后已删）。
+- 审核方独立复验（宿主复跑，非采信自报）：改动面 24 文件 +527/−46 吻合；定向后端（recitations_api+dictation_api+migrations+unit/dictation）**74 passed**；前端 **182/0**、tsc 0、ruff 全绿、docs 守卫 13 passed。
+- 后端红线取证：`services/review.py`/`mistakes.py`/`judge/`/`grading.py` diff=0；`services/recitation.py` 只在 VERDICTS 上下文附近加行，remembered/forgot/rung/scheduled_next 无 ±（自评二档/排期零碰）。
+- 迁移 0030：加 kind/context 两列 nullable、无 CHECK、不新增表（表数仍 24）、down=0029、幂等守卫、up/down/up 可逆；无 kind 等值过滤 → NULL 旧行不丢。
+- kind 双闸：API Pydantic Literal（recitations.py:111/119）+ 服务层 `_clean_kind`（非法 422）。
+- head 锚点：STATUS×4 + 目录结构.md + README + seed-vocab 闸门 recitations.py:876 全 0030，docs 守卫自派生权威证明。
+- 审核方自造换靶（独立于施工方四靶）：靶A 迁移 kind 改 NOT NULL → `test_0030_up_down_up` 红（验旧行可空）；靶B ITEM_KINDS 剔 formula → kind 校验 + formula/concept 默写两测红；各 `git checkout 4c4d6bd --` 字节还原 diff=0。
+- 卡面缺陷第 78 次登 §7 第 63 条（必改清单测试文件名臆断 recitationPage vs recitationsPage，第 73 次同族）；基数订正：投单块指针写基线 d45845a、实际施工方从投单块提交 5316938 分支，留痕以 5316938 为准。
+- CI 三 job 全绿：api 4m10s / web 31s / transcribe 8s（日志实取）。
+- 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- **下一张 = P8-37 英语双向互译 + 词形归一（依赖 P8-36，待出投单块投单）。**
