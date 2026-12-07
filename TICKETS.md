@@ -4892,7 +4892,8 @@ seeds/vocab/
 | P8-25 | 看板总—分（**一张可展开学科表**，D24=B；展开行=**仅该科知识点掌握度明细·复用现有 concepts 按 subject 过滤·纯前端零后端**；K3 三窗口=今日/本周/近30天沿用现有不新增；禁硬编码学科清单、消费 P8-30 真源；零后端改动、零迁移） | D24=B、K3 沿用三窗口 | P8-1 | 零 | 3 |
 | P8-26 | 知识点覆盖浏览页（学科→年级→册→章；与覆盖率同分母）+ **I4 更新版本可见**（数据版本/上游 commit 展示，2026-12-03 并入） | D20=B、A2/I2、I4 | P8-1 | 零 | 2/3 |
 | P8-27 | **U4 申诉改判入口**：端点调既有 `append_user_decision(action="appealed")` + 错题详情按钮 + 不重复计数断言（机制/枚举/看板计数已在，只缺入口；盘上实读：全仓无 API 传 `appealed`） | 2026-12-03 决策人确认随批；§6"申诉改判不重复计数" | P8-21 同口径族（自评分列） | 零 | 3 |
-| P8-28 | **U2 掌握度归因**：已确认 concept 写入事实，mastery 不再恒 0.0（无 concept 时间隔只取基础档的现状随之改善） | 2026-12-03 决策人确认随批；STATUS §6 缺口行 | P8-1/2/3（主考点易选对）；P8-21 消费 | 零 | 3 |
+| P8-28 | **U2 掌握度归因**（2026-12-07 复验改判）：**B 已结案、无需施工**——代码契约正确，`test_recompute.py:64` 已证「ATTEMPT payload 带非空 concept_ids → mastery 非 0」；生产 mastery 恒 0.0 系试用数据未挂考点/概念（数据态非缺陷）。**A（上游挂考点/概念引导）拆出为 P8-39** | 2026-12-07 运行态实证（7 ATTEMPT 事件 0 带非空 concept_ids、看板 31 mastery 全 0.0、mistakes primary_topic_id 非空=0）；决策人「先B再A」 | — | 零 | — |
+| P8-39 | **U2-A 上游考点/概念关联引导**：让错题在核对转正/录入时**挂上主考点（primary_topic_id）+ 细概念**，使 concept 信号进 learning_events 事实，mastery 才真正脱离 0.0；含核对页/录入面引导改造（非"便宜半"，是产品功能） | 2026-12-07 决策人「先B再A」；P8-28 B 结案后转此票 | P8-1/2/3、P8-27 同错题详情面 | 待定 | 3 |
 | P8-29 | **U12 便宜半**：备份包只读校验 + 恢复步骤链接化 + J1 文案（写清不含 PIN/音频/退役缓存）；**热恢复/加密云备份仍缓做** | 2026-12-03 决策人确认随批；原另线 J1/J2 转正占号 | 无 | 零 | 2 |
 | P8-30 | **白名单入 API**：`/api/subjects` SubjectItem 加 `local_seed_eligible` / `vocab_import_eligible` 标记，**从 `derive_subject_manifest` 动态派生**（决策人确认，不维护硬清单）；收编 LocalSeedPage `SUBJECTS`（["语文","化学"]）与 **ParentPage** `IMPORT_SUBJECTS`（票表原写 RecitationsPage 已过时，P8-13 迁家长区）两处前端镜像 + 后端 `MEMORY_SUBJECTS` 改派生（道法归并道德与法治、科学纳入）；含后端、零迁移 | P8-2 裁定②派生；eligible 规则决策人确认 manifest 派生 | P8-1/2 | 零 | 2 |
 | P8-31 | 大字档字号随 scale 放大修复（P8-4 回归 T5）+ 运行时测量守卫 | 台账 T5（12-04 六单并一实测）；§7 第 39 条（第 57 次缺陷） | P8-4 | 零 | 2 |
@@ -6379,15 +6380,25 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ---
 
-### P8-28 详卡 · U2 掌握度归因（含后端·零迁移；批次 7）
+### P8-28 详卡 · U2 掌握度归因（2026-12-07 复验改判：B 结案、A 拆 P8-39；批次 7）
 
-**背景（2026-12-07 复验）**：`_mastery_for`（review.py:383-399）当 `concept_ids` 为空直接 `return 0.0`；已确认 concept 未充分写入事实 → mastery 恒 0.0、间隔只取基础档。§5 事实源纪律：掌握度由 learning_events 确定性重算、不存易变字段。
+**改判背景（2026-12-07 运行态实证，非沿用 2026-12-03 结论）**：深挖发现——写入代码**都在且正确**：自评/重做 ATTEMPT（review.py:795 写 `concept_ids=_confirmed_concepts(version)`）、考核 system_quiz ATTEMPT（quiz.py:307 写 `concept_ids=_concepts_for_topic(topic_id)`，按 `Concept.category_id==topic_id` 查）。契约**已被现有测试覆盖**：`test_recompute.py:64` 用 `payload={"concept_ids":[7,9],"source":"system_quiz"}` 断言 `mastery(...,7)==1.0`、`mastery(...,8)==0.0`——「有 concept→非 0」早已测。生产实测 mastery 恒 0.0 的真因是**试用数据没给错题挂考点/概念**：7 条 ATTEMPT 事件 0 条带非空 concept_ids、`mistakes.primary_topic_id` 非空=0、无 `knowledge_mappings` 表。属**数据态、非代码缺陷**（类比 E1/E3 正常工作非缺陷）。
 
-**任务**：A) 确保核对页/复习确认时**已确认 concept 写入 learning_events 事实**（confirmed_concept_ids 落库，供 `_mastery_for` 取到非空）；B) mastery 不再恒 0.0（无 concept 时仍走基础档，不报错）；C) 整体可重算（不引入易变缓存字段）。
+**B 处置（结案，无需施工）**：§6 缺口行口径已改为「代码契约正确、契约测试已覆盖、生产 0.0 系数据未挂 concept」；上游关联拆 A。
 
-**必改清单**：`wengu-api/app/services/review.py`（_mastery_for 消费侧确认）、写入侧（intake 确认/复习自评落 confirmed_concept_ids 的 service/api，实读落点）、`wengu-api/tests/`（mastery 非 0 + 可重算 + 无 concept 基础档三断言，路径到文件级）、STATUS/CHANGELOG/TICKETS/build-plan。零迁移。
+**A 处置**：转 **P8-39**（上游考点/概念关联引导），本票不再作为施工票。
 
-**DoD（蕴含/空集/兜底）**：D1 有已确认 concept 时 mastery 由事件重算非恒 0（存在性断言：构造带 concept 的事件 → mastery>0）；D2 无 concept 走基础档不报错（变异「删 `if not concept_ids: return 0.0` 兜底」→ 空集合 min() 抛 ValueError 红）；D3 整体重算幂等（同事件序列两次算得同值，不存易变字段）；D4 判分/排期算法本身零改（只补 concept 事实写入面）；D5 CI 全绿 + 换靶 ≥1 + 字节还原。
+---
+
+### P8-39 详卡 · U2-A 上游考点/概念关联引导（含后端·待定迁移；批次 7 后续）
+
+**背景（承接 P8-28 B 实证）**：mastery 脱离恒 0.0 的前提是错题挂上主考点（primary_topic_id）+ 细概念，使 `_concepts_for_topic`/`_confirmed_concepts` 解析出非空 concept_ids 进 ATTEMPT 事实。生产现状 0 错题挂考点。
+
+**任务（待决策人细化口径后出投单块）**：A) 核对页转正/录入引导挂**主考点**（primary_topic_id 必填或强提示，实读 intake 现有 cleaned_topic 是否已支持）；B) 细概念确认链路使 confirmed_concept_ids 落库非空；C) 挂上后 ATTEMPT 事件自然带 concept_ids（复用既有写入代码，不改判分/排期算法）；D) 若涉及新表/列（如强制考点）再定迁移。
+
+**注意**：这是**产品功能改动**（非"便宜半"），范围可能牵涉核对页 UI + 数据约束，出卡前须与决策人确认「考点是否必填、必填的摩擦成本、无考点老数据如何处置」等口径。暂列 backlog，待 P8-27 后续串行推进时单独出投单块。
+
+**DoD（占位，出卡时细化）**：挂考点后新错题复习/考核 ATTEMPT 事件 payload 带非空 concept_ids、看板对应 concept mastery 脱离 0.0（存在性断言）；判分/排期算法零改；可整体重算。
 
 ---
 
