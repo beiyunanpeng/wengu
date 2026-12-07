@@ -6289,6 +6289,8 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-36 详卡 · 背诵分科数据模型 + tab 骨架 + 数理化通用形态（含迁移 0030；批次 6）
 
+- **状态**：**已交付待审**（2026-12-07 施工；交付分支 `feat/p8-36-recitation-kind-tabs`、基线 `5316938` 实取复核；**PR→SHA 锚点待合并后回填**。实跑：后端全量 1124、前端 182/0、tsc 0、ruff 绿、守卫 25；迁移 0030 up/down/up 表数仍 24；靶 1–4 各自见红；迁移前生产库备份 `.backups/p836-wengu-pre0030.db`（sha256 `18701cbd…`）。投单块见 `docs/tooling/qoder-build-plan.md`，交付补记见该文件末尾追加段）。
+
 **背景（2026-12-07 实测）**：`recitation_items` 现字段 subject/prompt/answer/unit/status/created_by/source，**无 kind/context**，UNIQUE(subject,prompt)；自评二档 `remembered`/`forgot`（recitation.py:45-46，rung 阶梯，不倒退）；默写卷 `dictation_sheets.item_ids` 为条目 id JSON 快照；背诵维护/灌库/组卷已在家长区（P8-13）；迁移链 head=0029，表数 24（test_migrations 断言 796/2114/2132/2240）。
 
 **任务**：

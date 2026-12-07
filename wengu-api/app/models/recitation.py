@@ -46,6 +46,10 @@ class RecitationItem(Base):
         default="manual",
         server_default=text("'manual'"),
     )
+    # P8-36：分科形态（word/phrase/passage/formula/concept；NULL=未分类，应用层校验）
+    # 与可选例句；列顺序放在最后，与 0030 ADD COLUMN 的物理顺序一致（DDL 守卫比对）。
+    kind: Mapped[str | None] = mapped_column(Text, nullable=True)
+    context: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         CheckConstraint(

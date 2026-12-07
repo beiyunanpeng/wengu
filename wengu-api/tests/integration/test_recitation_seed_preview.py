@@ -36,6 +36,8 @@ ITEM_KEYS = {
     "prompt",
     "answer",
     "unit",
+    "kind",
+    "context",
     "status",
     "created_by",
     "created_at",

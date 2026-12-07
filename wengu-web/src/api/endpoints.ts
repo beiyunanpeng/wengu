@@ -965,6 +965,8 @@ export function createRecitation(payload: {
   prompt: string;
   answer?: string | null;
   unit?: string | null;
+  kind?: string | null;
+  context?: string | null;
 }): Promise<RecitationItem> {
   return requestJson<RecitationItem>("/api/recitations", "POST", payload);
 }
@@ -975,6 +977,8 @@ export function updateRecitation(
     prompt?: string;
     answer?: string | null;
     unit?: string | null;
+    kind?: string | null;
+    context?: string | null;
     status?: "active" | "retired";
   },
 ): Promise<RecitationItem> {

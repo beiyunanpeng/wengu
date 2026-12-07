@@ -48,8 +48,9 @@ test("P8-32：到期复习学科筛选（useSubjects Select → getDueRecitation
   const src = read("src/pages/RecitationsPage.tsx");
   assert.ok(src.includes('import { useSubjects } from "../lib/useSubjects";'));
   assert.ok(src.includes("const subjects = useSubjects();"));
-  assert.ok(src.includes('label="按学科筛选"'));
-  assert.ok(src.includes("data={subjects.map("));
+  // P8-36：选择器升级为学科 tab（仍纯筛选、仍走 useSubjects）。
+  assert.ok(src.includes("<Tabs"));
+  assert.ok(src.includes("subjects.map((name) => ("));
   assert.ok(
     src.includes("getDueRecitations(today, dueSubject ?? undefined)"),
     "到期请求未接线筛选学科",
@@ -60,4 +61,16 @@ test("P8-32：到期复习学科筛选（useSubjects Select → getDueRecitation
   const end = endpoints.indexOf("export function", start + 1);
   const body = endpoints.slice(start, end);
   assert.ok(body.includes('params.set("subject", subject)'), "endpoints 未拼 subject");
+});
+
+
+test("P8-36：孩子到期复习按学科分 tab + kind 形态标签", () => {
+  const src = read("src/pages/RecitationsPage.tsx");
+  assert.ok(src.includes("<Tabs"), "缺分科 tab");
+  assert.ok(src.includes('value={dueSubject ?? "all"}'));
+  assert.ok(src.includes("subjects.map((name) => ("));
+  assert.ok(src.includes("KIND_LABELS"));
+  assert.ok(src.includes("entry.item.kind"));
+  assert.ok(src.includes("例句：{entry.item.context}"));
+  assert.ok(src.includes('"看公式"') && src.includes('"看定义"'));
 });

@@ -13,6 +13,7 @@ import {
   SimpleGrid,
   Stack,
   Table,
+  Tabs,
   Text,
   Textarea,
   TextInput,
@@ -52,6 +53,14 @@ import type {
 import SeedVocabPanel from "../components/SeedVocabPanel";
 import { useEligibleSubjects, useSubjects } from "../lib/useSubjects";
 import { useParentSession } from "../parent/ParentSession";
+
+const KIND_OPTIONS = [
+  { value: "word", label: "单词" },
+  { value: "phrase", label: "短语" },
+  { value: "passage", label: "背诵段" },
+  { value: "formula", label: "公式" },
+  { value: "concept", label: "概念" },
+];
 
 const PAGE_SIZE = 20;
 // D10=A：只对操作列 sticky（行尾固定），标题与其余列随滚动走。
@@ -166,6 +175,8 @@ function RecitationMaintenance() {
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const [subject, setSubject] = useState("英语");
+  const [itemKind, setItemKind] = useState<string | null>(null);
+  const [itemContext, setItemContext] = useState("");
   const [prompt, setPrompt] = useState("");
   const [answer, setAnswer] = useState("");
   const [unit, setUnit] = useState("");
@@ -274,10 +285,14 @@ function RecitationMaintenance() {
         prompt: prompt.trim(),
         answer: answer.trim() || null,
         unit: unit.trim() || null,
+        kind: itemKind,
+        context: itemContext.trim() || null,
       });
       setPrompt("");
       setAnswer("");
       setUnit("");
+      setItemKind(null);
+      setItemContext("");
       await reloadAfterWrite();
     } catch (cause) {
       setActionError(errorMessage(cause));
@@ -548,7 +563,24 @@ function RecitationMaintenance() {
               onChange={(event) => setUnit(event.currentTarget.value)}
               placeholder="Unit 1"
             />
+            <Select
+              label="形态（可选）"
+              data={KIND_OPTIONS}
+              value={itemKind}
+              onChange={setItemKind}
+              clearable
+              placeholder="未分类"
+            />
           </SimpleGrid>
+          <Textarea
+            label="例句 / 上下文（可选）"
+            value={itemContext}
+            onChange={(event) => setItemContext(event.currentTarget.value)}
+            placeholder="例句或公式用途说明；纯展示，不进判分"
+            autosize
+            minRows={2}
+            maxRows={4}
+          />
           <Group>
             <Button
               onClick={() => void addItem()}
@@ -788,22 +820,24 @@ function RecitationMaintenance() {
           )}
 
           <Divider my="xs" label="条目列表" labelPosition="left" />
-          <Group align="flex-end" gap="sm" wrap="wrap">
-            <Select
-              label="按学科筛选"
-              data={subjects.map((name) => ({
-                value: name,
-                label: name,
-              }))}
-              value={itemsSubject}
+          {/* P8-36：维护列表按学科分 tab（全部 + 各学科）。 */}
+          <Group justify="space-between" align="flex-end" wrap="wrap">
+            <Tabs
+              value={itemsSubject ?? "all"}
               onChange={(value) => {
-                setItemsSubject(value);
+                setItemsSubject(value === "all" ? null : value);
                 setItemsOffset(0);
               }}
-              clearable
-              placeholder="全部学科"
-              w={160}
-            />
+            >
+              <Tabs.List>
+                <Tabs.Tab value="all">全部</Tabs.Tab>
+                {subjects.map((name) => (
+                  <Tabs.Tab key={name} value={name}>
+                    {name}
+                  </Tabs.Tab>
+                ))}
+              </Tabs.List>
+            </Tabs>
             {items && (
               <Text size="sm" c="dimmed">
                 共 {items.total} 条
@@ -817,6 +851,7 @@ function RecitationMaintenance() {
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>学科</Table.Th>
+                    <Table.Th>形态</Table.Th>
                     <Table.Th>条目</Table.Th>
                     <Table.Th>答案</Table.Th>
                     <Table.Th>单元</Table.Th>
@@ -829,9 +864,20 @@ function RecitationMaintenance() {
                     <Table.Tr key={item.id}>
                       <Table.Td>{item.subject}</Table.Td>
                       <Table.Td>
+                        <Badge variant="light">
+                          {KIND_OPTIONS.find((option) => option.value === item.kind)
+                            ?.label ?? "未分类"}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>
                         <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
                           {item.prompt}
                         </Text>
+                        {item.context && (
+                          <Text size="sub" c="dimmed">
+                            例句：{item.context}
+                          </Text>
+                        )}
                       </Table.Td>
                       <Table.Td>{item.answer ?? "—"}</Table.Td>
                       <Table.Td>{item.unit ?? "—"}</Table.Td>

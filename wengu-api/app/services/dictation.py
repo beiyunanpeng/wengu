@@ -91,6 +91,7 @@ class SheetItem:
     item_id: int
     prompt: str
     unit: str | None
+    kind: str | None
     status: str
 
 
@@ -150,6 +151,7 @@ def project_items(
                 item_id=item.id,
                 prompt=item.prompt,
                 unit=item.unit,
+                kind=item.kind,
                 status=item.status,
             )
         )

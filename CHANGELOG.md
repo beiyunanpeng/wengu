@@ -9,6 +9,16 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-36 背诵分科数据模型 + tab 骨架 + 数理化通用形态（含迁移 0030）**（2026-12-07，交付分支 `feat/p8-36-recitation-kind-tabs`，基线 `5316938`；**PR→SHA 锚点待合并后回填**）：
+  `recitation_items` 加 `kind`（word/phrase/passage/formula/concept，NULL=未分类）与 `context` 例句；
+  迁移 0030 只加列不新增表（表数 24、head=0030_recitation_kind_context）。创建/更新透传并做 kind
+  白名单校验；孩子到期复习与家长维护改**学科分 tab**、按 kind 显示形态（公式「看公式」/概念「看定义」）
+  与例句；家长维护可填形态/例句；数理化 formula/concept 均可入默写卷。自评二档/rung/判分/排期零改动。
+  验证：后端全量 **1124**、前端 **182/0**、`tsc` 0、`ruff` 绿、守卫 25；蕴含靶 1–4 各单独见红后
+  字节还原；迁移 up/down/up 实录；迁移前生产库备份 `.backups/p836-wengu-pre0030.db`（sha256
+  `18701cbd…`）。DoD 截图（scratch 隔离实例）并入人工验收六单并一。残留：tab 含「全部」；默写挖空版
+  归 P8-38；kind 无按科默认值。
+
 - **P8-35 导入/录入 tab 化 + 说明提示词进产品（纯前端为主 + audio 首启）**（2026-12-07，交付分支 `feat/p8-35-import-tabs`，基线 `7096ebd`；**PR #117 → main `064fe5a`**）：
   错题入库页两入口落成真 Tabs：批量导入（产品内可复制「使用说明 + 提示词 v4」+ 粘贴 JSON + 监听目录）与
   家长手填（原表单行为零变化）。提示词以内嵌生成常量承载（`src/lib/transcribeHelp.ts`），新守卫
