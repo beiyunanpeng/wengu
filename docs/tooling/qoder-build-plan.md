@@ -8117,3 +8117,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - CI 三 job 全绿：api 5m6s / web 29s / transcribe 7s（日志实取）。
 - 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
 - **串行下一票 = P8-28 掌握度归因（待出投单块投单）。**
+
+### P8-39 投单块（2026-12-08，审核方出卡·含后端·零迁移·U2-A 上游考点/概念关联引导）
+
+【依赖】前置 P8-1/2/3、P8-27（错题详情面）已合并。决策人 2026-12-08 三口径：① 主考点强制必填；② 细概念默认预选引导；③ 无考点老数据留空不管（测试数据）。P8-28 的 B（契约坐实）已结案，本票是 A。
+【实测前提（出卡已核，勿再臆断）】① `intake.py:96` `primary_topic_id: str|None` 现**可空**、`models/mistakes.py:41` primary_topic_id **nullable**（故「强制」= 应用层校验，**不改 DB 约束、零迁移**）；② `IntakePage.tsx` topicId 默认取 `draft.suggestion.topic_id`（:84，有建议才填）、conceptIds 默认**空**（:87）；③ mastery 消费侧现解析空：`review.py:308 _confirmed_concepts(version)`（读 confirmed_concept_ids_json）、`quiz.py:107 _concepts_for_topic(topic_id)`（按 Concept.category_id==topic_id 查）——挂上主考点后自然非空；④ 错误码风格 `DraftGateError(code, message)`（intake.py:266）；⑤ 测试落点 `wengu-api/tests/integration/test_intake_api.py`（已 ls-tree 到文件级，第 78 次教训）。
+【任务】A) **后端强制主考点**：`services/intake.py` 转正确认路径若 `primary_topic_id`（cleaned_topic）为空 → `raise DraftGateError("topic_required", "必须先选择主考点才能转正入本")`；**仅约束新确认、不改 nullable 列、不回填老行**；B) **前端拦截**：`IntakePage.tsx` 主考点未选时「确认入本」按钮 disabled + 明确提示；C) **概念预选引导（软）**：选定 topicId 后 `listConcepts({categoryId})` 自动加载并默认预选建议概念（家长可增减/清空，**概念仍软引导、只有主考点硬必填**）；D) 转录 `suggested_topic_id` 命中时预填主考点降摩擦。
+【DoD（蕴含/空集/兜底）】1. 新确认无主考点 → `DraftGateError topic_required`（存在性断言：无 topic 转正必红；变异「删 topic 必填闸」→ 无 topic 也能转正、红）；2. 有主考点转正 → 后续复习/考核 ATTEMPT 事件 payload 带非空 concept_ids（复用既有写入代码，本票不改写入侧）；3. 老数据 NULL 不受影响（primary_topic_id IS NULL 行仍可查询/展示不报错——兜底：校验只在新转正路径、不追溯历史）；4. 概念预选：选 topic 后建议概念自动进 conceptIds（可清空，软引导非硬约束）；5. **零迁移**（migrations diff=0、列仍 nullable、models 仅注释或零改）；6. **判分/掌握度/排期算法零改**（`judge/`、`recompute.py`、`review_policy.py` diff=0 取证）；7. CI 后端全量+新增、前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥1（去 topic 必填闸）+ 字节还原。
+【蕴含表】删 topic 必填闸 → DoD1 红；改 DB NOT NULL 或加回填迁移 → 违 DoD5（零迁移红线）即停；动判分/掌握度/排期 → DoD6 红；概念预选做成硬必填 → 违 DoD4 软引导口径。
+【必改清单（文件名到文件级）】`wengu-api/app/services/intake.py`（topic_required 闸）、`wengu-web/src/pages/IntakePage.tsx`（必填禁用 + 概念预选 + suggested_topic 预填）、`wengu-web/tests/intakePage.test.ts`、`wengu-api/tests/integration/test_intake_api.py`（topic_required 断言）、docs/STATUS.md（交付区+指针句）、CHANGELOG、TICKETS、build-plan。明确不改：`models/mistakes.py` primary_topic_id nullable 约束、migrations、`judge/`/`recompute.py`/`review_policy.py` 判分掌握度排期算法、老数据回填。
+【禁止】加迁移/改 DB NOT NULL/回填老行（决策人③留空）；把概念预选做成硬必填（只有主考点硬必填）；动判分/掌握度/排期算法；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-39-topic-required-guidance origin/main`（基线须含 P8-39 落盘 `aafa6f0`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，勿并行抢改 intake/IntakePage。
