@@ -218,6 +218,18 @@ def test_create_backup_is_read_only_and_complete(tmp_path: Path) -> None:
     _write(data_dir / "inbox" / "pending.json", '{"items": []}')
     _write(data_dir / "inbox" / ".processed" / "old.json", "{}")
 
+    # P8-19：课表行含学期区间两列，备份必须原样带出（两消费点之二）。
+    conn = sqlite3.connect(str(settings.db_path))
+    try:
+        conn.execute(
+            "INSERT INTO timetable_slots"
+            " (weekday, period, subject, note, date_start, date_end) VALUES"
+            " (1, 1, '数学', NULL, '2026-09-01', '2027-01-31')"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
     before = _table_snapshot(settings.db_path)
     result = create_backup(settings)
     after = _table_snapshot(settings.db_path)
@@ -248,6 +260,7 @@ def test_create_backup_is_read_only_and_complete(tmp_path: Path) -> None:
         assert manifest["counts"]["knowledge_seed"] == 1
         assert manifest["counts"]["practice_records"] == 1
         assert manifest["counts"]["dictation_sheets"] == 1
+        assert manifest["counts"]["timetable_slots"] == 1
         for item in manifest["files"]:
             payload = zf.read(item["path"])
             assert len(payload) == item["size_bytes"]
@@ -266,6 +279,14 @@ def test_create_backup_is_read_only_and_complete(tmp_path: Path) -> None:
         assert conn.execute("SELECT version_num FROM alembic_version").fetchone()[0] == (
             manifest["alembic_version"]
         )
+        slot_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(timetable_slots)")
+        }
+        assert {"date_start", "date_end"} <= slot_columns
+        slot = conn.execute(
+            "SELECT subject, date_start, date_end FROM timetable_slots"
+        ).fetchone()
+        assert slot == ("数学", "2026-09-01", "2027-01-31")
     finally:
         conn.close()
 

@@ -218,7 +218,15 @@ async def _add_timetable_slot(
     factory: async_sessionmaker, *, weekday: int = 1, period: int = 1
 ) -> None:
     async with factory() as session, session.begin():
-        session.add(TimetableSlot(weekday=weekday, period=period, subject="数学"))
+        session.add(
+            TimetableSlot(
+                weekday=weekday,
+                period=period,
+                subject="数学",
+                date_start=date(2026, 1, 1),
+                date_end=date(2027, 12, 31),
+            )
+        )
 
 
 async def _row_counts(factory: async_sessionmaker) -> dict[str, int]:

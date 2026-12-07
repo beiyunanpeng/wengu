@@ -78,6 +78,7 @@ import type {
   SessionStatus,
   SetupStatus,
   SubjectsResponse,
+  TimetableCopyResponse,
   TimetableResponse,
   TimetableSlot,
   TopicListResponse,
@@ -1151,8 +1152,23 @@ export function lockParent(): Promise<SessionStatus> {
   return requestJson<SessionStatus>("/api/session/lock", "POST", {});
 }
 
-export function getTimetable(): Promise<TimetableResponse> {
-  return apiRequest<TimetableResponse>("/api/timetable");
+export function getTimetable(date?: string): Promise<TimetableResponse> {
+  const query = date ? `?${new URLSearchParams({ date }).toString()}` : "";
+  return apiRequest<TimetableResponse>(`/api/timetable${query}`);
+}
+
+export function copyTimetable(payload: {
+  mode: "term" | "week";
+  source_date: string;
+  target_date_start?: string;
+  target_date_end?: string;
+  target_date?: string;
+}): Promise<TimetableCopyResponse> {
+  return requestJson<TimetableCopyResponse>(
+    "/api/timetable/copy",
+    "POST",
+    payload,
+  );
 }
 
 export interface TimetableSlotPayload {
@@ -1160,6 +1176,8 @@ export interface TimetableSlotPayload {
   period: number;
   subject: string;
   note?: string | null;
+  date_start: string;
+  date_end: string;
 }
 
 export function createTimetableSlot(

@@ -7856,3 +7856,24 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单】models/schedule.py、api/schedule.py、services/backup.py(若需)、migrations/0028、tests/integration/{test_schedule_api,test_backup_api,test_migrations}.py、前端 SchedulePage.tsx/endpoints.ts/types.ts/schedulePage.test.ts、presentation.test.ts(若连带)、**目录结构.md/wengu-api/README.md/docs/STATUS.md 三处 head 锚点 0027→0028**、STATUS/CHANGELOG/TICKETS/build-plan。明确不改：calendar_events 考试日放宽逻辑、dictation/paper/pomodoro。
 【禁止】新增表（改 timetable_slots、表数仍24）；加 feature flag/旧模式回退开关（D16=B）；漏同步 head 锚点三处（第73次/P8-22教训）；漏 test_migrations 三断言（第28次教训）；动考试日放宽逻辑；迁移漏回退说明；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-19-timetable-term-range origin/main`；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。
+
+### P8-19 交付补记（2026-12-06，施工方）
+
+- **交付分支** `feat/p8-19-timetable-term-range`，基线 `70ddca7`（fetch 失败但本地 main/origin 同为
+  `70ddca7` 且对象存在）；**PR→SHA 待审核方推送/合并后回填**。
+- R1/R2：模型加 date_start/date_end + UNIQUE(weekday,period,date_start) + date_range CHECK；period 1–16。
+- R3：copy 端点两模式；冲突行跳过计数；week 模式以周一为界生成 [Mon, Mon+6] 单周区间（卡面未细化周界，
+  按此实现并在报告注明）。
+- R4：list?date 生效区间过滤；backup 原样带出（导出库 PRAGMA/行值断言）。
+- R5：无 feature flag/旧模式开关（静态用例钉死 D16=B）。
+- R6：迁移 0028 两趟 recreate（SQLite batch 单趟加列去默认会因复制 SELECT 缺列而 NOT NULL 失败，
+  已踩坑并修正）；不新增表（24）；旧行保留（哨兵 1970-01-01）；head 锚点三处同步
+  0028_timetable_term_range；test_migrations head/表数/up-down-up 同轮。
+- 连带（如实报）：`/api/recitations/seed-vocab` 的 head 闸门前移 0028（否则 6 例误报 db_not_migrated）；
+  `test_review_calendar_api` 与 `test_subject_source` 的课表夹具补学期区间（必填列）。
+- 实跑：后端全量 **1116**（config 移开→跑→字节还原 sha256 `4e5eafbd…` 一致）；前端 **174/0**
+  （盘上基线 171，卡面 167 少算 P8-24 合并；本票 +3）；`tsc` 0；`ruff` 全仓绿；守卫 25；docs 13。
+- 蕴含靶 1–7 各单独见红后字节还原（sha256 一致）；迁移 up/down/up 实录见 STATUS 条目。
+- DoD 截图（scratch 隔离实例：独立 SQLite + 独立端口，未触在线服务/生产库）存工作区外
+  `.scratch-p819/shots/`。
+- 待审核方：推送/开 PR/合并；合并后回填 PR→SHA 锚点并做合并留痕双写（STATUS 状态词 + 锚点）。

@@ -56,7 +56,7 @@ test("全站 size= 各档分布字面表（禁止为放大字号逐处漂移声�
   };
   walk(join(WEB_ROOT, "src"));
   assert.deepEqual(counts, {
-    sm: 164,
+    sm: 165,
     sub: 100,
     "compact-sm": 72,
     xs: 28,

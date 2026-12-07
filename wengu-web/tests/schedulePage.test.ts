@@ -21,3 +21,33 @@ test("P8-17 R3：学科 Select 走 useSubjects，slots/events 按 subject 纯筛
   assert.ok(src.includes("{visibleSlots.map((slot) => ("));
   assert.ok(src.includes("{visibleEvents.map((event) => ("));
 });
+
+test("P8-19：课表按 today 查询 + 表单带学期区间 + period 上限 16", () => {
+  const src = read("src/pages/SchedulePage.tsx");
+  assert.ok(src.includes("getTimetable(todayISO)"), "列表必须按今天取生效学期");
+  assert.ok(src.includes("date_start: termStart"));
+  assert.ok(src.includes("date_end: termEnd"));
+  assert.ok(src.includes("max={16}"), "节次上限必须 16");
+  assert.ok(src.includes("periodValue <= 16"));
+  assert.ok(src.includes('label="学期开始"') && src.includes('label="学期结束"'));
+  assert.ok(src.includes("生效区间"));
+});
+
+test("P8-19：copy 两模式接线（整学期/周复制），结果落库后重载", () => {
+  const src = read("src/pages/SchedulePage.tsx");
+  assert.ok(src.includes("copyTimetable("));
+  assert.ok(src.includes("mode: \"term\""));
+  assert.ok(src.includes("mode: \"week\""));
+  assert.ok(src.includes("target_date_start: copyTargetStart"));
+  assert.ok(src.includes("target_date_end: copyTargetEnd"));
+  assert.ok(src.includes("target_date: copyTargetDate"));
+  assert.ok(src.includes("await load();"), "复制成功后必须重载课表");
+  assert.ok(src.includes('label="复制课表"') || src.includes("复制课表"));
+});
+
+test("P8-19 D16=B：不留旧模式 feature flag", () => {
+  const src = read("src/pages/SchedulePage.tsx");
+  for (const token of ["feature_flag", "FEATURE_FLAG", "TIMETABLE_V2", "use_legacy"]) {
+    assert.ok(!src.includes(token), token);
+  }
+});

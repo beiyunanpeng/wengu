@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 
 import { errorMessage } from "../api/client";
 import {
+  copyTimetable,
   createCalendarEvent,
   createTimetableSlot,
   deleteCalendarEvent,
@@ -65,6 +66,21 @@ export default function SchedulePage() {
   const [period, setPeriod] = useState<string | number>(1);
   const [subject, setSubject] = useState("");
   const [note, setNote] = useState("");
+  const todayISO = toISODate(new Date());
+  const [termStart, setTermStart] = useState(todayISO);
+  const [termEnd, setTermEnd] = useState(
+    toISODate(new Date(Date.now() + 140 * 24 * 3600 * 1000)),
+  );
+
+  // P8-19 copy：整学期复制 / 周课表复制到目标周。
+  const [copyMode, setCopyMode] = useState<"term" | "week">("term");
+  const [copySource, setCopySource] = useState(todayISO);
+  const [copyTargetStart, setCopyTargetStart] = useState(termStart);
+  const [copyTargetEnd, setCopyTargetEnd] = useState(termEnd);
+  const [copyTargetDate, setCopyTargetDate] = useState(
+    toISODate(new Date(Date.now() + 7 * 24 * 3600 * 1000)),
+  );
+  const [copyNotice, setCopyNotice] = useState<string | null>(null);
 
   const [date, setDate] = useState(toISODate(new Date()));
   const [title, setTitle] = useState("");
@@ -76,7 +92,7 @@ export default function SchedulePage() {
     setLoading(true);
     try {
       const [timetable, calendar] = await Promise.all([
-        getTimetable(),
+        getTimetable(todayISO),
         getCalendarEvents(),
       ]);
       setSlots(timetable.items);
@@ -105,14 +121,53 @@ export default function SchedulePage() {
     setBusy(true);
     setActionError(null);
     try {
+      if (termEnd < termStart) {
+        setActionError("学期结束日期不能早于开始日期");
+        return;
+      }
       await createTimetableSlot({
         weekday: Number(weekday),
         period: periodValue,
         subject: subject.trim(),
         note: note.trim() || null,
+        date_start: termStart,
+        date_end: termEnd,
       });
       setSubject("");
       setNote("");
+      await load();
+    } catch (cause) {
+      setActionError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runCopy() {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    setCopyNotice(null);
+    try {
+      const response = await copyTimetable(
+        copyMode === "term"
+          ? {
+              mode: "term",
+              source_date: copySource,
+              target_date_start: copyTargetStart,
+              target_date_end: copyTargetEnd,
+            }
+          : {
+              mode: "week",
+              source_date: copySource,
+              target_date: copyTargetDate,
+            },
+      );
+      setCopyNotice(
+        `已复制 ${response.copied} 节（跳过 ${response.skipped} 节）；目标区间 ${response.date_start} ~ ${response.date_end}`,
+      );
       await load();
     } catch (cause) {
       setActionError(errorMessage(cause));
@@ -184,7 +239,7 @@ export default function SchedulePage() {
 
   const periodValue = Number(period);
   const periodValid =
-    Number.isInteger(periodValue) && periodValue >= 1 && periodValue <= 12;
+    Number.isInteger(periodValue) && periodValue >= 1 && periodValue <= 16;
 
   // 纯筛选：只收窄两个视图的展示子集（不改数据、不写库）。
   const visibleSlots = subjectFilter
@@ -242,7 +297,7 @@ export default function SchedulePage() {
               <Group justify="space-between" align="center">
                 <Text fw={600}>每周课表</Text>
                 <Text size="sub" c="dimmed">
-                  一节一科；改课请先删除再添加
+                  按学期区间生效（查看今天）；一节一科，改课请先删除再添加
                 </Text>
               </Group>
 
@@ -258,6 +313,7 @@ export default function SchedulePage() {
                       <Table.Th>节次</Table.Th>
                       <Table.Th>科目</Table.Th>
                       <Table.Th>备注</Table.Th>
+                      <Table.Th>生效区间</Table.Th>
                       {unlocked && <Table.Th />}
                     </Table.Tr>
                   </Table.Thead>
@@ -270,6 +326,9 @@ export default function SchedulePage() {
                         <Table.Td>第{slot.period}节</Table.Td>
                         <Table.Td>{slot.subject}</Table.Td>
                         <Table.Td>{slot.note ?? "—"}</Table.Td>
+                        <Table.Td>
+                          {slot.date_start} ~ {slot.date_end}
+                        </Table.Td>
                         {unlocked && (
                           <Table.Td>
                             <Button
@@ -306,7 +365,7 @@ export default function SchedulePage() {
                       value={period}
                       onChange={setPeriod}
                       min={1}
-                      max={12}
+                      max={16}
                       w={100}
                     />
                     <Select
@@ -325,12 +384,94 @@ export default function SchedulePage() {
                       onChange={(event) => setNote(event.currentTarget.value)}
                       w={220}
                     />
+                    <TextInput
+                      label="学期开始"
+                      type="date"
+                      value={termStart}
+                      onChange={(event) => setTermStart(event.currentTarget.value)}
+                      w={170}
+                    />
+                    <TextInput
+                      label="学期结束"
+                      type="date"
+                      value={termEnd}
+                      onChange={(event) => setTermEnd(event.currentTarget.value)}
+                      w={170}
+                    />
                     <Button
                       onClick={() => void addSlot()}
                       loading={busy}
                       disabled={!subject.trim() || !periodValid}
                     >
                       添加课
+                    </Button>
+                  </Group>
+                  <Divider my="xs" label="复制课表" labelPosition="left" />
+                  {copyNotice && (
+                    <Text size="sm" c="teal">
+                      {copyNotice}
+                    </Text>
+                  )}
+                  <Group align="flex-end" wrap="wrap">
+                    <Select
+                      label="复制模式"
+                      data={[
+                        { value: "term", label: "整学期复制" },
+                        { value: "week", label: "周课表复制到目标周" },
+                      ]}
+                      value={copyMode}
+                      onChange={(value) =>
+                        setCopyMode(value === "week" ? "week" : "term")
+                      }
+                      w={200}
+                      allowDeselect={false}
+                    />
+                    <TextInput
+                      label="源日期"
+                      type="date"
+                      value={copySource}
+                      onChange={(event) => setCopySource(event.currentTarget.value)}
+                      w={170}
+                    />
+                    {copyMode === "term" ? (
+                      <>
+                        <TextInput
+                          label="目标学期开始"
+                          type="date"
+                          value={copyTargetStart}
+                          onChange={(event) =>
+                            setCopyTargetStart(event.currentTarget.value)
+                          }
+                          w={170}
+                        />
+                        <TextInput
+                          label="目标学期结束"
+                          type="date"
+                          value={copyTargetEnd}
+                          onChange={(event) =>
+                            setCopyTargetEnd(event.currentTarget.value)
+                          }
+                          w={170}
+                        />
+                      </>
+                    ) : (
+                      <TextInput
+                        label="目标周内任一日期"
+                        type="date"
+                        value={copyTargetDate}
+                        onChange={(event) =>
+                          setCopyTargetDate(event.currentTarget.value)
+                        }
+                        w={190}
+                      />
+                    )}
+                    <Button
+                      variant="light"
+                      onClick={() => void runCopy()}
+                      loading={busy}
+                      disabled={!copySource}
+                    >
+                      复制课表
                     </Button>
                   </Group>
                 </>
@@ -362,6 +503,7 @@ export default function SchedulePage() {
                       <Table.Th>标题</Table.Th>
                       <Table.Th>学科</Table.Th>
                       <Table.Th>备注</Table.Th>
+                      <Table.Th>生效区间</Table.Th>
                       {unlocked && <Table.Th />}
                     </Table.Tr>
                   </Table.Thead>

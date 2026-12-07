@@ -168,7 +168,7 @@ def test_migrations_upgrade_and_downgrade(tmp_path) -> None:
             head = connection.scalar(text("SELECT version_num FROM alembic_version"))
     finally:
         engine.dispose()
-    assert head == "0027_papers"
+    assert head == "0028_timetable_term_range"
 
     command.downgrade(config, "base")
     assert _tables(db_path) - {"alembic_version"} == set()
@@ -187,7 +187,7 @@ def test_0027_papers_up_down_up(tmp_path) -> None:
     command.upgrade(config, "0026_recitation_source")
     assert "papers" not in _tables(db_path)
 
-    command.upgrade(config, "head")
+    command.upgrade(config, "0027_papers")
     assert "papers" in _tables(db_path)
     engine = create_engine(f"sqlite:///{db_path.as_posix()}")
     try:
@@ -291,7 +291,15 @@ def test_p2_3_timetable_and_calendar_up_down_up(tmp_path) -> None:
             event_indexes = {
                 index["name"] for index in inspector.get_indexes("calendar_events")
             }
-        assert slot_columns == {"id", "weekday", "period", "subject", "note"}
+        assert slot_columns == {
+            "id",
+            "weekday",
+            "period",
+            "subject",
+            "note",
+            "date_start",
+            "date_end",
+        }
         assert event_columns == {
             "id",
             "date",
@@ -300,14 +308,15 @@ def test_p2_3_timetable_and_calendar_up_down_up(tmp_path) -> None:
             "subject",
             "note",
         }
-        assert "uq_timetable_slots_weekday_period" in slot_uniques
+        assert "uq_timetable_slots_weekday_period_start" in slot_uniques
         assert "ix_calendar_events_date" in event_indexes
 
         with engine.begin() as connection:
             connection.execute(
                 text(
-                    "INSERT INTO timetable_slots (weekday, period, subject)"
-                    " VALUES (1, 1, '数学')"
+                    "INSERT INTO timetable_slots"
+                    " (weekday, period, subject, date_start, date_end)"
+                    " VALUES (1, 1, '数学', '2026-09-01', '2027-01-31')"
                 )
             )
             with pytest.raises(
@@ -315,15 +324,17 @@ def test_p2_3_timetable_and_calendar_up_down_up(tmp_path) -> None:
             ):
                 connection.execute(
                     text(
-                        "INSERT INTO timetable_slots (weekday, period, subject)"
-                        " VALUES (1, 1, '语文')"
+                        "INSERT INTO timetable_slots"
+                        " (weekday, period, subject, date_start, date_end)"
+                        " VALUES (1, 1, '语文', '2026-09-01', '2027-01-31')"
                     )
                 )
             with pytest.raises(sqlalchemy.exc.IntegrityError, match="CHECK"):
                 connection.execute(
                     text(
-                        "INSERT INTO timetable_slots (weekday, period, subject)"
-                        " VALUES (9, 1, '语文')"
+                        "INSERT INTO timetable_slots"
+                        " (weekday, period, subject, date_start, date_end)"
+                        " VALUES (9, 1, '语文', '2026-09-01', '2027-01-31')"
                     )
                 )
             connection.execute(
@@ -2083,3 +2094,116 @@ def test_p1_17_correction_notes_nullable_and_append_only_guard(tmp_path) -> None
         assert "correction_notes" in columns
     finally:
         engine.dispose()
+
+
+@pytest.mark.integration
+def test_0028_timetable_term_range_up_down_up(tmp_path) -> None:
+    """R6：0028 重建 timetable_slots（加区间/period16/UNIQUE）→ 回退 → 再升级。
+
+    - 不新增表（表数仍 24）；head=0028_timetable_term_range。
+    - 既有行数据保留（recreate 重建不丢 weekday/period/subject/note）。
+    - 约束集合：period 1–16、date_end>=date_start、UNIQUE 含 date_start。
+    """
+
+    db_path = tmp_path / "timetable-migration.db"
+    config = _alembic_config(db_path)
+
+    command.upgrade(config, "0027_papers")
+    tables_before = _tables(db_path)
+    assert "timetable_slots" in tables_before
+    assert len(tables_before - {"alembic_version"}) == 24
+
+    # 0027 旧结构：写入一行，升级后必须原样保留（区间取哨兵）
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO timetable_slots"
+                    " (weekday, period, subject, note) VALUES"
+                    " (3, 12, '数学', '升级前')"
+                )
+            )
+    finally:
+        engine.dispose()
+
+    command.upgrade(config, "head")
+    tables_after = _tables(db_path)
+    assert len(tables_after - {"alembic_version"}) == 24  # 不新增表
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(
+                text("SELECT version_num FROM alembic_version")
+            )
+            columns = {
+                c["name"] for c in inspect(connection).get_columns("timetable_slots")
+            }
+            row = connection.execute(
+                text(
+                    "SELECT weekday, period, subject, note, date_start, date_end"
+                    " FROM timetable_slots"
+                )
+            ).one()
+            ddl = connection.scalar(
+                text("SELECT sql FROM sqlite_master WHERE name='timetable_slots'")
+            )
+    finally:
+        engine.dispose()
+    assert head == "0028_timetable_term_range"
+    assert columns == {
+        "id",
+        "weekday",
+        "period",
+        "subject",
+        "note",
+        "date_start",
+        "date_end",
+    }
+    assert row == (3, 12, "数学", "升级前", "1970-01-01", "1970-01-01")
+    assert "period BETWEEN 1 AND 16" in ddl
+    assert "date_end >= date_start" in ddl
+    assert "uq_timetable_slots_weekday_period_start" in ddl
+
+    # 回退：删两列、回 1–12 与旧 UNIQUE，数据行仍在
+    command.downgrade(config, "0027_papers")
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(
+                text("SELECT version_num FROM alembic_version")
+            )
+            columns = {
+                c["name"] for c in inspect(connection).get_columns("timetable_slots")
+            }
+            row = connection.execute(
+                text(
+                    "SELECT weekday, period, subject, note FROM timetable_slots"
+                )
+            ).one()
+            ddl = connection.scalar(
+                text("SELECT sql FROM sqlite_master WHERE name='timetable_slots'")
+            )
+    finally:
+        engine.dispose()
+    assert head == "0027_papers"
+    assert columns == {"id", "weekday", "period", "subject", "note"}
+    assert row == (3, 12, "数学", "升级前")
+    assert "period BETWEEN 1 AND 12" in ddl
+    assert "uq_timetable_slots_weekday_period" in ddl
+
+    # 再升级可重入
+    command.upgrade(config, "head")
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(
+                text("SELECT version_num FROM alembic_version")
+            )
+            count = connection.scalar(
+                text("SELECT COUNT(*) FROM timetable_slots")
+            )
+    finally:
+        engine.dispose()
+    assert head == "0028_timetable_term_range"
+    assert count == 1
