@@ -8266,3 +8266,17 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单（文件名到文件级）】`wengu-api/app/services/backup.py`（只读校验函数）、`wengu-api/app/api/backup.py`（verify 端点）、`wengu-web/src/pages/BackupPage.tsx`（恢复链接 + J1 文案）、`wengu-web/src/api/endpoints.ts`/`types.ts`（若加校验调用）、`wengu-api/tests/integration/test_backup_api.py`（校验绿/红 + 只读字节不变 + P9 复用断言）、`wengu-web/tests/backupPage.test.ts`（若存在，J1 文案静态断言）、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。**零迁移**。明确不改：`create_backup` 打包排除逻辑（uploads/seeds_local/inbox/config 现状、audio 不进包）、`_add_tree`/`_add_inbox`、恢复脚本 `restore.ps1`。
 【禁止】把 audio/PIN/退役缓存加进包（P9 红线，复用现有断言不放松）；校验过程改写/重打包（必须只读）；做热恢复/加密云备份（缓做，超范围）；新造恢复端点/逻辑（只链接化文案）；新增迁移；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-29-backup-verify origin/main`（基线须含 P8-26 留痕 `bf4d85a`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。第 7 批末票。
+
+### P8-29 交付补记（2026-12-08，施工方）
+
+- 交付分支 `feat/p8-29-backup-verify`，基线 `7d2ca06`（含 P8-26 留痕 `bf4d85a`）；**PR→SHA 锚点合并后回填**。
+- 后端：`services/backup.py::verify_backup` 只读打开 zip → `testzip` → manifest 版本/文件清单
+  （逐文件 size+sha256）与实际条目双向一致 → 临时目录解出 `wengu.db` 核对 alembic head/表计数；
+  前后包 sha256 必须一致。`api/backup.py` 新增家长专属 `GET /api/backup/verify/{name}`，
+  损坏/篡改返回 200 `ok=false + problems`；非法名/不存在沿用 400/404。
+- 前端：BackupPage 恢复步骤改为 `docs/deploy/backup-restore.md` 与 `scripts/restore.ps1` 可点链接；
+  J1 文案写明不含 PIN / 音频（data/audio）/ 退役缓存；列表行新增「只读校验」并展示 problems。
+- 实跑：后端全量 **1139 passed**（基线 1138 + 1）、前端 **198/0**、`tsc` 0、`ruff` 全仓绿、
+  守卫 25；DoD 截图（scratch 隔离实例，独立 SQLite/端口）存工作区外 `.scratch-p829/shots/`。
+- 换靶：`verify_backup` 禁用 manifest 表计数比较 → 篡改包测试红；字节还原 sha256 一致后再跑 GREEN。
+- 只读取证：API 校验前后包 sha256 相同；打包排除逻辑/`_add_tree`/`_add_inbox`/`restore.ps1` diff=0。

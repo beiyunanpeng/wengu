@@ -6,6 +6,7 @@ import type {
   AttemptListResponse,
   BackupExportResponse,
   BackupListResponse,
+  BackupVerifyResponse,
   BankApproveResponse,
   BankChoice,
   BankDraftListResponse,
@@ -922,6 +923,14 @@ export function listBackups(): Promise<BackupListResponse> {
 
 export function backupDownloadUrl(filename: string): string {
   return `/api/backup/download/${encodeURIComponent(filename)}`;
+}
+
+export function verifyBackup(filename: string): Promise<BackupVerifyResponse> {
+  return apiRequest<BackupVerifyResponse>(
+    `/api/backup/verify/${encodeURIComponent(filename)}`,
+    {},
+    180_000,
+  );
 }
 
 export function getDashboard(

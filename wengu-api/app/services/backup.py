@@ -88,6 +88,17 @@ class BackupResult:
     manifest: dict[str, Any]
 
 
+@dataclass(frozen=True)
+class BackupVerification:
+    filename: str
+    ok: bool
+    sha256: str
+    size_bytes: int
+    manifest: dict[str, Any] | None
+    checked_files: int
+    problems: tuple[str, ...]
+
+
 def backups_dir(settings: Settings) -> Path:
     return Path(settings.data_dir) / "backups"
 
@@ -263,6 +274,138 @@ def create_backup(settings: Settings) -> BackupResult:
         )
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def verify_backup(path: Path) -> BackupVerification:
+    """只读校验导出包：zip 完整、manifest 与实际条目/计数/head 一致。
+
+    不重写、不重打包；校验前后包字节 sha256 必须一致，否则直接判失败。
+    """
+
+    before = _sha256_file(path)
+    size_bytes = path.stat().st_size
+    problems: list[str] = []
+    manifest: dict[str, Any] | None = None
+    checked_files = 0
+
+    try:
+        with zipfile.ZipFile(path) as zf:
+            bad_entry = zf.testzip()
+            if bad_entry is not None:
+                problems.append(f"zip 完整性失败：{bad_entry}")
+
+            names = {
+                name for name in zf.namelist() if not name.endswith("/")
+            }
+            if MANIFEST_NAME not in names:
+                problems.append("缺少 manifest.json")
+            else:
+                try:
+                    loaded = json.loads(zf.read(MANIFEST_NAME))
+                except (json.JSONDecodeError, UnicodeDecodeError, zipfile.BadZipFile):
+                    problems.append("manifest.json 无法解析")
+                else:
+                    if isinstance(loaded, dict):
+                        manifest = loaded
+                    else:
+                        problems.append("manifest.json 不是对象")
+
+            if manifest is not None:
+                if manifest.get("version") != MANIFEST_VERSION:
+                    problems.append(
+                        f"manifest 版本不符：{manifest.get('version')}"
+                    )
+                raw_files = manifest.get("files")
+                if not isinstance(raw_files, list):
+                    problems.append("manifest 文件清单缺失")
+                else:
+                    listed: set[str] = set()
+                    for item in raw_files:
+                        if not isinstance(item, dict):
+                            problems.append("manifest 文件条目格式非法")
+                            continue
+                        name = str(item.get("path") or "")
+                        if not name or name in listed:
+                            problems.append(f"manifest 文件条目重复或为空：{name}")
+                            continue
+                        listed.add(name)
+                        if name not in names:
+                            problems.append(f"清单文件缺失：{name}")
+                            continue
+                        digest = hashlib.sha256()
+                        actual_size = 0
+                        try:
+                            with zf.open(name) as fh:
+                                for chunk in iter(lambda: fh.read(CHUNK_SIZE), b""):
+                                    digest.update(chunk)
+                                    actual_size += len(chunk)
+                        except (zipfile.BadZipFile, OSError):
+                            problems.append(f"清单文件不可读：{name}")
+                            continue
+                        checked_files += 1
+                        if actual_size != item.get("size_bytes"):
+                            problems.append(f"文件大小不一致：{name}")
+                        if digest.hexdigest() != item.get("sha256"):
+                            problems.append(f"文件 sha256 不一致：{name}")
+
+                    actual = names - {MANIFEST_NAME}
+                    for name in sorted(actual - listed):
+                        problems.append(f"包内文件未列入清单：{name}")
+                    for name in sorted(listed - actual):
+                        problems.append(f"清单文件不在包内：{name}")
+
+                if DB_NAME not in names:
+                    problems.append("包内缺少 wengu.db")
+                else:
+                    manifest_counts = manifest.get("counts")
+                    if not isinstance(manifest_counts, dict):
+                        problems.append("manifest 表计数缺失")
+                    else:
+                        try:
+                            with tempfile.TemporaryDirectory(
+                                prefix="verify-backup-"
+                            ) as work:
+                                extracted = Path(work) / DB_NAME
+                                with zf.open(DB_NAME) as src, extracted.open(
+                                    "wb"
+                                ) as dst:
+                                    shutil.copyfileobj(src, dst)
+                                head, counts = _snapshot_meta(extracted)
+                        except (zipfile.BadZipFile, OSError, sqlite3.Error):
+                            problems.append("wengu.db 无法读取")
+                        else:
+                            if head != manifest.get("alembic_version"):
+                                problems.append(
+                                    "manifest alembic head 与包内数据库不一致"
+                                )
+                            try:
+                                expected_counts = {
+                                    str(key): int(value)
+                                    for key, value in manifest_counts.items()
+                                }
+                            except (TypeError, ValueError):
+                                problems.append("manifest 表计数格式非法")
+                            else:
+                                if counts != expected_counts:
+                                    problems.append(
+                                        "manifest 表计数与包内数据库不一致"
+                                    )
+    except (zipfile.BadZipFile, OSError):
+        problems.append("zip 无法打开")
+
+    after = _sha256_file(path)
+    if after != before:
+        problems.append("校验期间备份包字节发生变化")
+
+    return BackupVerification(
+        filename=path.name,
+        ok=not problems,
+        sha256=before,
+        size_bytes=size_bytes,
+        manifest=manifest,
+        checked_files=checked_files,
+        problems=tuple(problems),
+    )
 
 
 def rotate_backups(settings: Settings, keep: int = KEEP_BACKUPS) -> list[str]:

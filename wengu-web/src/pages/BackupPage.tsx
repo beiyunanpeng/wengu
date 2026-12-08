@@ -15,10 +15,11 @@ import {
 import { useEffect, useState } from "react";
 
 import { errorMessage } from "../api/client";
-import { backupDownloadUrl, exportBackup, listBackups } from "../api/endpoints";
+import { backupDownloadUrl, exportBackup, listBackups, verifyBackup } from "../api/endpoints";
 import type {
   BackupExportResponse,
   BackupListResponse,
+  BackupVerifyResponse,
 } from "../api/types";
 import { useParentSession } from "../parent/ParentSession";
 
@@ -44,6 +45,9 @@ export default function BackupPage() {
   const [busy, setBusy] = useState(false);
   const [exported, setExported] = useState<BackupExportResponse | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState<string | null>(null);
+  const [verification, setVerification] =
+    useState<BackupVerifyResponse | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -93,6 +97,23 @@ export default function BackupPage() {
     }
   }
 
+  async function handleVerify(filename: string) {
+    if (verifyBusy) {
+      return;
+    }
+    setVerifyBusy(filename);
+    setError(null);
+    setNotice(null);
+    setVerification(null);
+    try {
+      setVerification(await verifyBackup(filename));
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setVerifyBusy(null);
+    }
+  }
+
   if (!sessionLoading && !unlocked) {
     return (
       <Stack gap="md">
@@ -126,8 +147,28 @@ export default function BackupPage() {
       </Alert>
 
       <Alert color="orange" variant="light" title="恢复请按文档停机操作">
-        本系统不做运行中热替换数据库。恢复 = 停服务后整库替换，按仓库
-        `docs/deploy/backup-restore.md` 使用 `scripts/restore.ps1`；本页只负责导出与下载。
+        本系统不做运行中热替换数据库。恢复 = 停服务后整库替换，按仓库{" "}
+        <Anchor
+          href="https://github.com/beiyunanpeng/wengu/blob/main/docs/deploy/backup-restore.md"
+          target="_blank"
+          rel="noreferrer"
+        >
+          docs/deploy/backup-restore.md
+        </Anchor>{" "}
+        使用{" "}
+        <Anchor
+          href="https://github.com/beiyunanpeng/wengu/blob/main/scripts/restore.ps1"
+          target="_blank"
+          rel="noreferrer"
+        >
+          scripts/restore.ps1
+        </Anchor>
+        ；本页只负责导出、下载与只读校验。
+      </Alert>
+
+      <Alert color="gray" variant="light" title="导出包不含这些敏感项">
+        不含 PIN、不含音频（data/audio）、不含退役缓存；音频与缓存只留在本机数据目录，
+        不随备份上传。备份仍含全部错题与练习数据，请勿上传到任何外部服务。
       </Alert>
 
       {error && (
@@ -201,6 +242,34 @@ export default function BackupPage() {
           </Alert>
         )}
 
+        {verification && (
+          <Alert
+            color={verification.ok ? "teal" : "red"}
+            variant="light"
+            mb="sm"
+            title={
+              verification.ok
+                ? `校验通过：${verification.filename}`
+                : `校验失败：${verification.filename}`
+            }
+          >
+            <Stack gap={4}>
+              {verification.ok ? (
+                <Text>
+                  清单与实际 {verification.checked_files} 个文件一致；校验前后包字节未变化。
+                  sha256 <Code>{verification.sha256.slice(0, 16)}…</Code>
+                </Text>
+              ) : (
+                verification.problems.map((problem) => (
+                  <Text key={problem} c="red">
+                    · {problem}
+                  </Text>
+                ))
+              )}
+            </Stack>
+          </Alert>
+        )}
+
         {data && data.items.length > 0 ? (
           <Table striped highlightOnHover>
             <Table.Thead>
@@ -228,14 +297,26 @@ export default function BackupPage() {
                     <Code>{item.sha256.slice(0, 12)}…</Code>
                   </Table.Td>
                   <Table.Td>
-                    <Anchor
-                      href={backupDownloadUrl(item.filename)}
-                      download={item.filename}
-                      size="sm"
-                      onClick={() => setNotice(`开始下载 ${item.filename}`)}
-                    >
-                      下载
-                    </Anchor>
+                    <Group gap="sm">
+                      <Button
+                        variant="subtle"
+                        onClick={() => void handleVerify(item.filename)}
+                        loading={verifyBusy === item.filename}
+                        disabled={
+                          verifyBusy !== null && verifyBusy !== item.filename
+                        }
+                      >
+                        只读校验
+                      </Button>
+                      <Anchor
+                        href={backupDownloadUrl(item.filename)}
+                        download={item.filename}
+                        size="sm"
+                        onClick={() => setNotice(`开始下载 ${item.filename}`)}
+                      >
+                        下载
+                      </Anchor>
+                    </Group>
                   </Table.Td>
                 </Table.Tr>
               ))}
