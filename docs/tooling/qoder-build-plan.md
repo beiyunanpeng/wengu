@@ -8338,3 +8338,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - CI 三 job 全绿：api 6m33s / web 25s / transcribe 11s（日志实取）。
 - 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
 - **串行下一票 = P8-42 消息盒子（前端独立，待出投单块投单）；余 P8-41/43 碰 review.py。**
+
+### P8-42 投单块（2026-12-08，审核方出卡·前端为主·零迁移·第8批·U6 左下角消息盒子）
+
+【依赖】前置 P8-20/21（逾期/今日数据）已合并。决策人 2026-12-08 口径：① **不做打断式弹窗**，做**左下角常驻消息盒子**，聚合复习逾期 + 今日任务 + 设定的其他提醒；② 家长低频周报**暂缓**（另票/agent）。
+【实测前提（出卡已核，勿再臆断）】① `AppLayout.tsx:173` 番茄钟浮层 = `<Affix position={{ bottom: 16, right: 16 }} zIndex={300}>`——消息盒子**镜像到 bottom-left**（`{ bottom: 16, left: 16 }`），同 AppLayout 挂载模式；② `/api/dashboard`（dashboard.py:252）已返回 `overdue`（due_overdue）、`today`（due_today）、`recitations_today`、`reviews_this_week`、`streak.today_done`、`pomodoros_today` 等——**盒子数据源复用 dashboard，禁新造聚合端点**（若确缺字段，最小补 dashboard 字段须报审核方）；③ 「其他提醒」现仅番茄 `remind_below_pct` 阈值配置，无独立提醒事实源；④ 布局测试参照 `wengu-web/tests/pomodoro.test.ts`/`stickyPomodoro.test.ts`（无 appLayout.test.ts）。
+【任务】A) 新组件 `wengu-web/src/components/MessageTray.tsx`（命名可微调报审核方）：折叠/展开的左下角盒子，聚合三类条目——①复习逾期（overdue>0 显示"X 道逾期"）②今日任务（due_today/recitations_today 计数 + 跳转）③其他已设定提醒（现有 remind 配置项，无则该类不显示）；B) AppLayout 挂载 MessageTray（bottom-left Affix，与番茄钟 bottom-right 并存不冲突）；C) 条目点击跳转对应页（复习/背诵），**只读展示、不新造提醒事实来源、不改排期、不做打断弹窗**；D) 数据源复用 `getDashboard()`，禁新端点。
+【DoD（蕴含/空集/兜底）】1. 有逾期时盒子显示逾期条目（存在性断言：overdue>0 → 盒子含逾期项）；2. **空态优雅**：无逾期/无今日任务/无其他提醒时对应类目不显示、不空报（三类全空则盒子可折叠/隐藏）；3. **复用 dashboard 数据源**：无新聚合端点（`api/dashboard.py` diff=0，除非报审核方补字段）；**不新造提醒事实类型、不改排期**（migrations/learning_events 类型零增、review 排期 diff=0）；4. **无打断式弹窗**（决策人明确，禁引入 Modal/通知弹窗打断，diff 取证）；5. 左下角挂载与番茄钟右下角浮层不重叠冲突；6. CI 前端全绿 + tsc 0 + presentation 连带 +（若补 dashboard 字段）后端全绿 + ruff 绿 + 守卫 25；换靶 ≥1（空态或复用断言）+ 字节还原。
+【蕴含表】盒子造新提醒事实/新端点 → DoD3 红；引入打断弹窗 → DoD4 红（违决策人）；三类全空仍硬报空条目 → DoD2 红；与番茄钟浮层重叠 → DoD5 红；加迁移 → 违禁即停。
+【必改清单（文件名到文件级）】`wengu-web/src/components/MessageTray.tsx`（新建）、`wengu-web/src/components/AppLayout.tsx`（挂载 bottom-left）、`wengu-web/src/api/endpoints.ts`/`types.ts`（复用 dashboard，缺字段才补）、`wengu-web/tests/messageTray.test.ts`（新建，聚合/空态/复用断言）、`wengu-web/tests/presentation.test.ts`（连带）、（仅缺字段才动）`wengu-api/app/api/dashboard.py`+services、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。零迁移。明确不改：排期/判分/掌握度、番茄钟浮层挂载、learning_events 类型集合。
+【禁止】做打断式弹窗（决策人明确否）；新造提醒事实来源/事件类型；新造聚合端点（复用 dashboard）；改排期/判分；家长周报（暂缓另票）；新增迁移；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-42-message-tray origin/main`（基线须含 P8-40 留痕 `cd89c23`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。前端独立票，可与后端票并行但本批保守串行。
