@@ -8242,3 +8242,16 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 零迁移/红线取证：`migrations/`、`models/`、`recompute.py`、`review_policy.py`、`judge/`、P8-21 覆盖率算法
   diff=0；`_source.json` 响应前后 sha256 不变。
 - 残留：覆盖是"有过作答/练习"而非掌握度评分（页面已注明）；`_source.json` 缺失时版本卡显示不可用，不联网补。
+
+### P8-26 合并留痕（2026-12-08，审核方）
+
+- **PR #124 → main `6fdffb4`**（squash；交付提交 `bebac04`；基线 `5a06e8f`=当前 main，无分叉无冲突；分支合并后已删）。
+- 审核方独立复验（宿主复跑）：diff 面 14 文件 +1166/−12；定向后端（test_api_seed + test_practice_stats_api）**5 passed**；前端 **195/0**、tsc 0、ruff 全绿、docs 守卫 13 passed。
+- 后端红线取证：`migrations`/`models`/`recompute.py`/`review_policy.py`/`judge/` diff=0、`seeds/data/_source.json` diff=0（只读未改）。
+- 同源/离线取证：coverage 分母 `grade_scope_condition`（:210 与 P8-21 同源）、学科 `derive_subject_manifest`（:196 与 /api/subjects 同源）、I4 `_read_pinned_source`「只读 pinned、绝不联网补版本」（:148）。
+- 审核方自造换靶（独立于施工方分母/离线两靶）：把 coverage 学科 `derive_subject_manifest` 换硬编码 → `test_seed_coverage_tree_matches_practice_stats_and_pinned_version` 红、字节还原 diff=0（坐实学科同源有牙）。
+- 卡面缺陷第 82 次登 §7 第 67 条（必改清单漏 App.tsx 路由注册连带，新页面三处 nav+route+page，第 28/…/80 次同族）。
+- 决策人确认追认：nav 孩子组 `/coverage` 免 PIN；per-subject covered 采用「按知识点自身学科归属」比 P8-21 未分科低估更准（选 A，不强制逐字对齐，分母仍同源）。
+- CI 三 job 全绿：api 6m16s / web 20s / transcribe 6s（日志实取）。
+- 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- **第 7 批最后一票 = P8-29 备份只读校验 + J1（待出投单块投单）。**
