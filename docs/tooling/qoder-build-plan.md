@@ -8443,3 +8443,34 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单（文件名到文件级）】`wengu-api/app/services/review.py`（`replay_review_state:477` 终态破 + `derive_review_state` 对称复活 + next_schedule 生成）、`wengu-api/app/services/review_policy.py`（若复活落在 decide 需加「毕业态+wrong→reset」窄分支，**落点 loop 还是 decide 由施工方定并报审核方**）、`wengu-api/tests/unit/test_review_policy.py`（复活重放确定性 + rung=0 + 两类触发 + 毕业遇 correct 仍抛 + 普通不倒退回归）、`wengu-api/tests/integration/test_reviews_api.py`（端到端复活再现队列 + 不重复计错题）、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。零迁移。明确不改：`decide()` correct=True 分支 rung/间隔公式、`:864-869` 逐事件不变式语义（仅验证）、判分 `judge/`、GRADUATION_STREAK 值、mistakes 写入路径。
 【禁止】整体删除/恒真化 `:864-869`（破坏既有完整性守卫，第41次教训）；全局把 decide 的答错 rung 改 0（毁「答错不倒退」§6，仅毕业边界例外）；复活新建 mistakes 条目（违 §5 不重复计错题）；毕业态遇 correct=True 放宽不抛（数据完整性）；加迁移/新列（先报审核方）；动判分/选题/间隔公式；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-43-graduation-revive origin/main`（基线须含 P8-41 留痕 `2434684`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；**复活落点（loop vs decide）与 derive 侧对称性先报审核方**；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。**第 8 批末票**，与 P8-41 同碰 review.py 重放面，勿并行。
+
+
+### P8-43 交付补记（2026-12-08，施工方）
+
+- 分支 `feat/p8-43-graduation-revive`（基线 `f398241`），交付提交见 `git log`；**未推送、未建 PR、未合并**。
+- **复活落点=decide 窄边界（报审核方）**：`review_policy.decide` 在 `_validated` 之后、correct 分支之前加：
+  「`not correct` 且 `mastery_state(state) == "graduated"`」→ `next_state = initial_state()`（rung=0/times_wrong=1/
+  trailing=0）、`base_days = ladder[0]`、`interval = review_interval(...times_wrong=1)`、`graduated=False`。
+  与 `schedule_initial` 同口径：复活事件即新周期「首次答错」，不再重复 +times_wrong（卡面任务 A 写「重置后再对该 fact
+  走 decide」会得 times_wrong=2，与 DoD D1 的 times_wrong=1 冲突；按 D1 执行并报审核方）。
+- `replay_review_state`：移除旧「毕业后仍有事件」后置守卫，改为逐 fact 前置守卫——毕业态 + correct=True 仍抛
+  `ReviewStateError("毕业后仍有复习事件")`（含最后一个 fact，比旧守卫更严）；毕业态 + correct=False 交由 decide 复活。
+  `derive_review_state` 复用同一重放，两条路径对称。
+- **`:864-869` 未改**：`_completed_result` 的「已毕业但存在下一次排期 / 未毕业但缺少下一次排期」保持原样；复活序列下
+  毕业事件（graduated=True、无 next_schedule）与复活事件（graduated=False、有 next_schedule）各自满足，测试用
+  `_completed_result` 直接验证两事件。
+- 测试：单测 4 条（decide 复活、毕业遇对语义不变、普通答错不倒退回归、重放复活确定性 + 毕业遇对抛错）；
+  集成 1 条（API 3 连对毕业 → 手工按 complete_attempt 字段口径落 student_self 错答事实 + 新周期排期 → `derive_review_state`
+  复活 (0,1,0) → `due` 重现 → `_completed_result` 校验 A/B 不变式 → 第二圈毕业并以 system_quiz 来源再复活 → mistakes 数不变）。
+- 验证：后端全量 **1154 passed in 712.31s**（基线 1149 + 5）、前端 **210/0**、`tsc` 0、`ruff` 全仓绿、守卫 25
+  （EOL 6 + docs 13 + subject 6，改文档后复跑）；migrations/models/judge/recompute diff=0；本机 config 移开跑测后
+  字节还原 sha `4e5eafbd`。
+- 换靶：①`if not correct and mastery_state(state) == "graduated"` → `if False and ...` → 复活单测红（policy sha `212b5198…`）；
+  ②`if mastery_state(state) == "graduated" and fact.correct` → `if False and fact.correct` → 重放毕业遇对抛错用例红
+  （review sha `7aa3b021…`）；均字节还原后 GREEN。
+- 运行时取证（scratch 隔离：API `:8184` + Vite `:5192`，数据副本非生产库）：API 完成 3 连对（1/2/3 步状态与
+  `graduated_total=1`）→ 落 student_self 错答事实（due 2026-12-21）→ `due` 重现该题（schedule rung=0）、
+  `graduated_total=0`、`active=1`；复习页实拍「复习 #1 · 等级 1 · 基础间隔 1 天」；截图 `D:/MyProducts/StudyDesk/.scratch-p843/shots/`。
+- 残留/待复核：① **库内暂无「给已毕业错题追加错答」的写入入口**（无排期即无完成端点），本票交付的是重放/决策层复活
+  语义与不新建错题的保证；触发入口（如「错题本再次做错」）需另票接 UI/端点。② 复活后本轮 `times_wrong=1`（首错已计）、
+  间隔按首档算（若 mastery>0 仍走同一公式）。③ 毕业态遇答对在旧代码中「作为最后一个 fact 时不抛」，本票收紧为始终抛。

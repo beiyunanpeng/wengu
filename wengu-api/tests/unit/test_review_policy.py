@@ -6,6 +6,7 @@ import math
 from datetime import date
 
 import pytest
+from app.services.review import ReviewFact, ReviewStateError, replay_review_state
 from app.services.review_policy import (
     MATH_LADDER,
     MEMORY_LADDER,
@@ -93,6 +94,68 @@ def test_wrong_never_regresses_rung_but_resets_streak() -> None:
     assert decision.state == ReviewState(rung=2, times_wrong=1, trailing_correct=0)
     assert decision.base_days == MATH_LADDER[2]
     assert decision.graduated is False
+
+
+def test_graduated_wrong_revives_from_first_rung() -> None:
+    """U3 复活：毕业态再错 → initial_state + 首档间隔（唯一窄例外）。"""
+
+    graduated = ReviewState(rung=2, times_wrong=0, trailing_correct=3)
+    decision = decide(graduated, correct=False, completed_on=DAY)
+
+    assert decision.state == initial_state()
+    assert decision.base_days == MATH_LADDER[0]
+    assert decision.interval_days == 1
+    assert decision.due_on == date(2026, 10, 26)
+    assert decision.graduated is False
+
+
+def test_graduated_correct_stays_graduated_for_data_integrity() -> None:
+    """毕业态遇 correct=True 语义不变（重放侧仍按数据损坏抛错）。"""
+
+    graduated = ReviewState(rung=2, times_wrong=0, trailing_correct=3)
+    decision = decide(graduated, correct=True, completed_on=DAY)
+
+    assert decision.state.times_wrong == 0
+    assert decision.state.trailing_correct == 4
+    assert decision.interval_days is None
+    assert decision.graduated is True
+
+
+def test_normal_wrong_still_never_regresses_rung() -> None:
+    """D6 回归：非毕业态答错仍不倒退 rung（仅毕业边界例外）。"""
+
+    decision = decide(
+        ReviewState(rung=2, times_wrong=1, trailing_correct=0),
+        correct=False,
+        completed_on=DAY,
+    )
+    assert decision.state.rung == 2
+    assert decision.state.times_wrong == 2
+
+
+def _fact(correct: bool, day: int) -> ReviewFact:
+    return ReviewFact(correct=correct, completed_on=date(2026, 11, day), mastery=0.0)
+
+
+def test_replay_graduation_then_wrong_revives_deterministically() -> None:
+    """D3：毕业→再错→复活 两次重放同结果；毕业→再对仍抛（数据完整性）。"""
+
+    facts = [
+        _fact(True, 1),
+        _fact(True, 2),
+        _fact(True, 3),
+        _fact(False, 4),
+    ]
+    first = replay_review_state(facts, MATH_LADDER)
+    second = replay_review_state(facts, MATH_LADDER)
+    assert first == initial_state()
+    assert second == first
+
+    with pytest.raises(ReviewStateError, match="毕业后仍有复习事件"):
+        replay_review_state(
+            [_fact(True, 1), _fact(True, 2), _fact(True, 3), _fact(True, 4)],
+            MATH_LADDER,
+        )
 
 
 def test_memory_and_math_ladders_are_subject_specific() -> None:
