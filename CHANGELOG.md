@@ -9,6 +9,14 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-39 U2-A 上游考点/概念关联引导（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-39-topic-required-guidance`，基线 `2e08ff6`；**PR→SHA 锚点待合并后回填**）：
+  核对页转正确认强制主考点：`promote_draft` 对空/空白 `primary_topic_id` 抛
+  `DraftGateError("topic_required")`，仅约束新确认（幂等重试不受影响）；列保持 nullable、
+  零迁移、老 NULL 行不回填且照常查询展示。前端主考点未选时「确认入本」禁用并提示；
+  suggested_topic 预填；选定考点后该考点细概念默认全选（可增减/清空，不阻断确认），
+  无细标签时提示可留空或先新建。验证：后端全量 **1131**（+1）、前端 **191/0**、`tsc` 0、`ruff` 绿、守卫 25；
+  换靶删 topic 必填闸 → 无考点转正测试红、字节还原；连带 7 个既有测试夹具适配 legacy NULL。
+
 - **P8-27 U4 申诉改判入口（含后端·零迁移）**（2026-12-07，交付分支 `feat/p8-27-appeal-entry`，基线 `86cc066`；**PR #121 → main `7009b47`**）：
   错题详情新增 `POST /api/mistakes/{mistake_id}/appeal`，复用既有
   `append_user_decision(action="appealed", verdict="wrong")` 追加决策版本 + `grading:{id}:v{n}`

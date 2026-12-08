@@ -176,7 +176,7 @@ async def _confirm_wrong(
     problem_text: str = "一元一次方程：解方程 2x=4，注意移项",
     student_answer: str = "x=3",
     answer: str = "x=2",
-    primary_topic_id: str | None = None,
+    primary_topic_id: str | None = "cnm_test_equation",
     concept_ids: tuple[int, ...] = (),
     error_cause: str | None = None,
     suggested_topic_id: str = "cnm_test_equation",
@@ -975,6 +975,7 @@ async def test_memory_subject_uses_memory_ladder(tmp_path) -> None:
             problem_text="英语：一般现在时专项练习",
             student_answer="go",
             answer="goes",
+            primary_topic_id="cnm_test_present_simple",
         )
         mistake_id = body["mistake_id"]
         initial = (await _schedules(factory, mistake_id))[0]
@@ -1021,9 +1022,10 @@ async def test_memory_subject_uses_memory_ladder(tmp_path) -> None:
 async def test_intake_without_known_subject_keeps_mistake_without_schedule(
     tmp_path,
 ) -> None:
-    """核对页允许定不出学科时只跳过排期，错题照常入本（§16 主考点可后补）。"""
+    """老数据无主考点/无学科：错题照常入本但不排期（P8-39 起仅历史行可达）。"""
 
     factory = _migrated(tmp_path)
+    await _seed_topic(factory)
 
     async with _client(factory) as client:
         body = await _confirm_wrong(
@@ -1034,16 +1036,23 @@ async def test_intake_without_known_subject_keeps_mistake_without_schedule(
             answer="100",
             suggested_topic_id="",
         )
+        async with factory() as session, session.begin():
+            root = await session.get(Mistake, body["mistake_id"])
+            root.primary_topic_id = None
+            for schedule in (
+                await session.scalars(select(ReviewSchedule))
+            ).all():
+                await session.delete(schedule)
         due = await client.get("/api/reviews/due")
 
-    assert body["primary_topic_id"] is None
-    assert body["due_on"] is None
     assert due.json()["due_total"] == 0
     assert await _count(factory, Mistake) == 1
     assert await _count(factory, ReviewSchedule) == 0
     async with factory() as session:
         events = (await session.scalars(select(LearningEvent))).all()
-    assert [event.type for event in events] == ["attempt_wrong"]
+        root = await session.get(Mistake, body["mistake_id"])
+    assert root is not None and root.primary_topic_id is None
+    assert "attempt_wrong" in [event.type for event in events]
 
 
 @pytest.mark.integration

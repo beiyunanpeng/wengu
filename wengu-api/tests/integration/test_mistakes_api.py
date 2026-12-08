@@ -212,6 +212,7 @@ async def _import_draft(
 async def _create_mistake(
     client: AsyncClient,
     *,
+    factory: async_sessionmaker | None = None,
     problem_text: str = "一元一次方程：解方程 2x=4，注意移项",
     student_answer: str = "x=3",
     answer: str = "x=2",
@@ -228,6 +229,10 @@ async def _create_mistake(
     payload: dict = {"actor": "student"}
     if primary_topic_id is not None:
         payload["primary_topic_id"] = primary_topic_id
+    else:
+        # P8-39 起新确认强制主考点；老数据 NULL 需绕开闸门后直接落库模拟。
+        assert factory is not None, "primary_topic_id=None 需传 factory 模拟老行"
+        payload["primary_topic_id"] = "cnm_test_equation"
     if error_cause is not None:
         payload["error_cause"] = error_cause
     if concept_ids:
@@ -237,6 +242,12 @@ async def _create_mistake(
     )
     assert confirmed.status_code == 200, confirmed.text
     body = confirmed.json()
+    if primary_topic_id is None:
+        async with factory() as session, session.begin():
+            root = await session.get(Mistake, body["mistake_id"])
+            assert root is not None
+            root.primary_topic_id = None
+        body["primary_topic_id"] = None
     body["draft_id"] = draft_id
     return body
 
@@ -1256,7 +1267,11 @@ async def test_list_subject_filter_shares_dashboard_mapping(tmp_path) -> None:
             primary_topic_id="cnm_test_english",
         )
         m4 = await _create_mistake(
-            client, problem_text="无主考点题", answer="略", primary_topic_id=None
+            client,
+            factory=factory,
+            problem_text="无主考点题",
+            answer="略",
+            primary_topic_id=None,
         )
         m5 = await _create_mistake(
             client, problem_text="解方程 3x=9", answer="x=3", error_cause="calculation"
@@ -1923,7 +1938,7 @@ async def test_primary_topic_set_writes_root_and_audit_event_only(tmp_path) -> N
     )
 
     async with _client(factory) as client:
-        body = await _create_mistake(client, primary_topic_id=None)
+        body = await _create_mistake(client, factory=factory, primary_topic_id=None)
         mistake_id = body["mistake_id"]
         assert body["primary_topic_id"] is None
 
@@ -2046,9 +2061,11 @@ async def test_primary_topic_idempotency_key_includes_to_topic(tmp_path) -> None
     )
 
     async with _client(factory) as client:
-        mistake_id = (await _create_mistake(client, primary_topic_id=None))[
-            "mistake_id"
-        ]
+        mistake_id = (
+            await _create_mistake(
+                client, factory=factory, primary_topic_id=None
+            )
+        )["mistake_id"]
         baseline = len(await _event_rows(factory))
 
         first = await client.post(
@@ -2150,9 +2167,11 @@ async def test_primary_topic_child_area_no_pin(tmp_path) -> None:
     await _seed_topic(factory)
 
     async with _client(factory) as client:
-        mistake_id = (await _create_mistake(client, primary_topic_id=None))[
-            "mistake_id"
-        ]
+        mistake_id = (
+            await _create_mistake(
+                client, factory=factory, primary_topic_id=None
+            )
+        )["mistake_id"]
 
     async with _client(factory, unlock=False) as locked:
         edited = await locked.post(
@@ -2294,9 +2313,11 @@ async def test_primary_topic_round_trip_a_b_a_b_writes_four_events(tmp_path) -> 
     topic_b = "cnm_test_english"
 
     async with _client(factory) as client:
-        mistake_id = (await _create_mistake(client, primary_topic_id=None))[
-            "mistake_id"
-        ]
+        mistake_id = (
+            await _create_mistake(
+                client, factory=factory, primary_topic_id=None
+            )
+        )["mistake_id"]
         baseline = len(await _event_rows(factory))
         versions_before = await _count(factory, MistakeVersion)
 

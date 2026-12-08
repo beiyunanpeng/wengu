@@ -139,3 +139,18 @@ test("P8-35：ImportPage 按 section 拆分（批量=提示词+粘贴+监听；�
   assert.ok(src.includes("async function handleSubmit()"));
   assert.ok(src.includes("importTranscribe(["));
 });
+
+
+test("P8-39：主考点必填禁用 + suggested_topic 预填 + 概念默认预选（软引导）", () => {
+  const src = read("src/pages/IntakePage.tsx");
+  // 主考点硬必填：未选即进 blockingReason，确认按钮沿用 disabled={!!blockingReason}
+  assert.ok(src.includes('"必须先选择主考点才能确认入本"'));
+  assert.ok(src.includes("主考点 primary_topic_id（必填，决定同类题考核）"));
+  assert.ok(src.includes("const blockingReason = !topicId"));
+  assert.ok(src.includes("disabled={Boolean(blockingReason) || result !== null}"));
+  // 转录建议命中时预填主考点
+  assert.ok(src.includes("useState<string | null>(\n    draft.suggestion.topic_id,\n  )"));
+  // 选定考点后加载细标签并默认全选建议项；家长可清空，不阻断
+  assert.ok(src.includes("setConceptIds(response.items.map((concept) => concept.id))"));
+  assert.ok(src.includes("该主考点下暂无细标签：可留空入本"));
+});

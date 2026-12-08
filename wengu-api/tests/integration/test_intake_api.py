@@ -1,7 +1,7 @@
 """核对页确认入本集成测试（P1-6 · v2.5）。
 
 覆盖：待确认队列建议值、一键确认走唯一写入路径、转正闸门（正答必填、
-占位符拒绝、主考点可空但存在性校验、错答可空）、建议值/确认值分列存储、
+占位符拒绝、主考点必填且校验存在性、错答可空）、建议值/确认值分列存储、
 重复确认幂等、attempts 按 source 过滤回看。
 """
 
@@ -261,7 +261,7 @@ async def test_confirm_promotes_draft_through_unique_write_path(tmp_path) -> Non
 
 
 @pytest.mark.integration
-async def test_confirm_without_primary_topic_still_promotes(tmp_path) -> None:
+async def test_confirm_without_primary_topic_is_gated(tmp_path) -> None:
     factory = _migrated(tmp_path)
     await _seed_topics(factory)
     async with _client(factory) as client:
@@ -270,38 +270,64 @@ async def test_confirm_without_primary_topic_still_promotes(tmp_path) -> None:
             f"/api/imports/drafts/{draft_id}/confirm",
             json={"error_cause": "calculation", "actor": "parent"},
         )
+        blank = await client.post(
+            f"/api/imports/drafts/{draft_id}/confirm",
+            json={"primary_topic_id": "   ", "actor": "parent"},
+        )
 
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["primary_topic_id"] is None
-    assert body["due_on"] is not None
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"]["code"] == "topic_required"
+    assert blank.status_code == 422, blank.text
+    assert blank.json()["detail"]["code"] == "topic_required"
 
     async with factory() as session:
         draft = await session.get(IngestionDraft, draft_id)
-        assert draft.status == "promoted"
-
-        mistake = await session.get(Mistake, body["mistake_id"])
-        assert mistake.primary_topic_id is None
-        assert mistake.status == "active"
-
-        version = (await session.execute(select(MistakeVersion))).scalar_one()
-        assert version.confirmed_by == "parent"
-        assert version.confirmed_category_id is None
-        assert version.suggested_category_id == "cnm_001"
-        assert version.confirmed_error_cause == "calculation"
-
-        # 无主考点仍按草稿学科排原题复习；不写任何考核 attempt
-        schedule = (
-            await session.execute(
-                select(ReviewSchedule).where(
-                    ReviewSchedule.mistake_id == mistake.id
-                )
-            )
-        ).scalar_one()
-        assert schedule.due_date.isoformat() == body["due_on"]
+        assert draft.status == "draft"
         assert (
-            await session.execute(select(func.count()).select_from(Attempt))
+            await session.execute(select(func.count()).select_from(GradingResult))
         ).scalar_one() == 0
+        assert (
+            await session.execute(select(func.count()).select_from(Mistake))
+        ).scalar_one() == 0
+        assert (
+            await session.execute(select(func.count()).select_from(ReviewSchedule))
+        ).scalar_one() == 0
+        assert (
+            await session.execute(select(func.count()).select_from(LearningEvent))
+        ).scalar_one() == 0
+
+
+@pytest.mark.integration
+async def test_legacy_null_primary_topic_rows_still_readable(tmp_path) -> None:
+    """P8-39：老数据 NULL 不回填、不再校验，详情/列表照常展示。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topics(factory)
+    async with _client(factory) as client:
+        (draft_id,) = await _import_drafts(client, [_item()])
+        confirmed = await client.post(
+            f"/api/imports/drafts/{draft_id}/confirm",
+            json={"primary_topic_id": "cnm_001", "actor": "parent"},
+        )
+        assert confirmed.status_code == 200, confirmed.text
+        mistake_id = confirmed.json()["mistake_id"]
+
+        # 模拟本票之前已入库的老行：列保持 nullable，直接在库内清空主考点。
+        async with factory() as session, session.begin():
+            mistake = await session.get(Mistake, mistake_id)
+            mistake.primary_topic_id = None
+
+        detail = await client.get(f"/api/mistakes/{mistake_id}")
+        listed = await client.get("/api/mistakes")
+
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["primary_topic_id"] is None
+    assert detail.json()["primary_topic_subject"] == "未挂考点"
+    assert listed.status_code == 200, listed.text
+    assert any(
+        item["id"] == mistake_id and item["primary_topic_id"] is None
+        for item in listed.json()["items"]
+    )
 
 
 @pytest.mark.integration

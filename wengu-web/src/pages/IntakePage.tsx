@@ -110,6 +110,7 @@ function DraftCard({
       .then((response) => {
         if (active) {
           setConcepts(response.items);
+          setConceptIds(response.items.map((concept) => concept.id));
         }
       })
       .catch(() => {
@@ -171,15 +172,17 @@ function DraftCard({
 
   const placeholderInProblem = draft.problem_text.includes(PLACEHOLDER);
   const placeholderInStudent = draft.student_answer.includes(PLACEHOLDER);
-  const blockingReason = placeholderInProblem
-    ? "题目含占位符〔?〕，请重新拍照转录"
-    : placeholderInStudent
-      ? "错答含占位符〔?〕，请重新拍照转录"
-      : !standardAnswer.trim()
-        ? "缺正答：请补填卷面订正后的答案"
-        : standardAnswer.includes(PLACEHOLDER)
-          ? "正答仍含占位符，请补全"
-          : null;
+  const blockingReason = !topicId
+    ? "必须先选择主考点才能确认入本"
+    : placeholderInProblem
+      ? "题目含占位符〔?〕，请重新拍照转录"
+      : placeholderInStudent
+        ? "错答含占位符〔?〕，请重新拍照转录"
+        : !standardAnswer.trim()
+          ? "缺正答：请补填卷面订正后的答案"
+          : standardAnswer.includes(PLACEHOLDER)
+            ? "正答仍含占位符，请补全"
+            : null;
 
   const conceptData = concepts.map((concept) => ({
     value: String(concept.id),
@@ -268,7 +271,7 @@ function DraftCard({
             setConceptIds([]);
             setNewConceptName("");
           }}
-          label="主考点 primary_topic_id（决定是否推同类题考核）"
+          label="主考点 primary_topic_id（必填，决定同类题考核）"
           subject={draft.subject}
           initialLabel={
             draft.suggestion.topic_name
@@ -279,8 +282,8 @@ function DraftCard({
           }
         />
         <Text size="sub" c="dimmed">
-          选了主考点：到期时按该知识点检索同类题（有题就考、系统判分）；
-          不选：只排原题重做自评，不推考核。挂多个细概念仍可照常保存。
+          主考点必填：到期时按该知识点检索同类题（有题就考、系统判分）；
+          细概念默认带出建议项，可增减或清空，不阻断确认。
         </Text>
 
         <MultiSelect
@@ -294,6 +297,11 @@ function DraftCard({
           nothingFoundMessage="这个知识点下还没有细标签"
           placeholder={topicId ? "选择或搜索细标签" : "先选主考点"}
         />
+        {topicId && concepts.length === 0 && (
+          <Text c="dimmed">
+            该主考点下暂无细标签：可留空入本，或先新建一个；细概念不阻断确认。
+          </Text>
+        )}
 
         <Group align="flex-end">
           <TextInput

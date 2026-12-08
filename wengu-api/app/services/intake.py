@@ -356,10 +356,13 @@ async def promote_draft(
     cleaned_notes = (notes_source or "").strip() or None
 
     cleaned_topic = (primary_topic_id or "").strip() or None
-    if cleaned_topic is not None:
-        topic = await session.get(KnowledgeSeed, cleaned_topic)
-        if topic is None:
-            raise DraftGateError("primary_topic_unknown", "主考点不存在")
+    if cleaned_topic is None:
+        raise DraftGateError(
+            "topic_required", "必须先选择主考点才能转正入本"
+        )
+    topic = await session.get(KnowledgeSeed, cleaned_topic)
+    if topic is None:
+        raise DraftGateError("primary_topic_unknown", "主考点不存在")
 
     try:
         cleaned_error = clean_error_cause(error_cause)

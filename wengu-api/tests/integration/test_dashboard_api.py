@@ -26,6 +26,7 @@ from app.main import create_app
 from app.models import (
     Attempt,
     Concept,
+    GradingResult,
     GradingVersion,
     KnowledgeSeed,
     LearningEvent,
@@ -579,6 +580,7 @@ async def test_dashboard_subjects_split_graduated_and_exclude_voided(tmp_path) -
 async def _create_cause_mistake(
     client: AsyncClient,
     *,
+    factory: async_sessionmaker | None = None,
     primary_topic_id: str | None = "cnm_test_equation",
     suggestion: str | None = "计算失误",
     confirm_error_cause: str | None = None,
@@ -612,6 +614,13 @@ async def _create_cause_mistake(
     (draft_id,) = (draft["id"] for draft in drafts.json()["drafts"])
 
     payload: dict = {"actor": "student"}
+    legacy = not confirm_topic and confirm_error_cause is None
+    if legacy:
+        # P8-39 起新确认强制主考点；老行直接落库模拟（不动 append-only 版本）。
+        assert factory is not None, "confirm_topic=False 需传 factory 模拟老行"
+        return await _insert_legacy_cause_mistake(
+            factory, suggestion=suggestion, problem_text=item["problem_text"]
+        )
     if confirm_topic and primary_topic_id is not None:
         payload["primary_topic_id"] = primary_topic_id
     if confirm_error_cause is not None:
@@ -619,6 +628,72 @@ async def _create_cause_mistake(
     confirmed = await client.post(f"/api/imports/drafts/{draft_id}/confirm", json=payload)
     assert confirmed.status_code == 200, confirmed.text
     return confirmed.json()
+
+
+async def _insert_legacy_cause_mistake(
+    factory: async_sessionmaker,
+    *,
+    suggestion: str | None,
+    problem_text: str,
+) -> dict:
+    """P8-39 前置老行：无主考点、confirmed_by=NULL，只存 suggested 错因。"""
+
+    now = datetime.now(UTC)
+    suggested_error = {
+        "计算失误": "calculation",
+        "表达书写": "expression",
+    }.get(suggestion or "")
+    async with factory() as session, session.begin():
+        grading = GradingResult(
+            source_kind="problem_extraction",
+            source_id=uuid4().int % 2_000_000_000,
+            question_type="objective",
+            problem_text=problem_text,
+            student_answer="错答",
+            standard_answer="正答",
+            acceptable_answers_json="[]",
+            unordered=False,
+            status="confirmed",
+            current_version=1,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(grading)
+        await session.flush()
+        mistake = Mistake(
+            source_grading_id=grading.id,
+            status="active",
+            current_version=1,
+            primary_topic_id=None,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(mistake)
+        await session.flush()
+        session.add(
+            MistakeVersion(
+                mistake_id=mistake.id,
+                version=1,
+                problem_text=problem_text,
+                standard_answer="正答",
+                student_answer="错答",
+                is_correct=False,
+                status="confirmed",
+                suggested_concept_ids_json="[]",
+                confirmed_concept_ids_json="[]",
+                confirmed_by=None,
+                suggested_error_cause=suggested_error,
+                confirmed_error_cause=None,
+                created_at=now,
+            )
+        )
+        mistake_id = mistake.id
+    return {
+        "mistake_id": mistake_id,
+        "primary_topic_id": None,
+        "due_on": None,
+        "already_promoted": False,
+    }
 
 
 @pytest.mark.integration
@@ -634,7 +709,7 @@ async def test_error_cause_counts_suggested_only_when_unconfirmed(tmp_path) -> N
     async with _client(factory) as client:
         # 不确认主考点/错因/知识点 → confirmed_by=NULL；suggested="计算失误"→calculation。
         body = await _create_cause_mistake(
-            client, primary_topic_id=None, suggestion="计算失误", confirm_topic=False
+            client, factory=factory, primary_topic_id=None, suggestion="计算失误", confirm_topic=False
         )
         mistake_id = body["mistake_id"]
         async with factory() as session:
@@ -675,7 +750,7 @@ async def test_error_cause_distribution_mixed_and_self_consistent(tmp_path) -> N
         ))["mistake_id"]
         # M2 suggested-only calculation（confirmed_by=NULL，未挂考点）。
         m2 = (await _create_cause_mistake(
-            client, primary_topic_id=None, suggestion="计算失误", confirm_topic=False,
+            client, factory=factory, primary_topic_id=None, suggestion="计算失误", confirm_topic=False,
         ))["mistake_id"]
         # M3 unlabeled：confirmed_by=student 但 confirmed_error_cause=None，
         #    suggested=calculation 被确认值（None）压过 → 落 unlabeled，绝不落 calculation。
@@ -695,7 +770,7 @@ async def test_error_cause_distribution_mixed_and_self_consistent(tmp_path) -> N
         await _graduate(client, factory, m5, today)
         # M6 suggested-only expression 但作废 → 排除。
         m6 = (await _create_cause_mistake(
-            client, primary_topic_id=None, suggestion="表达书写", confirm_topic=False,
+            client, factory=factory, primary_topic_id=None, suggestion="表达书写", confirm_topic=False,
         ))["mistake_id"]
         voided = await client.post(f"/api/mistakes/{m6}/void", json={"actor": "parent"})
         assert voided.status_code == 200, voided.text
