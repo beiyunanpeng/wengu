@@ -69,8 +69,10 @@ from app.services.review_policy import (
 )
 
 REVIEW_SCHEDULED = "review_scheduled"
+REVIEW_DEFERRED = "review_deferred"
 REVIEW_EVENT_KIND = "review"
 REVIEW_ATTEMPT_KIND = "review"
+MAX_DEFER_DAYS = 30
 
 AttemptSource = Literal["student_self", "system_quiz"]
 DueTask = Literal["quiz", "self_eval", "redo"]
@@ -142,6 +144,17 @@ class ReviewFact:
 class ReviewHistory:
     state: ReviewState
     ladder: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class DeferDayResult:
+    """整天顺延结果：只报事实数量，不改任何排期算法。"""
+
+    target: date
+    days: int
+    next_date: date
+    deferred_ids: tuple[int, ...]
+    unchanged_ids: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -611,6 +624,160 @@ async def schedule_initial(
         created_at=moment,
     )
     return await _insert_schedule(session, schedule)
+
+
+def replay_due_date(base_due: date, defer_days: Sequence[int]) -> date:
+    """到期日重放：基准日 + 依次叠加顺延天数（纯函数，同输入必同输出）。"""
+
+    current = base_due
+    for days in defer_days:
+        if (
+            isinstance(days, bool)
+            or not isinstance(days, int)
+            or not 1 <= days <= MAX_DEFER_DAYS
+        ):
+            raise ReviewStateError("顺延事件 defer_days 非法")
+        current = current + timedelta(days=days)
+    return current
+
+
+def _defer_days_for_schedule(
+    event: LearningEvent, schedule_id: int
+) -> int | None:
+    payload = _decode_payload(event)
+    if payload.get("schedule_id") != schedule_id:
+        return None
+    days = payload.get("defer_days")
+    if (
+        isinstance(days, bool)
+        or not isinstance(days, int)
+        or not 1 <= days <= MAX_DEFER_DAYS
+    ):
+        raise ReviewStateError("顺延事件 defer_days 非法")
+    return days
+
+
+async def derive_due_date(
+    session: AsyncSession, schedule: ReviewSchedule
+) -> date:
+    """当前到期日 = 来源事件 due_on 叠加本排期的顺延事件（可整体重算）。"""
+
+    source = await session.get(LearningEvent, schedule.source_event_id)
+    if source is None:
+        raise ReviewStateError("排期缺少来源事件")
+    payload = _decode_payload(source)
+    raw = payload.get("due_on")
+    if not isinstance(raw, str):
+        raise ReviewStateError("排期来源事件缺少 due_on")
+    try:
+        base_due = date.fromisoformat(raw)
+    except ValueError:
+        raise ReviewStateError("排期来源事件 due_on 非法") from None
+
+    events = (
+        await session.scalars(
+            select(LearningEvent)
+            .where(
+                LearningEvent.type == REVIEW_DEFERRED,
+                LearningEvent.mistake_id == schedule.mistake_id,
+            )
+            .order_by(LearningEvent.id)
+        )
+    ).all()
+    days = [
+        value
+        for event in events
+        if (value := _defer_days_for_schedule(event, schedule.id)) is not None
+    ]
+    return replay_due_date(base_due, days)
+
+
+async def _record_schedule_deferral(
+    session: AsyncSession,
+    schedule: ReviewSchedule,
+    target: date,
+    days: int,
+    actor: Literal["student", "parent"],
+) -> bool:
+    expected = target + timedelta(days=days)
+    _, created = await record_event(
+        session,
+        REVIEW_DEFERRED,
+        actor,
+        idempotency_key=(
+            f"review:defer:{schedule.id}:{target.isoformat()}:{days}"
+        ),
+        mistake_id=schedule.mistake_id,
+        payload={
+            "mistake_id": schedule.mistake_id,
+            "schedule_id": schedule.id,
+            "kind": "whole_day",
+            "defer_from": target.isoformat(),
+            "defer_days": days,
+            "defer_to": expected.isoformat(),
+        },
+    )
+    derived = await derive_due_date(session, schedule)
+    if derived != expected:
+        raise ReviewStateError("顺延事件与到期日推导不一致")
+    schedule.due_date = derived
+    await session.flush()
+    return created
+
+
+async def defer_day(
+    session: AsyncSession,
+    target: date,
+    *,
+    days: int = 1,
+    actor: Literal["student", "parent"] = "student",
+) -> DeferDayResult:
+    """把指定日到期的未完成复习计划整体顺延 N 天（只写事件，投影可重算）。
+
+    窄版边界（D22=C）：只按整天整体顺延，不做单条挪日期、不接受手工排期。
+    幂等键含 (排期, 原到期日, 天数)：同批次重复请求不产生第二条事件。
+    """
+
+    if actor not in ("student", "parent"):
+        raise ReviewConflict("只有 student/parent 可以顺延复习计划")
+    if (
+        isinstance(days, bool)
+        or not isinstance(days, int)
+        or not 1 <= days <= MAX_DEFER_DAYS
+    ):
+        raise ReviewConflict(f"顺延天数必须在 1–{MAX_DEFER_DAYS} 之间")
+
+    rows = (
+        await session.scalars(
+            select(ReviewSchedule)
+            .join(Mistake, Mistake.id == ReviewSchedule.mistake_id)
+            .where(
+                ReviewSchedule.completed_at.is_(None),
+                ReviewSchedule.due_date == target,
+                Mistake.status == MISTAKE_ACTIVE,
+            )
+            .order_by(ReviewSchedule.id)
+        )
+    ).all()
+
+    deferred_ids: list[int] = []
+    unchanged_ids: list[int] = []
+    for schedule in rows:
+        created = await _record_schedule_deferral(
+            session, schedule, target, days, actor
+        )
+        if created:
+            deferred_ids.append(schedule.id)
+        else:
+            unchanged_ids.append(schedule.id)
+
+    return DeferDayResult(
+        target=target,
+        days=days,
+        next_date=target + timedelta(days=days),
+        deferred_ids=tuple(deferred_ids),
+        unchanged_ids=tuple(unchanged_ids),
+    )
 
 
 def _state_from_payload(payload: dict[str, Any]) -> ReviewState:

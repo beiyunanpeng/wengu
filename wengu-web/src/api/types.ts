@@ -240,6 +240,15 @@ export interface ReviewCalendarResponse {
   days: ReviewCalendarDay[];
 }
 
+export interface DeferReviewDayResponse {
+  date: string;
+  days: number;
+  next_date: string;
+  deferred: number;
+  unchanged: number;
+  schedule_ids: number[];
+}
+
 export interface ReviewStateInfo {
   rung: number;
   times_wrong: number;

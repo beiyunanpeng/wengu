@@ -25,6 +25,7 @@ import type {
   ConceptMergeResponse,
   ConfigUpdate,
   DashboardResponse,
+  DeferReviewDayResponse,
   DictationAudioListResponse,
   DictationResultEntry,
   DictationResultsResponse,
@@ -354,6 +355,18 @@ export function getReviewCalendar(
   return apiRequest<ReviewCalendarResponse>(
     `/api/reviews/calendar${query ? `?${query}` : ""}`,
   );
+}
+
+export function deferReviewDay(payload: {
+  date: string;
+  days?: number;
+  actor?: "student" | "parent";
+}): Promise<DeferReviewDayResponse> {
+  return requestJson<DeferReviewDayResponse>("/api/reviews/defer-day", "POST", {
+    days: 1,
+    actor: "student",
+    ...payload,
+  });
 }
 
 export function completeReview(

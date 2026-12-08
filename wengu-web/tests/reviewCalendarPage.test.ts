@@ -25,3 +25,17 @@ test("P8-17 R4：学科 Select 走 useSubjects，planned/events 按 subject 纯�
   assert.ok(src.includes("const doneCount = day?.done.length ?? 0;"));
   assert.ok(!src.includes("bySubject(day?.done"));
 });
+
+
+test("P8-23：整天顺延走 defer-day 端点，仅整天动作、确认后重载", () => {
+  const page = read("src/pages/ReviewCalendarPage.tsx");
+  assert.ok(page.includes('deferReviewDay({ date: selectedDay.date })'));
+  assert.ok(page.includes("整天顺延"));
+  assert.ok(page.includes("所有学科，不逐条改日期"));
+  assert.ok(page.includes("setRefreshKey((value) => value + 1)"));
+  assert.ok(!page.includes("schedule_id:"), "页面不得提交单条排期字段");
+
+  const endpoints = read("src/api/endpoints.ts");
+  assert.ok(endpoints.includes('"/api/reviews/defer-day"'));
+  assert.ok(!endpoints.includes("defer-schedule"));
+});

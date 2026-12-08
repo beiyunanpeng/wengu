@@ -41,8 +41,10 @@ from app.services.review import REVIEW_SCHEDULED, task_kind, task_pick
 from app.services.streak import _fallback_day, _payload
 from app.services.subjects import UNASSIGNED_SUBJECT, load_topics, subject_for_topic
 
-# 展示白名单：逐条对齐真实写入的 9 个 type（分散在 6 个 services 文件），不臆造、
-# 不含盘上不存在的 mistake_confirmed。用常量引用而非字面串，改名即编译期暴露。
+# 展示白名单：逐条对齐真实写入的 9 个"完成/学习事实"type（分散在 6 个 services 文件），
+# 不臆造、不含盘上不存在的 mistake_confirmed。用常量引用而非字面串，改名即编译期暴露。
+# P8-23 的 review_deferred 是排期调整事件，不是完成事实：不入 done，只通过
+# review_schedules.due_date 投影到新的计划日。
 CALENDAR_EVENT_TYPES = frozenset(
     {
         ATTEMPT_CORRECT,

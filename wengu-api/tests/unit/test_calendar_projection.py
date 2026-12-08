@@ -23,7 +23,11 @@ from alembic.config import Config
 from app.core.database import create_sqlite_engine, get_session
 from app.main import create_app
 from app.models import CalendarEvent, KnowledgeSeed, Mistake, ReviewSchedule
-from app.services.calendar import TRUNCATION_MARKER, truncate_problem_text
+from app.services.calendar import (
+    CALENDAR_EVENT_TYPES,
+    TRUNCATION_MARKER,
+    truncate_problem_text,
+)
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -278,3 +282,18 @@ async def test_calendar_problem_text_truncation(tmp_path) -> None:
     assert by_id[m_exact]["problem_text"] == exact
     assert by_id[m_over]["problem_text"] == "题" * 59 + TRUNCATION_MARKER
     assert len(by_id[m_over]["problem_text"]) == 60
+
+
+@pytest.mark.unit
+def test_defer_endpoint_is_whole_day_only() -> None:
+    """P8-23/D22=C：只允许整天顺延端点；请求体不得出现单条排期字段。"""
+
+    src = (API_DIR / "app" / "api" / "reviews.py").read_text(encoding="utf-8")
+    assert '"/api/reviews/defer-day"' in src
+    assert re.search(r'"/api/reviews/\{mistake_id\}/defer', src) is None
+    assert re.search(r'"/api/schedules?/[^"]*defer', src) is None
+
+    block = src[src.index("class DeferDayRequest"):src.index("class DeferDayResponse")]
+    assert "schedule_id" not in block
+    assert "defer_to" not in block
+    assert "review_deferred" not in CALENDAR_EVENT_TYPES

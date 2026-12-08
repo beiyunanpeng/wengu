@@ -23,6 +23,7 @@ from app.core.database import get_session
 from app.schemas.quiz import QuizQuestionView, quiz_view
 from app.services.calendar import CalendarRangeError, build_calendar
 from app.services.review import (
+    MAX_DEFER_DAYS,
     CompleteResult,
     ReviewConflict,
     ReviewError,
@@ -35,6 +36,7 @@ from app.services.review import (
     ReviewStateError,
     ReviewSubjectError,
     complete_attempt,
+    defer_day,
     due_queue,
     submit_review_quiz,
 )
@@ -95,6 +97,23 @@ class ReviewQuizRequest(BaseModel):
     correct: bool | None = None
     completed_on: date | None = None
     actor: Literal["student", "parent"] = "student"
+
+
+class DeferDayRequest(BaseModel):
+    """整天顺延：只接受整天整体顺延，不接受单条排期或手工日期。"""
+
+    date: date
+    days: int = Field(default=1, ge=1, le=MAX_DEFER_DAYS)
+    actor: Literal["student", "parent"] = "student"
+
+
+class DeferDayResponse(BaseModel):
+    date: date
+    days: int
+    next_date: date
+    deferred: int
+    unchanged: int
+    schedule_ids: list[int]
 
 
 class ReviewStateInfo(BaseModel):
@@ -294,6 +313,30 @@ async def review_calendar(
                 for item in days
             ],
         }
+    )
+
+
+@router.post("/api/reviews/defer-day", response_model=DeferDayResponse)
+async def defer_review_day(
+    payload: DeferDayRequest,
+    session: AsyncSession = Depends(get_session),
+) -> DeferDayResponse:
+    """整天顺延：指定日未完成计划整体后移 N 天，写事件、投影可重算。"""
+
+    async with session.begin():
+        try:
+            result = await defer_day(
+                session, payload.date, days=payload.days, actor=payload.actor
+            )
+        except ReviewError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+    return DeferDayResponse(
+        date=result.target,
+        days=result.days,
+        next_date=result.next_date,
+        deferred=len(result.deferred_ids),
+        unchanged=len(result.unchanged_ids),
+        schedule_ids=[*result.deferred_ids, *result.unchanged_ids],
     )
 
 
