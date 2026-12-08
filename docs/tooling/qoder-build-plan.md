@@ -8194,3 +8194,15 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 零迁移取证：`migrations/`、`models/`、`recompute.py`、`review_policy.py`、`judge/` diff=0。
 - 权限口径：顺延端点未挂 `require_parent`（与日历页孩子可达、`/complete` 同级），供审核方裁定；
   顺延本身 append-only、可重算、不删除任何事实。
+
+### P8-23 合并留痕（2026-12-08，审核方）
+
+- **PR #123 → main `7e88094`**（squash；交付 `6af7e3a` + 补测 `4c0f9ab`，rebase 至退回治理 `742ee70` 得 `79a5d9d`/`6828399`；分支合并后已删）。
+- **串行冲突处理**：分支基线 `7b80f44`（退回治理 `742ee70` 之前），rebase 到 `742ee70`，STATUS 文档冲突取 main 版（`--ours`）、代码/测试干净应用；CHANGELOG/TICKETS 自动合并。
+- 审核方独立复验（宿主复跑）：实现面（6af7e3a）上轮已验——defer_day 写 `REVIEW_DEFERRED` 事件 + `replay_due_date` 可重算 + idempotency_key 幂等 + `review_deferred` 不入 calendar done 白名单；红线 migrations/models/recompute/review_policy/judge/requirements diff=0；定向后端 39 passed、前端 192/0、tsc 0、ruff 绿、守卫 13。
+- **退回补测复核**：补测提交 `4c0f9ab` 仅动 `test_review_calendar_api.py`（+60）、实现/前端零改；新用例 `test_defer_day_moves_only_target_day_not_earlier_overdue` 通过；审核方自造换靶 `==target`→`<=target` 现使该用例红（`assert deferred==1` 变 `2==1`，逾期项被连带顺延）、字节还原 diff=0——**上轮发现的窄版边界覆盖缺口已闭**。
+- 卡面缺陷第 81 次登 §7 第 66 条（出卡 DoD 漏了「只顺延当日、不连带更早逾期」的证伪用例，空集陷阱同族）。
+- 门禁孩子可达经决策人确认追认（顺延与 /complete 同级、append-only 不删事实）。
+- CI 三 job 全绿：api 6m37s / web 27s / transcribe 8s（日志实取）。
+- 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- **串行下一票 = P8-26 知识点覆盖浏览页 + I4（待出投单块投单）；余 P8-29。**

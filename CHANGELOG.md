@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-23 日历整天顺延窄版（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-23-calendar-defer`，基线 `7b80f44`；**PR→SHA 锚点待合并后回填**）：
+- **P8-23 日历整天顺延窄版（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-23-calendar-defer`，基线 `7b80f44` rebase 至 `742ee70`；**PR #123 → main `7e88094`**）：
   复习日历新增「整天顺延」动作：`POST /api/reviews/defer-day` 把指定日到期的未完成复习计划整体后移 N 天
   （默认 1、允许 1–30）；顺延写 `review_deferred` 追加事件（payload 带 `defer_from` / `defer_days` /
   `defer_to`），到期日由来源事件 `due_on` 叠加顺延事件重放派生（`derive_due_date` / `replay_due_date`），
