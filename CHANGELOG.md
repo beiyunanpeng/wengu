@@ -9,6 +9,14 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-29 备份包只读校验 + 恢复步骤链接 + J1 文案（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-29-backup-verify`，基线 `7d2ca06`；**PR→SHA 锚点合并后回填**）：
+  新增 `verify_backup` 与 `GET /api/backup/verify/{name}`：只读校验 zip 完整性、manifest 文件清单
+  （size/sha256）与实际条目双向一致、解出数据库核对 alembic head 与表计数；校验前后包 sha256
+  必须一致（不重写/不重打包）。备份页恢复文档与 restore.ps1 链接化，J1 写明不含 PIN /
+  音频（data/audio）/ 退役缓存，列表行可触发只读校验。打包排除逻辑与恢复脚本零改、migrations
+  diff=0。验证：后端全量 **1139**（+1）、前端 **198/0**、`tsc` 0、`ruff` 绿、守卫 25；
+  换靶禁表计数比较 → 篡改包测试红、字节还原；P9 audio 断言保持绿。
+
 - **P8-26 知识点覆盖浏览 + I4 版本可见（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-26-knowledge-browse`，基线 `5a06e8f`；**PR #124 → main `6fdffb4`**）：
   新增只读 `GET /api/seed/coverage`：按 学科→年级→册→章 聚合作用域内可见 seed 点，每层给出可见/已覆盖/覆盖率；
   **分母唯一复用 `grade_scope_condition()`**，学科唯一复用 `derive_subject_manifest`（`/api/subjects` 同源）。

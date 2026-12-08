@@ -443,6 +443,9 @@ async def test_backup_routes_require_parent(tmp_path: Path) -> None:
         assert (
             await client.get(f"/api/backup/download/{result.path.name}")
         ).status_code == 403
+        assert (
+            await client.get(f"/api/backup/verify/{result.path.name}")
+        ).status_code == 403
 
 
 @pytest.mark.asyncio
@@ -521,3 +524,58 @@ def test_lifespan_creates_audio_dir(tmp_path: Path, monkeypatch) -> None:
     asyncio.run(run_lifespan())
     assert audio.is_dir()
     assert list(audio.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_verify_backup_ok_read_only_and_tamper_detected(tmp_path: Path) -> None:
+    """P8-29：完整包校验绿且字节不变；篡改 manifest 计数/截断 zip 必红。"""
+
+    settings = _settings(tmp_path)
+    factory = _migrated(settings.data_dir)
+    await _seed(factory, events=2)
+    valid = create_backup(settings)
+    original = valid.path.read_bytes()
+    original_sha = hashlib.sha256(original).hexdigest()
+
+    async with _client(factory, settings) as client:
+        response = await client.get(f"/api/backup/verify/{valid.path.name}")
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["ok"] is True
+        assert body["problems"] == []
+        assert body["sha256"] == original_sha
+        assert body["checked_files"] >= 1
+        assert body["manifest"]["counts"]["learning_events"] == 2
+        assert (
+            await client.get("/api/backup/verify/not-a-backup.zip")
+        ).status_code in (400, 404)
+
+    assert valid.path.read_bytes() == original, "校验不得改写备份包"
+
+    tampered = valid.path.parent / "wengu-backup-20260101T120000000000Z.zip"
+    with zipfile.ZipFile(valid.path) as src, zipfile.ZipFile(
+        tampered, "w", compression=zipfile.ZIP_DEFLATED
+    ) as dst:
+        for info in src.infolist():
+            payload = src.read(info.filename)
+            if info.filename == "manifest.json":
+                manifest = json.loads(payload)
+                manifest["counts"]["learning_events"] += 1
+                payload = json.dumps(manifest, ensure_ascii=False).encode("utf-8")
+            fresh = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+            fresh.compress_type = info.compress_type
+            dst.writestr(fresh, payload)
+
+    broken = valid.path.parent / "wengu-backup-20260101T120000000001Z.zip"
+    broken.write_bytes(b"PK\x03\x04broken-zip")
+
+    async with _client(factory, settings) as client:
+        tampered_body = (
+            await client.get(f"/api/backup/verify/{tampered.name}")
+        ).json()
+        broken_body = (await client.get(f"/api/backup/verify/{broken.name}")).json()
+
+    assert tampered_body["ok"] is False
+    assert any("表计数" in problem for problem in tampered_body["problems"])
+    assert broken_body["ok"] is False
+    assert broken_body["problems"]

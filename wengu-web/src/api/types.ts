@@ -1130,6 +1130,16 @@ export interface BackupListResponse {
   keep: number;
 }
 
+export interface BackupVerifyResponse {
+  filename: string;
+  ok: boolean;
+  sha256: string;
+  size_bytes: number;
+  manifest: BackupManifestSummary | null;
+  checked_files: number;
+  problems: string[];
+}
+
 export interface SubjectSeedSummary {
   topics: number;
   unaudited: number;

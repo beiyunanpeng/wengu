@@ -25,6 +25,7 @@ from app.services.backup import (
     create_backup,
     list_backups,
     resolve_backup,
+    verify_backup,
 )
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,16 @@ class BackupListResponse(BaseModel):
     items: list[BackupFileInfo]
     total: int
     keep: int
+
+
+class BackupVerifyResponse(BaseModel):
+    filename: str
+    ok: bool
+    sha256: str
+    size_bytes: int
+    manifest: BackupManifestSummary | None
+    checked_files: int
+    problems: list[str]
 
 
 def _summary(manifest: dict[str, Any]) -> BackupManifestSummary:
@@ -109,6 +120,31 @@ async def backup_list(
         ],
         total=len(items),
         keep=KEEP_BACKUPS,
+    )
+
+
+@router.get("/api/backup/verify/{name}", response_model=BackupVerifyResponse)
+async def verify_backup_endpoint(
+    name: str,
+    settings: Settings = Depends(get_settings),
+) -> BackupVerifyResponse:
+    """只读校验备份包；损坏/不一致返回 ok=false + problems，不改写包。"""
+
+    try:
+        path = resolve_backup(settings, name)
+    except BackupNameError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except BackupNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    result = await asyncio.to_thread(verify_backup, path)
+    return BackupVerifyResponse(
+        filename=result.filename,
+        ok=result.ok,
+        sha256=result.sha256,
+        size_bytes=result.size_bytes,
+        manifest=_summary(result.manifest) if result.manifest else None,
+        checked_files=result.checked_files,
+        problems=list(result.problems),
     )
 
 
