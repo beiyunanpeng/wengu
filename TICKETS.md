@@ -4908,6 +4908,10 @@ seeds/vocab/
 | P8-41 | **U5 考试日临近→相关复习置顶（窄版）**：`due_queue` 排序中，考试日（calendar_events 硬事件，P8-19）临近 N 天内、考察知识点对应的到期复习**简单置顶**（不加权、不插队改到期日）；作业 deadline 单独录入 = **后续另票**（本票只做考试日窄版） | 2026-12-08 决策人拍板（单独录入/简单置顶/先窄版） | P8-7/19、P8-20 | 零 | 3 |
 | P8-42 | **U6 消息盒子（左下角）**：AppLayout 左下角常驻消息盒子，聚合①复习逾期②今日任务③设定的其他提醒为条目列表；**不做打断式弹窗**；家长低频周报**暂缓**（另票/agent） | 2026-12-08 决策人拍板（消息盒子非弹窗/周报暂缓） | P8-20/21（逾期/今日数据） | 零 | 2 |
 | P8-43 | **U3 毕业/复活复习周期**：已毕业错题再次「做错」时**重开新周期**（复活）——打破现终态（review.py:475/865「毕业后不允许再出现事件」）；复活从 **rung=0** 起、毕业判据（尾部连对≥3）重置；触发=系统考核判错 **或** 孩子自评不会（都算）；可整体重算 | 2026-12-08 决策人拍板（复活重开/rung=0/两类都触发） | P8-23 同 review.py 重放面 | 待定 | 3 |
+| P9-1 | **毕业复活 UI 触发入口**（P8-43 拆出）：库内暂无「给已毕业错题追加错答」的端点/UI——`complete_attempt`（review.py:898）必须 `schedule_id`（:924），毕业态无排期→无法提交；本票补复活写路径端点 + 错题详情页/复习页触发入口；自评不会与系统判错两类触发都接；语义仍由 P8-43 replay/decide 承担，本票只做写入面 | 2026-12-08 决策人拍板（四项进第 9 批，本票首位） | P8-43 | 零 | 3 |
+| P9-2 | **作业 deadline 录入 + 临近置顶**（U5 收尾，P8-41 拆出）：`CalendarEvent.kind` CHECK 加 `'deadline'`（models/schedule.py:64 四值→五值，SQLite 重建表 = **迁移 0031**）；排程页 SchedulePage 录入（date/title/subject/note）；行为=**同考试日置顶**——复用 P8-41 临近窗口机制（review.py:1098 `_upcoming_exam_subjects` 扩 kind 集合），仍简单置顶、不改 due_date；**不放宽上限**（`exam_day_limit_factor` 仍 exam 专属） | 2026-12-08 决策人拍板（SchedulePage 落点/同考试日置顶） | P8-41、P8-19 | **有**（0031） | 3 |
+| P9-3 | **家长周报叙述（家长区只读展示区）**（U6 收尾，P8-42 暂缓项转正）：设计定案「叙述性周报不在内核生成；外部 agent 产出、以来源=ai 入库、绝不进判分/排期」（设计文档 §340、STATUS:1600）；wengu 侧 = **迁移 0032 新表 `parent_reports`** + ParentPage 新「周报」区（只读展示 + unlocked 门控下家长**手动粘贴** agent 产出的叙述文本、来源固定 `ai`）；零模型、不进判分/排期/掌握度 | 2026-12-08 决策人拍板（家长区只读展示区形态） | P8-13（ParentPage 三区骨架） | **有**（0032） | 2 |
+| P9-4 | **U1 诊断题题库检索补位**（U1 收尾）：P8-40 已交付 seed `diagnostic_question` 透出（空则 None 不猜题）；本票补 **题库检索补位**——seed 无诊断题的知识点，按 `topic_id` 从 `problem_bank`（status='active'）确定性检索 1 条现成题当诊断题，带来源标记 + `unaudited`/`blind_verified` 标签透传；**不 AI 生成、不凭空造题**（AGENTS §2 红线），答案字段绝不外泄 | 2026-12-08 决策人拍板（题库检索补位，不 AI 生成） | P8-40 | 零 | 3 |
 
 另线小票（不占 P8 号，随批插队）：I3 自建知识点批量导入。
 J3 退役缓存清理属**运维动作**（只读清单→批准→可回收删除），不出工单卡。
@@ -6515,3 +6519,84 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 **必改清单**：`wengu-api/app/services/review.py`（replay_review_state 复活分支 + :475/:864 终态断言改写为复活语义 + next_schedule 生成）、`wengu-api/app/api/reviews.py`（若复活需端点参数）、`wengu-web/src/pages/ReviewPage.tsx`（复活后队列再现）、`wengu-api/tests/unit/test_review_policy.py`/`tests/integration/test_reviews_api.py`（复活重放确定性 + rung=0 + 两类触发 + 不重复计错题断言，路径到文件级）、STATUS/CHANGELOG/TICKETS/build-plan。**迁移：目标零**（复活是重放逻辑变化，无新列；若确需状态列再报审核方）。
 
 **DoD（蕴含/空集/兜底）**：D1 毕业后新 wrong 事件→复活 rung=0 新周期（存在性断言：造毕业态错题+新判错 → 复活且 rung=0、有 next_schedule）；D2 两类触发都复活（system_quiz 判错 + student_self 自评不会各一条用例）；D3 **重放确定性**：同事件序列两次重放同结果（变异「复活引入易变字段/非确定」→ 重放断言红）；D4 **不重复计错题**：复活不新建 mistakes 条目（错题本计数不变，diff/断言取证）；D5 旧终态断言（:475/:864）改写后，纯毕业无新事件的常规路径仍绿（回归）；D6 判分算法零碰；D7 CI 全绿 + 换靶 ≥2（复活触发 / 重放确定性）+ 字节还原。
+
+---
+
+### P9-1 详卡 · 毕业复活 UI 触发入口（含后端·零迁移；批次 9）
+
+- **状态**：**已出卡待投**（2026-12-08 审核方出卡；施工分支/PR→SHA 锚点合并后回填。第 9 批首票）。
+
+**背景（2026-12-08 盘上实取）**：P8-43（PR#129 → main `db66df3`）交付了复活的重放/决策层语义——`replay_review_state`（review.py:460）毕业后新 wrong 事件→decide 复活分支（rung=0/times_wrong=1/尾对清零），毕业后答对仍抛（:471-472）；`:869-875` 逐事件不变式保留。但**写入面无入口**：`complete_attempt`（review.py:898）签名强制 `schedule_id`（:924 `_schedule_by_id`），毕业态错题无下一次排期 → 经既有 `/complete` 与 `/quiz` 端点**都无法提交**；全仓无「给已毕业错题追加错答」的 UI。Attempt 行本身不依赖排期（:1002-1010 仅 mistake_id/learning_event_id/kind/source/answer_text/is_correct）。
+
+**决策人口径**：2026-12-08 拍板四项进第 9 批，本票为「毕业复活 UI 触发入口」。复活语义（rung=0、两类触发、不重复计错题）全部沿 P8-43 定案，**本票只做写入面（端点+UI）**，不改 decide/replay 决策逻辑。
+
+**任务**：A) 服务层复活写路径：毕业态校验（当前 state 必须 graduated，否则 409）→ 写 wrong 复习事件（payload 与 :961-985 同构；`schedule_id` 字段语义施工方实读 :653-656 与 `_load_history` 后定并**报审核方**——复活事件无排期可绑）+ Attempt 行（:1002 同构）+ 新 ReviewSchedule（rung=0，:1022 同构）；幂等键不绑排期、防同一提交重复落库（设计报审核方）；B) 端点：建议 `POST /api/reviews/{mistake_id}/revive`（落点 api/reviews.py，实读归属后可调、报审核方），请求体 `source`（student_self 自评不会 / system_quiz 判错，两类都接——system_quiz 路径的判分仍走确定性 judgeAnswer，绝不让客户端传 correct 判结果，实读 submit_review_quiz 后定实现方式）、`completed_on` 可选；C) 前端：MistakeDetailPage 毕业态加触发入口（自评不会按钮 / 重做判错入口）+ 复活成功提示；ReviewPage 到期队列再现新周期（due_queue 已按 next_schedule 驱动，应天然出现——断言之）；D) 不新建 mistakes 条目、不重复计错题（P8-43 D4 沿袭）。
+
+**必改清单（文件到文件级）**：`wengu-api/app/services/review.py`（复活写路径新函数）、`wengu-api/app/api/reviews.py`（revive 端点）、`wengu-web/src/pages/MistakeDetailPage.tsx`、`wengu-web/src/pages/ReviewPage.tsx`（如需复活态展示）、`wengu-web/src/api/endpoints.ts`/`types.ts`、`wengu-api/tests/unit/test_review_policy.py`、`wengu-api/tests/integration/test_reviews_api.py`、`wengu-web/tests/mistakesPage.test.ts`、`wengu-web/tests/reviewPage.test.ts`（如 ReviewPage 有改动）、`wengu-web/tests/presentation.test.ts`（连带）、docs/STATUS.md（交付区新增条目+指针句）、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md。零迁移。明确不改：decide/replay 决策分支本体（P8-43 交付语义零碰）、判分算法、migrations/、models/。
+
+**DoD（蕴含/空集/兜底）**：D1 毕业态经新端点提交自评不会 → 复活 rung=0 + 新排期 + ReviewPage 队列再现（存在性断言）；D2 system_quiz 判错触发同样复活（用例）；D3 **幂等**：同幂等键重复提交只落一次（变异「去掉幂等键或改绑可变字段」→ 重复提交用例红）；D4 **非毕业态走 revive → 409**（防绕过既有完成链路；变异「去掉毕业态校验」→ 红）；D5 毕业态答对（correct=true）→ 拒绝（review.py:471 不变式保住，断言 4xx）；D6 重放确定性：毕业→复活→再毕业序列两次重放同结果（沿 P8-43 D3）；D7 错题本计数不变（不新建 mistakes 条目）；D8 零迁移（migrations/models diff=0）+ CI 全绿 + 换靶 ≥2（幂等 / 毕业态校验）+ 字节还原。
+
+**禁止**：改 decide/replay 复活分支本体；客户端传 correct 判 system_quiz 结果；新建 mistakes 条目；加迁移/新表/新列；新依赖；skip/xfail。
+
+---
+
+### P9-2 详卡 · 作业 deadline 录入 + 临近置顶（含后端·迁移 0031；批次 9）
+
+- **状态**：**已出卡待投**（2026-12-08 审核方出卡；含迁移票，部署前必取生产库 VACUUM INTO 新鲜备份）。
+
+**背景（2026-12-08 盘上实取）**：`CalendarEvent.kind` CHECK 四值 `'exam','competition','leave','other'`（models/schedule.py:62-66；`CALENDAR_KINDS` schedule.py:18）；SQLite 改 CHECK 须**重建表迁移**。P8-41（PR#128 → main `fcfc70f`）已交付考试日置顶：`_upcoming_exam_subjects`（review.py:1098，`kind=='exam'`，subject 空/空白不驱动）+ `exam_day_limit_factor` 放宽（`_has_exam_today` :1085，kind=='exam' 专属）。日历事件端点：POST `/api/calendar/events`（api/schedule.py:334）、DELETE :358。前端 SchedulePage 有事件管理（`wengu-web/tests/schedulePage.test.ts` 在盘）。
+
+**决策人口径**：① 录入落点 = **排程页 SchedulePage**；② 行为 = **同考试日置顶**（复用 P8-41 临近窗口机制，仍简单置顶、不改 due_date、不改排期算法）；③ kind 新增 `'deadline'` 走迁移；④ **上限不放宽**——`exam_day_limit_factor` 仍 exam 专属。
+
+**任务**：A) **迁移 0031_deadline_kind**：重建 `calendar_events`，CHECK 放开为五值（含 `'deadline'`），可重入 + down + up/down/up 迁移测试（旧行 kind 与全部列值不变）；B) 后端：`CALENDAR_KINDS`（schedule.py:18）同步五值、事件创建/校验/视图透传新 kind（非法值 422）；C) 置顶：deadline 临近 N 天窗口（复用 P8-41 窗口语义）内该学科到期项置顶——**与 exam 置顶并存的排序语义施工方实读 due_queue 现实现后定并报审核方**（建议同一置顶集合 union、稳定排序不变）；subject 空的 deadline 不驱动（沿 :1101-1103 口径）；D) SchedulePage 录入 UI（date/title/subject 可选/note 可选，kind 固定 deadline）+ 事件列表 deadline 徽标。
+
+**必改清单（文件到文件级，迁移铁律五处锚点全预纳）**：`wengu-api/app/models/schedule.py`、新 `wengu-api/migrations/versions/0031_*.py`、`wengu-api/app/api/schedule.py`、`wengu-api/app/services/review.py`（置顶 kind 集合扩展）、**head 硬闸门 `wengu-api/app/api/recitations.py:876` 前移 0031**、`wengu-api/tests/integration/test_migrations.py`（:171/:2339 head 断言 → 0031 + 新 0031 up/down/up 用例）、`wengu-api/tests/integration/test_schedule_api.py`、`wengu-api/tests/integration/test_reviews_api.py`（deadline 置顶用例）、`wengu-api/tests/unit/test_docs_current_state.py`（自派生 head 会抓文档漂移）、`docs/STATUS.md`（:7 head 行、:1643、:2164 表述 + 交付区新增条目 + 指针句）、`wengu-api/README.md`（:22 head 行，实读现状再改）、`目录结构.md`（仓库根，head 行）、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md、`wengu-web/src/pages/SchedulePage.tsx`、`wengu-web/src/api/endpoints.ts`/`types.ts`、`wengu-web/tests/schedulePage.test.ts`、`wengu-web/tests/presentation.test.ts`（连带）。**部署前生产库备份 `VACUUM INTO D:/MyProducts/StudyDesk/.backups/p92-deploy-pre0031.db`。**
+
+**DoD（蕴含/空集/兜底）**：D1 deadline 临近窗口内该学科到期项置顶（存在性断言：造 deadline + 相关到期项 → 排序首位）；D2 非临近/subject 不匹配项不被误置顶（变异「窗口判断反了」→ 红）；D3 **上限不放宽**：deadline 当天 `exam_day_limit_factor` 不生效（断言 daily 上限与 exam_today 标记不变；变异「deadline 也进 _has_exam_today」→ 红）；D4 迁移 up/down/up + 旧行零改（断言既有 exam/competition/leave/other 行逐列不变）；D5 SchedulePage 录入 → 列表可见 → 复习队列置顶 **端到端**；D6 **五处 head 锚点 + seed 闸门（recitations.py:876）全部前移 0031**（漏一处 = 卡面缺陷记审核方，漏一处即测试红）；D7 exam 置顶回归不破（P8-41 既有用例全绿）；D8 CI 全绿 + 换靶 ≥2（kind 校验 / 置顶窗口）+ 字节还原。
+
+**禁止**：改排期算法/due_date/`exam_day_limit_factor` 语义；deadline 抬权重或改上限（决策人明确只置顶）；新造事件事实来源（复用 calendar_events）；skip/xfail。
+
+---
+
+### P9-3 详卡 · 家长周报叙述（家长区只读展示区·含后端·迁移 0032；批次 9）
+
+- **状态**：**已出卡待投**（2026-12-08 审核方出卡；含迁移票，部署前必取生产库 VACUUM INTO 新鲜备份。P8-42 暂缓项转正）。
+
+**背景（2026-12-08 盘上实取）**：设计定案（设计文档 §340、docs/STATUS.md:1600）「叙述性周报不在内核生成；如需，由外部 agent 产出、以『来源=ai』入库，绝不进判分/排期」。全仓无周报存储面（grep 周报仅文档命中，无业务表）。ParentPage 三区骨架在 `unlocked` 门控内（ParentPage.tsx:104/109）；写门禁 `require_parent`（api/session.py:74）。
+
+**决策人口径**：家长区**只读展示区**形态；叙述文本由外部 agent 定时产出、家长经 ParentPage（unlocked 门控）**手动粘贴录入**，来源固定 `ai`；wengu 内核零模型、不生成叙述（AGENTS §4 红线）。
+
+**任务**：A) **迁移 0032 新表 `parent_reports`**：`id` PK、`week_start` Date 唯一（一周一报；如决策人要多报改口径报审核方）、`narrative` Text 非空、`source` Text 非空 default `'ai'`、`created_at` DateTime 非空（新表落点 models/ 下建议新文件 `parent_report.py`，报审核方；表数 24→25，`test_migrations` EXPECTED_TABLES/表数断言连带）；B) 端点：`POST /api/parent/reports`（**挂 require_parent**）+ `GET /api/parent/reports`（**挂 require_parent**——家长周报定位家长侧，孩子不可见；若决策人要孩子可见再改口径）；C) ParentPage 新「周报」区：只读展示列表（week_start + 来源徽标 + 叙述全文，纯文本渲染、无 HTML 注入面）+ unlocked 门控下录入粘贴框（多行文本，来源固定 ai 不可改）；D) **绝不进判分/排期/掌握度/消息盒子聚合**（红线，diff 取证）。
+
+**必改清单（文件到文件级，迁移铁律五处锚点全预纳）**：models/ 新表文件、新 `wengu-api/migrations/versions/0032_*.py`、`wengu-api/app/api/`（新路由或 dashboard.py 归属，实读后报审核方）、`wengu-api/app/api/session.py`（如 require_parent 依赖复用无改动则零碰，diff 取证）、**head 硬闸门 `wengu-api/app/api/recitations.py:876` 前移 0032**、`wengu-api/tests/integration/test_migrations.py`（head 断言 → 0032 + EXPECTED_TABLES/表数 24→25 + 新 up/down/up 用例）、新 `wengu-api/tests/integration/test_parent_reports_api.py`、`wengu-api/tests/unit/test_docs_current_state.py`、`docs/STATUS.md`（head/表数表述 :7/:1643/:2164 + 交付区新增条目 + 指针句）、`wengu-api/README.md`（:22 head 行）、`目录结构.md`（仓库根，head 行）、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md、`wengu-web/src/pages/ParentPage.tsx`、`wengu-web/src/api/endpoints.ts`/`types.ts`、`wengu-web/tests/parentPage.test.ts`、`wengu-web/tests/presentation.test.ts`（连带）。**部署前生产库备份 `VACUUM INTO D:/MyProducts/StudyDesk/.backups/p93-deploy-pre0032.db`。**
+
+**DoD（蕴含/空集/兜底）**：D1 录入 → 家长区列表展示（存在性断言）；D2 **一周一报唯一性**：同 week_start 重复录入 → 409（变异「去唯一约束/去 409 分支」→ 红）；D3 **未解锁不可录**（unlocked=false 时录入区不渲染 + 端点 401/403；变异「去掉 unlocked 门控」→ 红）；D4 **写与读挂 require_parent**（孩子 PIN 会话访问 → 4xx；变异「去依赖」→ 测试红；兜底：核对该端点确在 require_parent 之后，别造恒绿守卫）；D5 **叙述不入判分/排期/掌握度**：review.py/recompute/judge diff=0（红线取证）；D6 迁移 up/down/up + 表数 25 断言；D7 **五处 head 锚点 + seed 闸门前移 0032**；D8 叙述纯文本渲染（含 `<script>` 字样的粘贴内容不执行——断言转义或纯文本组件）；D9 CI 全绿 + 换靶 ≥2 + 字节还原。
+
+**禁止**：wengu 内核生成叙述（零模型红线）；叙述进判分/排期/掌握度/消息盒子；加非 require_parent 的写端点；新依赖；skip/xfail。
+
+---
+
+### P9-4 详卡 · U1 诊断题题库检索补位（含后端·零迁移；批次 9）
+
+- **状态**：**已出卡待投**（2026-12-08 审核方出卡；U1（P8-40，PR#126 → main `db5b5ad`）收尾票）。
+
+**背景（2026-12-08 盘上实取）**：P8-40 交付 `services/diagnosis.py`——`_diagnostic_text` 只取 seed `diagnostic_question` 题干（JSON `question` 或纯文本），空/异常一律 None **不猜题**、seed 答案不外泄；端点 `GET /api/knowledge/{topic_id}/prerequisites`（api/concepts.py:182-206，`diagnostic_question` 透出）；前端 `PrerequisiteTree.tsx` 非空才显示诊断小题。`ProblemBankItem` 有 `topic_id` FK（models/grading.py:72，ondelete SET NULL）+ `status` CHECK（'active'/'voided'，:85-89）+ `verify_status` + `unaudited`/`blind_verified` 标签 + `answer`/`verify` 字段。
+
+**决策人口径**：2026-12-08 拍板「题库检索补位」——seed 无诊断题的知识点，从题库按 topic_id 检索现成题当诊断题；**不 AI 生成、不凭空造题**（AGENTS §2 红线「生成题需四道校验、暂不纳入闭环」）。
+
+**任务**：A) diagnosis.py 检索补位：seed `diagnostic_question` 为空时，按 `topic_id` 查 `problem_bank`（`status='active'`；**确定性排序取 1 条**，如 id asc——禁随机；题库无命中维持 None 不猜题）；返回题干 + **来源标记**（`source='bank'` + `bank_item_id`）+ `unaudited`/`blind_verified` 标签透传（AGENTS §2 License/UI 提示纪律）；seed 有则仍 seed 优先、来源标记 `seed`；**答案绝不外泄**（bank `answer`/`acceptable_answers_json`/`verify`/`verify_vars_json` 一律不返回）；B) 端点视图扩展（concepts.py 前置节点 schema 加来源/标签字段，向后兼容）；C) 前端 PrerequisiteTree：来源徽标（「内置诊断题」vs「题库题」）+ unaudited 提示照 P8-40 既有 UI 口径透传；D) 零迁移零新依赖。
+
+**必改清单（文件到文件级）**：`wengu-api/app/services/diagnosis.py`、`wengu-api/app/api/concepts.py`、`wengu-web/src/components/PrerequisiteTree.tsx`、`wengu-web/src/api/types.ts`（如需）、`wengu-api/tests/integration/test_prerequisites_api.py`、`wengu-web/tests/prerequisiteTree.test.ts`、`wengu-web/tests/presentation.test.ts`（连带）、docs/STATUS.md（交付区新增条目 + 指针句）、CHANGELOG.md、TICKETS.md、docs/tooling/qoder-build-plan.md。零迁移。明确不改：`_diagnostic_text` 的 seed 解析语义、前置链 BFS/掌握度同源（P8-40 交付零碰）、problem_bank 本体与判分沙箱。
+
+**DoD（蕴含/空集/兜底）**：D1 seed 空 + 题库有 → 返回题库题 + 来源标记 + 标签透传（存在性断言）；D2 seed 有 → 仍 seed（优先级断言，变异「检索无条件覆盖 seed」→ 红）；D3 **答案不外泄**：response 全文断言不含 bank `answer`/`verify` 字面值（空集护栏：用例里 bank 行必须带非空 answer 才有牙）；D4 双空（seed 空 + 题库无 active 命中）→ None 不猜题（P8-40 既有「不猜题」用例回归）；D5 **voided 题不进检索池**（变异「去掉 status 过滤」→ 红）；D6 零迁移（migrations/models diff=0）+ CI 全绿 + 换靶 ≥2（优先级 / status 过滤）+ 字节还原。
+
+**禁止**：AI 生成/编造题目（AGENTS §2 红线）；返回 bank 答案/verify 字段；随机排序；加迁移/新依赖；改 P8-40 BFS/掌握度；skip/xfail。
+
+---
+
+### 第 9 批批头（2026-12-08 出卡落盘）
+
+- **顺序（决策人拍板）**：P9-1 毕业复活 UI 入口 → P9-2 deadline 录入+置顶 → P9-3 家长周报 → P9-4 诊断题检索补位。串行施工（P9-1/P9-2 均碰 review.py；P9-2/P9-3 为迁移票，head 顺序 0031→0032 不可乱）。
+- **迁移链预告**：0030 → 0031_deadline_kind（P9-2）→ 0032_parent_reports（P9-3）。
+- 投单块见 `docs/tooling/qoder-build-plan.md`（「投」词授权后落盘）。
+
