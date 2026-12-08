@@ -40,6 +40,12 @@ from app.models import (
     TimetableSlot,
 )
 from app.services.calendar import CALENDAR_EVENT_TYPES
+from app.services.review import (
+    REVIEW_DEFERRED,
+    ReviewStateError,
+    derive_due_date,
+    replay_due_date,
+)
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -283,6 +289,20 @@ async def _get_due(client: AsyncClient, today: date) -> dict:
     )
     assert response.status_code == 200, response.text
     return response.json()
+
+
+async def _open_schedules(
+    factory: async_sessionmaker,
+) -> list[tuple[int, int, date]]:
+    async with factory() as session:
+        rows = (
+            await session.scalars(
+                select(ReviewSchedule)
+                .where(ReviewSchedule.completed_at.is_(None))
+                .order_by(ReviewSchedule.id)
+            )
+        ).all()
+        return [(row.id, row.mistake_id, row.due_date) for row in rows]
 
 
 @pytest.mark.integration
@@ -603,3 +623,202 @@ async def test_calendar_is_read_only_zero_write_zero_network(
 
     assert before == after  # 纯查询：零写入
     assert first == second  # 同输入同输出
+
+
+@pytest.mark.integration
+async def test_defer_day_moves_projection_and_replays_from_events(tmp_path) -> None:
+    """P8-23/D22=C：整天顺延写事件、次日计划集含被顺延项、重放得同一到期日。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+
+    async with _client(factory) as client:
+        a = await _confirm_wrong(client)
+        b = await _confirm_wrong(client)
+        open_rows = await _open_schedules(factory)
+        assert {row[1] for row in open_rows} == {a, b}
+        target = open_rows[0][2]
+        assert all(row[2] == target for row in open_rows)
+        schedule_ids = sorted(row[0] for row in open_rows)
+        next_day = target + timedelta(days=1)
+
+        before = await _get_due(client, target)
+        assert {item["mistake_id"] for item in before["items"]} == {a, b}
+
+        response = await client.post(
+            "/api/reviews/defer-day", json={"date": target.isoformat()}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json() == {
+            "date": target.isoformat(),
+            "days": 1,
+            "next_date": next_day.isoformat(),
+            "deferred": 2,
+            "unchanged": 0,
+            "schedule_ids": schedule_ids,
+        }
+
+        after = await _get_due(client, target)
+        assert after["items"] == []
+        assert after["due_total"] == 0
+
+        payload = await _get_calendar(
+            client, today=target, from_=target, to=next_day
+        )
+
+    days = {d["date"]: d for d in payload["days"]}
+    assert days[target.isoformat()]["planned"] == []
+    assert sorted(
+        p["mistake_id"] for p in days[next_day.isoformat()]["planned"]
+    ) == [a, b]
+    assert all(
+        p["due_date"] == next_day.isoformat() for p in days[next_day.isoformat()]["planned"]
+    )
+
+    async with factory() as session:
+        events = (
+            await session.scalars(
+                select(LearningEvent).where(
+                    LearningEvent.type == REVIEW_DEFERRED
+                )
+            )
+        ).all()
+        assert len(events) == 2
+        for event in events:
+            body = json.loads(event.payload)
+            assert body["kind"] == "whole_day"
+            assert body["defer_from"] == target.isoformat()
+            assert body["defer_to"] == next_day.isoformat()
+            assert body["defer_days"] == 1
+            assert body["schedule_id"] in schedule_ids
+
+        rows = (
+            await session.scalars(
+                select(ReviewSchedule).where(
+                    ReviewSchedule.id.in_(schedule_ids)
+                )
+            )
+        ).all()
+        for row in rows:
+            assert row.due_date == next_day
+            assert await derive_due_date(session, row) == next_day
+
+
+@pytest.mark.integration
+async def test_defer_day_same_batch_is_idempotent(tmp_path) -> None:
+    """同一 (排期, 原到期日, 天数) 重复请求不产生第二条事件、不多顺一天。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+
+    async with _client(factory) as client:
+        await _confirm_wrong(client)
+        (schedule_id, _, target) = (await _open_schedules(factory))[0]
+        next_day = target + timedelta(days=1)
+
+        first = await client.post(
+            "/api/reviews/defer-day", json={"date": target.isoformat()}
+        )
+        assert first.status_code == 200, first.text
+        assert first.json()["deferred"] == 1
+
+        # 模拟重试时投影未跟上（事件已落、行仍停在原到期日）：
+        # 幂等键必须让第二次请求复用同一事件，而不是再顺一天。
+        async with factory() as session, session.begin():
+            row = await session.get(ReviewSchedule, schedule_id)
+            assert row is not None
+            row.due_date = target
+
+        second = await client.post(
+            "/api/reviews/defer-day", json={"date": target.isoformat()}
+        )
+        assert second.status_code == 200, second.text
+        assert second.json()["deferred"] == 0
+        assert second.json()["unchanged"] == 1
+
+    async with factory() as session:
+        events = (
+            await session.scalars(
+                select(LearningEvent).where(
+                    LearningEvent.type == REVIEW_DEFERRED
+                )
+            )
+        ).all()
+        assert len(events) == 1
+        row = await session.get(ReviewSchedule, schedule_id)
+        assert row is not None
+        assert row.due_date == next_day
+        assert await derive_due_date(session, row) == next_day
+
+
+@pytest.mark.unit
+def test_replay_due_date_is_additive_and_rejects_bad_days() -> None:
+    """纯重放：基准日 + 依次叠加；0 / 超上限 / bool 一律拒绝，绝不静默吞。"""
+
+    base = date(2026, 12, 8)
+    assert replay_due_date(base, []) == base
+    assert replay_due_date(base, [1]) == date(2026, 12, 9)
+    assert replay_due_date(base, [1, 2]) == date(2026, 12, 11)
+    for bad in (0, 31, True, -1):
+        with pytest.raises(ReviewStateError):
+            replay_due_date(base, [bad])
+
+
+@pytest.mark.integration
+async def test_defer_day_moves_only_target_day_not_earlier_overdue(
+    tmp_path,
+) -> None:
+    """D6 窄版边界：只顺延 due_date == target 的当日项，更早逾期项不动。
+
+    变异靶点：把 defer_day 的过滤 `due_date == target` 放宽成 `<= target`，
+    本用例必须红（逾期项被一起顺延 / 计数变 2），否则等于没测到边界。
+    """
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+
+    async with _client(factory) as client:
+        overdue_mistake = await _confirm_wrong(client)
+        target_mistake = await _confirm_wrong(client)
+        rows = await _open_schedules(factory)
+        assert {row[1] for row in rows} == {overdue_mistake, target_mistake}
+        target = next(
+            row[2] for row in rows if row[1] == target_mistake
+        )
+        assert next(row[2] for row in rows if row[1] == overdue_mistake) == target
+        earlier = target - timedelta(days=3)
+        # 夹具（测试专用）：把第二条排期直接置为更早的逾期日，聚焦选择边界本身。
+        await _set_due(factory, overdue_mistake, earlier)
+
+        response = await client.post(
+            "/api/reviews/defer-day", json={"date": target.isoformat()}
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["deferred"] == 1
+        target_schedule_id = next(
+            row[0] for row in rows if row[1] == target_mistake
+        )
+        assert body["schedule_ids"] == [target_schedule_id]
+
+        after = await _open_schedules(factory)
+        due_by_mistake = {row[1]: row[2] for row in after}
+        assert due_by_mistake[target_mistake] == target + timedelta(days=1)
+        assert due_by_mistake[overdue_mistake] == earlier
+
+        payload = await _get_calendar(
+            client,
+            today=target,
+            from_=earlier,
+            to=target + timedelta(days=1),
+        )
+
+    days = {d["date"]: d for d in payload["days"]}
+    assert [
+        p["mistake_id"] for p in days[earlier.isoformat()]["planned"]
+    ] == [overdue_mistake]
+    assert days[target.isoformat()]["planned"] == []
+    assert [
+        p["mistake_id"]
+        for p in days[(target + timedelta(days=1)).isoformat()]["planned"]
+    ] == [target_mistake]

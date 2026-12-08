@@ -8170,3 +8170,27 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单（文件名到文件级）】`wengu-api/app/api/schedule.py`（或 reviews.py，实读归属）顺延端点、`wengu-api/app/services/review.py`（defer 事件写入 + due_date 派生消费）、`wengu-api/app/services/recompute.py`（若 due_date 重放需识别 defer 事件；否则零碰）、`wengu-web/src/pages/SchedulePage.tsx`/`ReviewCalendarPage.tsx`（顺延动作 UI，实读入口面）、`wengu-web/src/api/endpoints.ts`/`types.ts`、`wengu-api/tests/integration/test_review_calendar_api.py`/`test_reviews_api.py`/`test_schedule_api.py`、`wengu-api/tests/unit/test_calendar_projection.py`、`wengu-web/tests/*`、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。**目标零迁移**；若实现证明必须新列，停手回审核方确认（不擅自加迁移）。
 【禁止】做单条挪日期（D22=C 禁 b）；引入手工排期事实来源；直接 UPDATE due_date 绕过事件（违可重算）；动判分/掌握度/排期算法；擅自加迁移/新表（先回报）；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-23-calendar-defer origin/main`（基线须含 P8-39 留痕 `ee33b8f`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，勿并行抢改 review/schedule/calendar。
+
+### P8-23 交付补记（2026-12-08，施工方）
+
+- 交付分支 `feat/p8-23-calendar-defer`，基线 `7b80f44`（含 P8-39 留痕 `ee33b8f`）；**PR→SHA 锚点待合并后回填**。
+- 后端落点实读：顺延端点归属 `api/reviews.py`（日历投影 `GET /api/reviews/calendar` 同域），
+  `POST /api/reviews/defer-day` 请求体只有 `date` / `days`(1–30, 默认 1) / `actor`，**无 schedule_id**；
+  服务层 `services/review.py` 新增 `REVIEW_DEFERRED` 事件、`replay_due_date` / `derive_due_date` 重放、
+  `defer_day` 整天选择（仅 `completed_at IS NULL` 且 `due_date == date` 的 active 错题）。
+- 顺延 = 写事件：payload 带 `schedule_id` / `defer_from` / `defer_days` / `defer_to`；幂等键
+  `review:defer:{schedule.id}:{date}:{days}`，重复批次复用事件（`created=False`）。到期日 = 来源事件
+  `due_on` 叠加该排期顺延事件；`review_schedules.due_date` 仅作投影更新，写后立刻用重放值校验，
+  不一致即 409。`review_deferred` 不进 `CALENDAR_EVENT_TYPES`（不是完成事实）。
+- 前端：`ReviewCalendarPage` 选中日面板新增「整天顺延」（未完成数为 0 时禁用）+ 确认弹窗
+  （明示所有学科、不逐条改日期）；成功后用 `refreshKey` 重载只读投影并显示顺延条数；endpoints/types 接线。
+- 实跑：后端全量 **1135 passed**（基线 1131 + 4：2 集成 + 2 单元）、前端 **192/0**、`tsc` 0、
+  `ruff` 全仓绿、守卫 25。定向：`test_review_calendar_api` + `test_calendar_projection` +
+  `test_reviews_api` + `test_schedule_api` **39 passed**。
+- 换靶 2 条（各自跑红后字节还原 sha256 一致再绿）：
+  ① `_record_schedule_deferral` 改为不写事件、直接 `schedule.due_date = target + days` →
+     `test_defer_day_moves_projection_and_replays_from_events` 与 `same_batch_is_idempotent` 两测试红；
+  ② 幂等键追加 `datetime.now(UTC).timestamp()` → 同批次幂等测试红（重复请求写出第二条事件后被重放一致性拦下）。
+- 零迁移取证：`migrations/`、`models/`、`recompute.py`、`review_policy.py`、`judge/` diff=0。
+- 权限口径：顺延端点未挂 `require_parent`（与日历页孩子可达、`/complete` 同级），供审核方裁定；
+  顺延本身 append-only、可重算、不删除任何事实。

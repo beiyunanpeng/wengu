@@ -8,6 +8,7 @@ import {
   Divider,
   Group,
   Loader,
+  Modal,
   Select,
   SimpleGrid,
   Stack,
@@ -19,7 +20,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
-import { getReviewCalendar } from "../api/endpoints";
+import { deferReviewDay, getReviewCalendar } from "../api/endpoints";
 import type { ReviewCalendarResponse, ReviewTask } from "../api/types";
 import { shiftDays, toISODate, weekdayNumber } from "../lib/dates";
 import { useSubjects } from "../lib/useSubjects";
@@ -82,6 +83,12 @@ export default function ReviewCalendarPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // P8-23/D22=C：整天顺延是唯一写动作；确认后刷新只读投影。
+  const [deferOpen, setDeferOpen] = useState(false);
+  const [deferring, setDeferring] = useState(false);
+  const [deferError, setDeferError] = useState<string | null>(null);
+  const [deferNotice, setDeferNotice] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   // P8-17/D29：纯筛选（只收窄展示与格内计数；done 无 subject 字段，照实不筛）。
   const [calendarSubject, setCalendarSubject] = useState<string | null>(null);
 
@@ -138,7 +145,7 @@ export default function ReviewCalendarPage() {
     return () => {
       cancelled = true;
     };
-  }, [gridStartISO, gridEndISO]);
+  }, [gridStartISO, gridEndISO, refreshKey]);
 
   const dayMap = useMemo(
     () => new Map((data?.days ?? []).map((day) => [day.date, day])),
@@ -152,6 +159,35 @@ export default function ReviewCalendarPage() {
   // 格子与选中日面板共用同一筛选；done 条目无 subject 字段，不能按学科筛。
   const selectedPlanned = selectedDay ? bySubject(selectedDay.planned) : [];
   const selectedEvents = selectedDay ? bySubject(selectedDay.events) : [];
+  // 顺延是整天动作：计数取未筛全量，不因学科筛选少顺延。
+  const openPlannedCount = selectedDay
+    ? selectedDay.planned.filter((item) => !item.completed).length
+    : 0;
+  const nextDayISO = selectedDay
+    ? toISODate(shiftDays(new Date(`${selectedDay.date}T00:00:00`), 1))
+    : null;
+
+  async function handleDeferDay() {
+    if (!selectedDay) {
+      return;
+    }
+    setDeferring(true);
+    setDeferError(null);
+    try {
+      const result = await deferReviewDay({ date: selectedDay.date });
+      setDeferOpen(false);
+      setDeferNotice(
+        result.deferred > 0
+          ? `已把 ${result.deferred} 道未完成计划顺延到 ${result.next_date}。`
+          : "当天没有可顺延的未完成计划。",
+      );
+      setRefreshKey((value) => value + 1);
+    } catch (cause) {
+      setDeferError(errorMessage(cause));
+    } finally {
+      setDeferring(false);
+    }
+  }
 
   function goToday() {
     setAnchor(firstOfMonth(new Date()));
@@ -163,8 +199,9 @@ export default function ReviewCalendarPage() {
       <Stack gap={4}>
         <Title order={2}>复习日历</Title>
         <Text size="sm" c="dimmed">
-          只读投影：计划来自复习排期、完成来自学习事实，按日归属。不是自动排课，
-          也不生成任务；点任意一天查看当日清单，再去「复习考核」做题。
+          只读投影：计划来自复习排期、完成来自学习事实，按日归属。唯一写动作是
+          「整天顺延」（写事件、可重算），不是自动排课，也不生成任务；点任意一天查看
+          当日清单，再去「复习考核」做题。
         </Text>
       </Stack>
 
@@ -352,13 +389,37 @@ export default function ReviewCalendarPage() {
                       {selectedPlanned.length} 道计划
                     </Badge>
                   </Group>
-                  <Button
-                    size="compact-sm"
-                    onClick={() => navigate(`/review?date=${selectedDay.date}`)}
-                  >
-                    去复习
-                  </Button>
+                  <Group gap="xs" wrap="nowrap">
+                    <Button
+                      variant="default"
+                      disabled={openPlannedCount === 0}
+                      onClick={() => {
+                        setDeferError(null);
+                        setDeferNotice(null);
+                        setDeferOpen(true);
+                      }}
+                    >
+                      整天顺延
+                    </Button>
+                    <Button
+                      size="compact-sm"
+                      onClick={() => navigate(`/review?date=${selectedDay.date}`)}
+                    >
+                      去复习
+                    </Button>
+                  </Group>
                 </Group>
+
+                {deferNotice && (
+                  <Alert color="teal" variant="light">
+                    {deferNotice}
+                  </Alert>
+                )}
+                {deferError && !deferOpen && (
+                  <Alert color="red" variant="light">
+                    {deferError}
+                  </Alert>
+                )}
 
                 {selectedPlanned.length === 0 ? (
                   <Text size="sm" c="dimmed">
@@ -491,6 +552,38 @@ export default function ReviewCalendarPage() {
               </Text>
             )}
           </Card>
+
+          <Modal
+            opened={deferOpen}
+            onClose={() => setDeferOpen(false)}
+            title="整天顺延 1 天"
+          >
+            {selectedDay && (
+              <Stack gap="sm">
+                <Text>
+                  将把 {dayLabel(selectedDay.date)} 到期的 {openPlannedCount}{" "}
+                  道未完成复习计划整体顺延到 {nextDayISO}
+                  （所有学科，不逐条改日期）。顺延写入学习事件，排期可重算。
+                </Text>
+                {deferError && (
+                  <Alert color="red" variant="light">
+                    {deferError}
+                  </Alert>
+                )}
+                <Group justify="flex-end" gap="xs">
+                  <Button variant="default" onClick={() => setDeferOpen(false)}>
+                    取消
+                  </Button>
+                  <Button
+                    loading={deferring}
+                    onClick={() => void handleDeferDay()}
+                  >
+                    确认顺延
+                  </Button>
+                </Group>
+              </Stack>
+            )}
+          </Modal>
         </>
       )}
     </Stack>

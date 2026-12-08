@@ -9,6 +9,17 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-23 日历整天顺延窄版（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-23-calendar-defer`，基线 `7b80f44`；**PR→SHA 锚点待合并后回填**）：
+  复习日历新增「整天顺延」动作：`POST /api/reviews/defer-day` 把指定日到期的未完成复习计划整体后移 N 天
+  （默认 1、允许 1–30）；顺延写 `review_deferred` 追加事件（payload 带 `defer_from` / `defer_days` /
+  `defer_to`），到期日由来源事件 `due_on` 叠加顺延事件重放派生（`derive_due_date` / `replay_due_date`），
+  幂等键 `review:defer:{schedule}:{date}:{days}` 保证同批次重复请求不产生第二条事件、不多顺一天。
+  `review_schedules.due_date` 只是可重算投影；不新增表/列、零迁移；`review_deferred` 不进日历 done 白名单。
+  窄版边界：无单条挪日期端点、无手工排期事实来源（D22=C）。前端日历选中日面板加「整天顺延」+ 确认弹窗，
+  成功后就地刷新投影。验证：后端全量 **1135**、前端 **192/0**、`tsc` 0、`ruff` 绿、守卫 25；
+  换靶「不写事件直接 UPDATE due_date」→ 可重算+幂等两测试红、「幂等键加时间戳」→ 幂等测试红，均字节还原；
+  `recompute.py` / `review_policy.py` / `judge/` / `migrations/` diff=0。
+
 - **P8-39 U2-A 上游考点/概念关联引导（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-39-topic-required-guidance`，基线 `2e08ff6`；**PR #122 → main `eede90c`**）：
   核对页转正确认强制主考点：`promote_draft` 对空/空白 `primary_topic_id` 抛
   `DraftGateError("topic_required")`，仅约束新确认（幂等重试不受影响）；列保持 nullable、
