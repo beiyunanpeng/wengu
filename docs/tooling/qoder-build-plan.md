@@ -8564,3 +8564,18 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **串行**：P9-1 → P9-2 → P9-3 → P9-4（P9-1/P9-2 均碰 review.py；迁移 0031→0032 head 顺序不可乱）。一票一交付一报告，不合并报告。
 - 每票交付附：实跑数字（后端全量/前端/tsc/ruff/守卫 25）、换靶明细（含字节还原 sha）、运行态取证（截图落 scratch 并报路径）、diff --name-only 白名单核对结果。
 - 卡面与盘上不符 → 以盘上为准并上报；需改口径/白名单/DoD → 回审核方确认留痕（§7 第 32 条渠道纪律）。
+
+
+### P9-1 合并留痕（2026-12-08，审核方）
+
+- **PR #130 → main `154bc88`**（squash；交付提交 `35a67e9`；基线 `3177933` = 当前 main，无分叉无冲突；分支合并后已删）。
+- CI 三 job 全绿：api 7m5s（日志实取 **1158 passed in 396.73s** = 基线 1154+4）/ web 18s / transcribe 6s。
+- 审核方独立复验（宿主复跑）：diff 面 11 文件 +1033/−3 全在白名单内；定向 `test_reviews_api.py`+`test_review_policy.py` **40 passed**；前端 **212/0**、tsc 0、ruff 全仓绿、守卫 25（EOL 6+docs 13+subject 6）。
+- 后端红线取证：`migrations/`、`models/`、`requirements.txt` diff=0；review.py **零删除行**（纯新增 322 行，decide/replay 本体零碰）。
+- revive_mistake 取证：幂等键 `review:revive:{mistake_id}:{毕业完成事件id}` 绑事实不绑可变字段；payload `schedule_id=None` + `revived_from_*` 溯源；`student_self` 谎报 correct=true 拒绝、`system_quiz` 服务端 `judge_answer` 判分且答对拒绝、uncertain/formula_fallback 退回自评；`decision.graduated or due_on is None` 双异常守卫；GET 复用 `quiz_view` 答案不下发。
+- 审核方自造换靶 2 枚（避开施工方两靶）：① 失效 student_self 谎报拒绝分支 → `test_revive_endpoint_system_quiz_judges_and_rejects_correct_answer` **红**；② payload `"graduated": False` 硬编 True → **全绿**——查明该字段在复活路径无消费方（不变式 :895-900 只在 `_completed_result` 完成回读路径；重放 graduated 从 state 推导 :497），**登记观察项、非缺陷非缺口**；两靶字节还原 sha `b3024e6e…` 与交付文件吻合、diff=0。
+- 施工方 5 复核点裁定：① 幂等键设计 → 认可；② payload schedule_id=None + revived_from_* → 认可（:653-656 校验只在完成回读路径，复活事件不经）；③ GET 只读入口复用 quiz_view → 认可；④ 选题种子 quiz_seed(mistake_id, event.id) 确定性可重放 → 认可；⑤ fz="sm" presentation 零变动 → 认可。
+- 偏差申报裁定：复活写 attempt_wrong 计入当日完成数与掌握度重算 = 与 P8-43「答错复活」同语义 → 认可；手工伪造无 `review:attempt:{schedule_id}` 完成事件的旧数据 GET/POST 409 不猜状态 → 认可（防御正确）；详情页多一次只读 GET 静默降级 → 认可。
+- 一处卡面口径说明：必改清单列了 `test_review_policy.py`，施工方未动（复活断言全在 integration 层覆盖）——判定合理，不算越界也不算缺口。
+- 本机 `data/app-config.json` 不存在（施工方跑测后已还原态），定向复跑无需移开。
+- **串行下一票 = P9-2 deadline 录入+临近置顶（迁移 0031），投单块已在盘（`3177933`），待「投」。**
