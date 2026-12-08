@@ -8370,3 +8370,15 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 口径待复核：①「今日背诵」仅在 `recitations_today > 0` 时出条（进度型提醒，0 条不报，避免每日空提醒）；
   ②「其他提醒」= 进行中番茄的 remind 阈值提示（现有唯一 remind 配置源），无进行中轮次则隐藏；
   ③ 消息盒子为快照式刷新（挂载/导航/展开），不做秒级轮询；④ 后端零改动、零迁移、无新依赖。
+
+### P8-42 合并留痕（2026-12-08，审核方）
+
+- **PR #127 → main `972b798`**（squash；交付提交 `d28b73c`；基线 `4aa39ab`=当前 main，无分叉无冲突；分支合并后已删）。
+- 审核方独立复验（宿主复跑）：diff 面 7 文件 +244/−2、**后端 diff=0（纯前端）**；前端 **210/0**、messageTray 定向 **7 passed**、tsc 0、ruff 全绿、守卫 25。
+- MessageTray 取证：只 import `getDashboard`/`getActivePomodoro`（复用端点、无 fetch/直拼 `/api/`）；`return null` 空态；`Affix bottom-left`（番茄钟保持 bottom-right，实测盒右边界 217 < 番茄左边界 1101 不重叠）；无 Modal/window.alert/通知（grep=0）。
+- 施工方两靶（逾期聚合 overdue>0→false→红 / 空态护栏→红）字节还原；审核方自造换靶（引入 Modal）→ `无打断弹窗` 静态守卫 `assert src.includes("Modal")==false` **红**、字节还原 diff=0（独立有牙）。
+- 施工方 6 复核点审核方全认可（不属门禁/归属/生产数据）：其他提醒=番茄 remind 阈值（无进行中轮次隐藏、未新造提醒事实）；今日背诵 recitations_today>0 才显示（0 不报避免空提醒）；快照刷新不轮询、取数失败静默；空态由静态守卫+return null 覆盖；专注条纯文本不可点（番茄无独立页）。
+- 无新审核方卡面缺陷（P8-42 卡面准确）。
+- CI 三 job 全绿：api 4m52s / web 26s / transcribe 8s（日志实取）。
+- 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- **串行下一票 = P8-41 考试日临近置顶（碰 review.py，待出投单块投单）；余 P8-43。**

@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-42 U6 消息盒子（前端为主·零迁移）**（2026-12-08，交付分支 `feat/p8-42-message-tray`，基线 `4aa39ab`；**PR→SHA 锚点待合并后回填**）：
+- **P8-42 U6 消息盒子（前端为主·零迁移）**（2026-12-08，交付分支 `feat/p8-42-message-tray`，基线 `4aa39ab`；**PR #127 → main `972b798`**）：
   新增左下角常驻 `MessageTray`（AppLayout `Affix` bottom-left，番茄钟仍 bottom-right）：折叠/展开聚合
   ①复习逾期 ②今日到期复习 ③今日背诵进度 ④专注剩余（复用番茄 active 的 `remind_below_pct`/`urgent_below_pct`）。
   数据全部复用 `getDashboard()` 与现有 active 端点，**无新端点、无新提醒事实、无排期改动、无打断弹窗**；
