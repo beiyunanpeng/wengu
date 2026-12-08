@@ -9,6 +9,13 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-41 U5 考试日临近→该学科到期复习置顶窄版（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-41-exam-pin-top`，基线 `f92fbc1`；**PR→SHA 锚点待合并后回填**）：
+  `due_queue` 新增 `_upcoming_exam_subjects`（today..today+3 含端点、kind='exam'、subject 非空），
+  命中时以稳定排序把该学科到期项置顶（同组保持原到期升序）；无 subject 考试不驱动，多考试取并集。
+  只改展示顺序：due_date/排期/事件/上限零改；exam_today 放宽上限保留。验证：后端全量 **1149**（+2）、
+  前端 **210/0**、`tsc` 0、`ruff` 绿、守卫 25；换靶窗口边界 / 置顶全体各红字节还原 sha `83b28e1a…`；
+  scratch 实测有考试 [语文,数学] vs 无考试 [数学,语文]。
+
 - **P8-42 U6 消息盒子（前端为主·零迁移）**（2026-12-08，交付分支 `feat/p8-42-message-tray`，基线 `4aa39ab`；**PR #127 → main `972b798`**）：
   新增左下角常驻 `MessageTray`（AppLayout `Affix` bottom-left，番茄钟仍 bottom-right）：折叠/展开聚合
   ①复习逾期 ②今日到期复习 ③今日背诵进度 ④专注剩余（复用番茄 active 的 `remind_below_pct`/`urgent_below_pct`）。

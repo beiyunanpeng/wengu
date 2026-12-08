@@ -275,12 +275,23 @@ async def _add_event(
     *,
     kind: str = "exam",
     title: str = "月考",
+    subject: str | None = None,
 ) -> int:
     async with factory() as session, session.begin():
-        row = CalendarEvent(date=day, title=title, kind=kind)
+        row = CalendarEvent(date=day, title=title, kind=kind, subject=subject)
         session.add(row)
         await session.flush()
         return row.id
+
+
+async def _due_dates(factory: async_sessionmaker) -> dict[int, date]:
+    async with factory() as session:
+        rows = (
+            await session.scalars(
+                select(ReviewSchedule).order_by(ReviewSchedule.id)
+            )
+        ).all()
+        return {row.id: row.due_date for row in rows}
 
 
 async def _row_counts(factory: async_sessionmaker) -> dict[str, int]:
@@ -799,6 +810,102 @@ async def test_due_queue_exam_day_relaxes_limit_and_hot_factor(
         ).json()
         assert restored["daily_limit"] == 10
         assert restored["exam_today"] is False
+
+
+@pytest.mark.integration
+async def test_due_queue_pins_upcoming_exam_subject_to_front(tmp_path) -> None:
+    """P8-41：临近考试学科到期项置顶；只改排序，due_date 与事件事实零变。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+    await _seed_topic(
+        factory, topic_id="cnm_test_yuwen", name="古诗词默写", subject="语文"
+    )
+    today = date(2026, 12, 8)
+
+    async with _client(factory) as client:
+        chinese = await _confirm_wrong(
+            client,
+            subject="语文",
+            problem_text="默写：床前明月光，疑是地上霜",
+            primary_topic_id="cnm_test_yuwen",
+            suggested_topic_id="cnm_test_yuwen",
+        )
+        math = await _confirm_wrong(client)
+        await _set_due(factory, chinese["mistake_id"], today)
+        await _set_due(factory, math["mistake_id"], today)
+
+        base = await _due_items(client, today)
+        assert [item["subject"] for item in base] == ["语文", "数学"]
+
+        await _add_event(factory, today + timedelta(days=1), subject="数学")
+        due_before = await _due_dates(factory)
+        counts_before = await _row_counts(factory)
+
+        items = await _due_items(client, today)
+        assert [item["subject"] for item in items] == ["数学", "语文"]
+        assert items[0]["primary_topic_id"] == "cnm_test_equation"
+        # 只改展示顺序：due_date 与事件事实零变（可重算不受影响）
+        assert await _due_dates(factory) == due_before
+        assert await _row_counts(factory) == counts_before
+
+
+@pytest.mark.integration
+async def test_due_queue_does_not_pin_outside_window_or_unmatched_subject(
+    tmp_path,
+) -> None:
+    """P8-41：窗口外 / 不相学科 / 无 subject 考试不驱动置顶；边界 today+3 命中。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+    await _seed_topic(
+        factory, topic_id="cnm_test_yuwen", name="古诗词默写", subject="语文"
+    )
+    today = date(2026, 12, 8)
+
+    async with _client(factory) as client:
+        chinese = await _confirm_wrong(
+            client,
+            subject="语文",
+            problem_text="默写：锄禾日当午，汗滴禾下土",
+            primary_topic_id="cnm_test_yuwen",
+            suggested_topic_id="cnm_test_yuwen",
+        )
+        math = await _confirm_wrong(client)
+        await _set_due(factory, chinese["mistake_id"], today)
+        await _set_due(factory, math["mistake_id"], today)
+        assert [item["subject"] for item in await _due_items(client, today)] == [
+            "语文",
+            "数学",
+        ]
+
+        # 窗口外（第 4 天 > N=3）：不置顶
+        await _add_event(factory, today + timedelta(days=4), subject="数学")
+        assert [item["subject"] for item in await _due_items(client, today)] == [
+            "语文",
+            "数学",
+        ]
+
+        # 窗口内但不相学科：不置顶
+        await _add_event(factory, today + timedelta(days=1), subject="英语")
+        assert [item["subject"] for item in await _due_items(client, today)] == [
+            "语文",
+            "数学",
+        ]
+
+        # 窗口内但 subject 为空：不驱动置顶（如实）
+        await _add_event(factory, today + timedelta(days=1), subject=None)
+        assert [item["subject"] for item in await _due_items(client, today)] == [
+            "语文",
+            "数学",
+        ]
+
+        # 边界 today+3（含端点）：命中并置顶
+        await _add_event(factory, today + timedelta(days=3), subject="数学")
+        assert [item["subject"] for item in await _due_items(client, today)] == [
+            "数学",
+            "语文",
+        ]
 
 
 @pytest.mark.integration
