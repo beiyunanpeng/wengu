@@ -8420,3 +8420,15 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 残留/待复核：① N=3 用常量（卡面允许常量或配置；如要热加载再另票）；② 置顶只影响返回队列顺序与截断优先级，
   `due_total`/每日上限仍按全量统计；③ 考试 subject 必须与复习项派生 subject 字面一致（含「道德与法治」归一，
   未做别名扩展，按 P8-30 的 canonical 口径如实匹配）。
+
+### P8-41 合并留痕（2026-12-08，审核方）
+
+- **PR #128 → main `fcfc70f`**（squash；交付提交 `80b9d89`；基线 `f92fbc1`=当前 main，无分叉无冲突；分支合并后已删）。
+- 审核方独立复验（宿主复跑）：diff 面 6 文件 +190/−3、后端仅 `review.py`+`test_reviews_api.py`、迁移/models/recompute/review_policy/judge/runtime_config/前端 **diff=0**；`test_reviews_api.py` **18 passed**（含 2 新用例 + `test_due_queue_exam_day_relaxes_limit_and_hot_factor` 回归）。
+- review.py 取证：常量 `EXAM_PIN_WITHIN_DAYS=3`（未走 runtime_config，保持零配置面）；`_upcoming_exam_subjects` 只读查 `kind='exam'`、`date∈[today,today+3]` 含端点、`subject.is_not(None)` + strip 空白、多考试并集 frozenset；`due_queue` 用 `items.sort(key=lambda i: 0 if i.subject in pinned else 1)` **纯视图层稳定排序**、置顶在 `items[:effective]` 截断前、`due_total=len(items)` 全量不变；**无 UPDATE/commit/due_date 写**（grep 命中的 `frozenset(` 系 `set(` 子串假阳性）；`exam_today` 放宽上限逻辑零碰。
+- 置顶前提核验：pinned 排序前 items 由 SQL `ORDER BY ReviewSchedule.due_date, Mistake.id, ReviewSchedule.id` 已到期升序 → 稳定排序保「置顶组内原到期升序」成立。
+- 施工方两靶（窗口边界 `<=window_end`→`<=today` / 置顶全体 `in pinned`→`pinned 非空`）字节还原 sha `83b28e1a…`；审核方**自造换靶**（反转排序方向 `0 if in else 1`→`1 if in else 0`）→ 置顶用例**与**不置顶用例**双双见红**、字节还原 diff=0（独立于施工方两靶，证明顺序断言对排序方向有牙）。
+- 施工方 5 复核点审核方全认可（不属门禁/归属/生产数据）：N=3 常量（卡面「报审核方定值」即此，3 天含端点合理）；学科字面一致不归并（遵 P8-30 canonical）；置顶在截断前、临近考试学科优先入队、due_total/上限全量不变；前端未改（返回顺序即渲染顺序）；治理五件套已落盘。
+- 无新审核方卡面缺陷（详卡「知识点」→「学科」已在出卡投单块据盘上修正，非施工方问题）。
+- CI 三 job 全绿：api 4m52s（日志实取 **1149 passed in 269.29s** = 基线 1147+2）/ web 29s / transcribe 7s。
+- **串行下一票 = P8-43 毕业复活周期（碰 review.py，待出投单块投单）；第 8 批末票。**
