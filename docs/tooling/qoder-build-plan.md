@@ -8206,3 +8206,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - CI 三 job 全绿：api 6m37s / web 27s / transcribe 8s（日志实取）。
 - 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
 - **串行下一票 = P8-26 知识点覆盖浏览页 + I4（待出投单块投单）；余 P8-29。**
+
+### P8-26 投单块（2026-12-08，审核方出卡·含后端·零迁移·第7批·知识点覆盖浏览+I4 版本可见）
+
+【依赖】前置 P8-1/2（学科真源）、P8-21（覆盖率口径 D20=B）已合并。决策人 2026-12-03 确认 D20=B（覆盖率分母=作用域可见集）。
+【实测前提（出卡已核，勿再臆断）】① 覆盖分母 `grade_scope_condition()`（subjects.py 定义，seed.py:69/101、practice.py:302 已用）——本票分母**必须复用同一函数，禁第二套**；② 浏览数据基础已在：`TopicInfo`（seed.py:40）含 subject/grade/semester/chapter + unaudited/blind_verified，端点 `/api/seed/topics`（seed.py:93，带分页）、`/api/seed/summary`（seed.py:58）；③ **I4 版本源**：`seeds/data/_source.json`（仓库根，非 wengu-api/ 下）含 pinned `commit_evidence` sha，`scripts/check_upstream.py:41/54` 读它 + 解析 GitHub commits API（**运行时展示只读 pinned 版本、不联网**，check_upstream 是手动脚本）；④ 测试落点（ls-tree 到文件级）：`test_api_seed.py`/`test_seed_status.py`；⑤ nav 现无覆盖浏览页项（仅 /local-seed 自建知识点 parentOnly，nav.ts:26）。
+【任务】A) 知识点覆盖浏览页：学科→年级→册→章 层级浏览（复用 `/api/seed/topics` 的 subject/grade/semester/chapter 做客户端分组，或新增一个层级聚合端点，二选一在卡内报审核方），**分母与覆盖率同源 `grade_scope_condition()`**；每层展示可见 seed 点数 + 已掌握/未覆盖（复用 P8-21 mastery 口径）；B) **I4 更新版本可见**：读 `seeds/data/_source.json` 的 pinned commit_evidence（数据版本 + 上游 commit sha/日期），只读展示、**不在运行时打 GitHub API**（离线原则）；透传 unaudited 标注（seed 是 AI 初稿未教师审核，UI 须提示，AGENTS §6 硬约束）；C) 消费 P8-1/P8-30 学科真源，禁硬编码学科清单；D) nav 加浏览页入口（**归属孩子组还是家长组由施工方按盘上现状报审核方裁定**——覆盖复盘偏家长、知识点浏览偏孩子，勿擅自定）。
+【DoD（蕴含/空集/兜底）】1. 浏览层级 学科→年级→册→章 正确、分母与 P8-21 覆盖率同源（变异「另造分母/硬编码清单」→ 与覆盖率断言不一致红、第 70 次同族）；2. I4 只读展示 pinned 版本/commit（存在性断言：_source.json 的 commit_evidence 渲染到 UI；变异「运行时打 GitHub API」→ 离线断言红，网络调用禁）；3. unaudited 标注透传展示（AGENTS §6）；4. 消费学科真源（禁第二份清单，复用 useSubjects/P8-30）；5. **零迁移**（纯读派生，migrations/models diff=0）；6. 判分/掌握度/排期算法零碰（只读消费 P8-21 结果）；7. CI 后端全量+新增、前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥1（分母同源 / I4 离线）+ 字节还原。
+【蕴含表】另造覆盖分母 → DoD1 红；硬编码学科清单 → DoD1/4 红；I4 运行时联网 → DoD2 红；漏 unaudited 标注 → DoD3 红（AGENTS §6）；加迁移/动判分 → 违 DoD5/6 即停。
+【必改清单（文件名到文件级）】`wengu-api/app/api/seed.py`（层级聚合或复用现有 + I4 版本端点）、`wengu-api/app/services/`（若新增聚合服务，复用 grade_scope_condition）、`wengu-web/src/pages/`（新浏览页）、`wengu-web/src/lib/nav.ts`（入口，归属待裁定）、`wengu-web/src/api/endpoints.ts`/`types.ts`、`wengu-api/tests/integration/test_api_seed.py`（分母同源 + I4 离线断言）、`wengu-web/tests/`（新页测试）、presentation.test.ts 连带、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。**零迁移**。明确不改：`grade_scope_condition` 本体、P8-21 覆盖率算法、判分/掌握度/排期、`seeds/data/_source.json`（只读，禁运行时写）。
+【禁止】另造覆盖分母（必须同源 grade_scope_condition）；硬编码学科清单；I4 运行时打 GitHub API（离线红线，只读 pinned）；改 _source.json；动判分/掌握度/排期；新增迁移；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-26-knowledge-browse origin/main`（基线须含 P8-23 留痕 `887a25d`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；**nav 归属（孩子组/家长组）先报审核方再落 nav.ts**；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，勿并行抢改 seed/subjects。
