@@ -242,6 +242,35 @@ async def _due_items(client: AsyncClient, day: date) -> list[dict]:
     return response.json()["items"]
 
 
+async def _graduate_mistake(
+    client: AsyncClient, mistake_id: int, schedule: ReviewSchedule
+) -> int:
+    """按数学阶梯三连对毕业，返回毕业排期 id（P8-43 既有链路）。"""
+
+    schedule_id = schedule.id
+    due = schedule.due_date.isoformat()
+    for _ in range(2):
+        response = await client.post(
+            f"/api/reviews/{mistake_id}/complete",
+            json={
+                "schedule_id": schedule_id,
+                "correct": True,
+                "completed_on": due,
+            },
+        )
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        schedule_id = payload["next_schedule"]["id"]
+        due = payload["next_schedule"]["due_date"]
+    response = await client.post(
+        f"/api/reviews/{mistake_id}/complete",
+        json={"schedule_id": schedule_id, "correct": True, "completed_on": due},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["graduated"] is True
+    return schedule_id
+
+
 async def _set_due(
     factory: async_sessionmaker, mistake_id: int, day: date
 ) -> None:
@@ -654,6 +683,275 @@ async def test_graduated_mistake_revives_after_new_wrong_and_reappears_in_due(
 
         # D4：复活不新建错题条目（仍同一 mistake_id）
         assert await _count(factory, Mistake) == mistakes_before
+
+
+@pytest.mark.integration
+async def test_revive_endpoint_self_eval_reopens_cycle_and_reappears_in_due(
+    tmp_path,
+) -> None:
+    """P9-1 D1/D6/D7：毕业态自评不会 → rung=0 新周期、不新建错题、队列再现。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+
+    async with _client(factory) as client:
+        body = await _confirm_wrong(client)
+        mistake_id = body["mistake_id"]
+        schedule = (await _schedules(factory, mistake_id))[0]
+        graduation_schedule_id = await _graduate_mistake(
+            client, mistake_id, schedule
+        )
+        before = await _row_counts(factory)
+
+        info = await client.get(f"/api/reviews/{mistake_id}/revive")
+        assert info.status_code == 200, info.text
+        info_body = info.json()
+        assert info_body["graduated"] is True
+        assert info_body["state"] == {
+            "rung": 2,
+            "times_wrong": 0,
+            "trailing_correct": 3,
+        }
+        # 主考点没有题库题 → 不猜题，只给自评入口
+        assert info_body["quiz"] is None
+
+        revived = await client.post(
+            f"/api/reviews/{mistake_id}/revive",
+            json={"source": "student_self", "completed_on": "2026-12-20"},
+        )
+        assert revived.status_code == 200, revived.text
+        revived_body = revived.json()
+        assert revived_body["state"] == {
+            "rung": 0,
+            "times_wrong": 1,
+            "trailing_correct": 0,
+        }
+        assert revived_body["revived_from_schedule_id"] == graduation_schedule_id
+        assert revived_body["interval_days"] == 1
+        assert revived_body["due_on"] == "2026-12-21"
+        assert revived_body["schedule"]["rung"] == 0
+        assert revived_body["schedule"]["due_date"] == "2026-12-21"
+        assert revived_body["source"] == "student_self"
+        assert revived_body["verdict"] == "wrong"
+
+        after = await _row_counts(factory)
+        assert after["mistakes"] == before["mistakes"]
+        assert after["events"] == before["events"] + 1
+        assert after["attempts"] == before["attempts"] + 1
+        assert after["schedules"] == before["schedules"] + 1
+
+        items = await _due_items(client, date(2026, 12, 21))
+        assert [item["mistake_id"] for item in items] == [mistake_id]
+        assert items[0]["schedule_id"] == revived_body["schedule"]["id"]
+        assert items[0]["rung"] == 0
+
+        async with factory() as session:
+            first = await derive_review_state(session, mistake_id)
+            second = await derive_review_state(session, mistake_id)
+            attempt = (
+                await session.scalars(
+                    select(Attempt).where(Attempt.mistake_id == mistake_id)
+                )
+            ).all()[-1]
+            event = await session.get(LearningEvent, attempt.learning_event_id)
+        assert first == second  # 重放确定性（D6）
+        assert (first.rung, first.times_wrong, first.trailing_correct) == (
+            0,
+            1,
+            0,
+        )
+        assert attempt.source == "student_self"
+        assert attempt.answer_text is None
+        assert event is not None
+        payload = json.loads(event.payload)
+        assert payload["revive"] is True
+        assert payload["correct"] is False
+        assert payload["schedule_id"] is None
+        assert payload["revived_from_schedule_id"] == graduation_schedule_id
+        assert "answer" not in payload
+
+        info_after = await client.get(f"/api/reviews/{mistake_id}/revive")
+        assert info_after.status_code == 200
+        assert info_after.json()["graduated"] is False
+
+
+@pytest.mark.integration
+async def test_revive_endpoint_system_quiz_judges_and_rejects_correct_answer(
+    tmp_path,
+) -> None:
+    """P9-1 D2/D5：同类题判错复活；答对（含自评谎报）一律拒绝且零落库。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+    await _seed_topic(factory, topic_id="cnm_001", name="有理数", subject="数学")
+
+    async with _client(factory) as client:
+        body = await _confirm_wrong(client)
+        mistake_id = body["mistake_id"]
+        await _set_primary_topic(factory, mistake_id, "cnm_001")
+        schedule = (await _schedules(factory, mistake_id))[0]
+        await _graduate_mistake(client, mistake_id, schedule)
+
+        info = await client.get(f"/api/reviews/{mistake_id}/revive")
+        assert info.status_code == 200, info.text
+        quiz = info.json()["quiz"]
+        assert quiz is not None
+        assert quiz["question_id"].startswith("cnm_001_q")
+        assert quiz["mode"] == "system"
+        _assert_no_answer_keys(quiz)
+        replayed = find_same_type("cnm_001", quiz["seed"])
+        assert replayed.question is not None
+        assert replayed.question.id == quiz["question_id"]
+
+        before = await _row_counts(factory)
+
+        # 答对 → 409，保持毕业，零落库（客户端谎报 correct=false 无效）
+        correct_answer = await client.post(
+            f"/api/reviews/{mistake_id}/revive",
+            json={
+                "source": "system_quiz",
+                "question_id": quiz["question_id"],
+                "answer": replayed.question.answer,
+                "correct": False,
+                "completed_on": "2026-12-20",
+            },
+        )
+        assert correct_answer.status_code == 409, correct_answer.text
+        assert correct_answer.json()["detail"] == (
+            "答对了：毕业状态保持不变，无需复活"
+        )
+        assert await _row_counts(factory) == before
+        still = await client.get(f"/api/reviews/{mistake_id}/revive")
+        assert still.json()["graduated"] is True
+
+        # 自评入口不许用 correct=true 谎报"答对"
+        self_lie = await client.post(
+            f"/api/reviews/{mistake_id}/revive",
+            json={
+                "source": "student_self",
+                "correct": True,
+                "completed_on": "2026-12-20",
+            },
+        )
+        assert self_lie.status_code == 409, self_lie.text
+        assert await _row_counts(factory) == before
+
+        # 判错 → 复活
+        wrong = await client.post(
+            f"/api/reviews/{mistake_id}/revive",
+            json={
+                "source": "system_quiz",
+                "question_id": quiz["question_id"],
+                "answer": "zzz-not-an-answer",
+                "completed_on": "2026-12-20",
+            },
+        )
+        assert wrong.status_code == 200, wrong.text
+        wrong_body = wrong.json()
+        assert wrong_body["source"] == "system_quiz"
+        assert wrong_body["verdict"] == "wrong"
+        assert wrong_body["state"] == {
+            "rung": 0,
+            "times_wrong": 1,
+            "trailing_correct": 0,
+        }
+        assert wrong_body["due_on"] == "2026-12-21"
+        _assert_no_answer_keys(wrong_body)
+
+        items = await _due_items(client, date(2026, 12, 21))
+        assert items[0]["task"] == "quiz"
+        assert items[0]["quiz"] is not None
+        assert items[0]["quiz"]["question_id"].startswith("cnm_001_q")
+
+        async with factory() as session:
+            attempt = (
+                await session.scalars(
+                    select(Attempt)
+                    .where(Attempt.mistake_id == mistake_id)
+                    .order_by(Attempt.id.desc())
+                    .limit(1)
+                )
+            ).one()
+            event = await session.get(LearningEvent, attempt.learning_event_id)
+        assert attempt.source == "system_quiz"
+        assert attempt.answer_text is None  # 作答不入库
+        assert event is not None
+        payload = json.loads(event.payload)
+        assert payload["quiz_verdict"] == "wrong"
+        assert payload["quiz_mode"] == "system"
+        assert "answer" not in payload
+
+
+@pytest.mark.integration
+async def test_revive_endpoint_is_idempotent_for_same_graduation(tmp_path) -> None:
+    """P9-1 D3：同一毕业周期的重复提交回放同一结果，只落一次。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+
+    async with _client(factory) as client:
+        body = await _confirm_wrong(client)
+        mistake_id = body["mistake_id"]
+        schedule = (await _schedules(factory, mistake_id))[0]
+        await _graduate_mistake(client, mistake_id, schedule)
+        before = await _row_counts(factory)
+
+        payload = {"source": "student_self", "completed_on": "2026-12-20"}
+        first = await client.post(
+            f"/api/reviews/{mistake_id}/revive", json=payload
+        )
+        assert first.status_code == 200, first.text
+        second = await client.post(
+            f"/api/reviews/{mistake_id}/revive", json=payload
+        )
+        assert second.status_code == 200, second.text
+        assert second.json() == first.json()
+
+        after = await _row_counts(factory)
+        assert after["events"] == before["events"] + 1
+        assert after["attempts"] == before["attempts"] + 1
+        assert after["schedules"] == before["schedules"] + 1
+        assert after["mistakes"] == before["mistakes"]
+
+
+@pytest.mark.integration
+async def test_revive_endpoint_rejects_not_graduated(tmp_path) -> None:
+    """P9-1 D4：未毕业错题（已有完成记录、仍在周期中）走 revive → 409，零落库。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+
+    async with _client(factory) as client:
+        body = await _confirm_wrong(client)
+        mistake_id = body["mistake_id"]
+        schedule = (await _schedules(factory, mistake_id))[0]
+        first = await client.post(
+            f"/api/reviews/{mistake_id}/complete",
+            json={
+                "schedule_id": schedule.id,
+                "correct": True,
+                "completed_on": schedule.due_date.isoformat(),
+            },
+        )
+        assert first.status_code == 200, first.text
+        assert first.json()["graduated"] is False
+        before = await _row_counts(factory)
+
+        info = await client.get(f"/api/reviews/{mistake_id}/revive")
+        assert info.status_code == 200
+        assert info.json()["graduated"] is False
+        assert info.json()["quiz"] is None
+
+        response = await client.post(
+            f"/api/reviews/{mistake_id}/revive",
+            json={
+                "source": "student_self",
+                "completed_on": schedule.due_date.isoformat(),
+            },
+        )
+        assert response.status_code == 409, response.text
+        assert response.json()["detail"] == "该错题尚未毕业，请走到期复习完成"
+        assert await _row_counts(factory) == before
 
 
 @pytest.mark.integration

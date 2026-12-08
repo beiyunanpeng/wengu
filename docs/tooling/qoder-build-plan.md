@@ -8498,6 +8498,34 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【禁止】改 decide/replay 复活分支本体；客户端传 correct 判 system_quiz 结果；新建 mistakes 条目；加迁移/新表/新列；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p9-1-revive-entry origin/main`（基线含第 9 批落盘 `e7ca682`）；一票一PR分支冻结；中文 commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行第 1 票。
 
+
+### P9-1 交付补记（2026-12-08，施工方）
+
+- 分支 `feat/p9-1-revive-entry`（基线 `3177933`），交付提交见 `git log`；**未推送、未建 PR、未合并**。
+- diff 面 7 文件（全部白名单）：`services/review.py`、`api/reviews.py`、`tests/integration/test_reviews_api.py`、
+  `MistakeDetailPage.tsx`、`api/endpoints.ts`、`api/types.ts`、`tests/mistakesPage.test.ts`；
+  **migrations/models `decide`/`replay` 本体 diff=0**。
+- **写入面**：`GET /api/reviews/{mistake_id}/revive` 只读入口（graduated/state/确定性同类题，答案不外泄）；
+  `POST` 同名端点 `source=student_self`（自评不会，`correct=true` 拒绝）/ `source=system_quiz`
+  （服务端 `judge_answer` 判分，客户端 `correct` 忽略）→ 写 `attempt_wrong` 事件 + Attempt + rung=0 新排期。
+  状态转移复用 `decide` 毕业窄例外；不新建错题、作答 `answer_text=None`。
+- **幂等**：键 `review:revive:{mistake_id}:{毕业完成事件 id}`（不绑新排期/可变字段）；重试回放同一结果，
+  事件/attempt/排期各只 +1。未毕业 409；答对（自评谎报或 system_quiz 判对）409 且零落库。
+- **payload 语义（报审核方）**：复活事件 `schedule_id` 显式为 `null`（无新排期可绑），另记
+  `revived_from_schedule_id`/`revived_from_event_id`；`kind="review"`/`correct=false`/`graduated=false` 与完成事件同构。
+- **system_quiz 选题**：种子 `quiz_seed(mistake_id, 毕业完成事件 id)`，POST 校验 `question_id`；不可判/无题 → 409。
+- 测试：集成 4 条（自评复活 + 队列再现 + 重放确定性 + 不新建错题；system_quiz 判错复活 + 答对/谎报 409；
+  幂等重复提交；未毕业 409）；前端静态守卫 2 条（毕业态入口渲染 / GET+POST 接线）；既有复习 40 条全绿。
+- 验证：后端全量 **1158 passed in 739.66s**（基线 1154 + 4）、前端 **212/0**（+2）、`tsc` 0、`ruff` 全仓绿、
+  守卫 **25**；换靶 ① 去毕业态闸 → `test_revive_endpoint_rejects_not_graduated` 红；② 去幂等回放 →
+  `test_revive_endpoint_is_idempotent_for_same_graduation` 红；均字节还原 sha `b3024e6e…`（定向 4 passed 复绿）。
+- 运行态取证（scratch 副本 + API 8102 / Vite 5176 / Chrome 9225，仓库外 `.scratch-p91/`）：复活卡
+  `shots/01-revive-card.png`、同类题 `02-revive-quiz.png`、成功提示 `03-revived.png`、队列再现
+  `04-review-queue.png` + `04b-review-queue-item4.png`；`runtime.json` 四项全 true（due 2026-12-09，复活后 graduated=false）。
+- 复核点：① 幂等键锚定毕业完成事件 id；② 复活 payload 的 `schedule_id=null` + 来源字段；
+  ③ 新增只读 GET 入口（判定毕业态所必需）；④ system_quiz 种子与 question_id 校验；⑤ 前端提示语用 `fz="sm"`，
+  未新增 `size=`，presentation 分布表零变动。
+
 ### P9-2 投单块（2026-12-08，审核方出卡·含后端·迁移 0031·第9批第2票·deadline 录入+临近置顶·串行）
 
 【依赖】P8-41（PR#128 → main `fcfc70f`）考试日置顶已合并；P9-1 合并后开工。决策人 2026-12-08 拍板：SchedulePage 落点录入 / 同考试日置顶（不改 due_date、不抬上限）/ kind 新增 `'deadline'` 走迁移。

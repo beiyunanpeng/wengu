@@ -26,10 +26,12 @@ import {
   deleteMistakeImage,
   getMistake,
   getMistakeOptions,
+  getReviveInfo,
   listConcepts,
   mergeConcepts,
   mistakeImageUrl,
   previewConceptMerge,
+  reviveMistake,
   setMistakePrimaryTopic,
   startPractice,
   unvoidMistake,
@@ -44,6 +46,7 @@ import type {
   ErrorCauseOption,
   MistakeDetail,
   PracticeStartResponse,
+  ReviveInfoResponse,
 } from "../api/types";
 import CategoryPicker from "../components/CategoryPicker";
 import MathText from "../components/MathText";
@@ -98,6 +101,12 @@ export default function MistakeDetailPage() {
   const [primarySaving, setPrimarySaving] = useState(false);
   const [primaryError, setPrimaryError] = useState<string | null>(null);
   const [primaryMessage, setPrimaryMessage] = useState<string | null>(null);
+  const [reviveInfo, setReviveInfo] = useState<ReviveInfoResponse | null>(null);
+  const [reviveBusy, setReviveBusy] = useState(false);
+  const [reviveError, setReviveError] = useState<string | null>(null);
+  const [reviveMessage, setReviveMessage] = useState<string | null>(null);
+  const [reviveQuizOpen, setReviveQuizOpen] = useState(false);
+  const [reviveAnswer, setReviveAnswer] = useState("");
 
   function applyDetail(next: MistakeDetail) {
     setDetail(next);
@@ -211,6 +220,73 @@ export default function MistakeDetailPage() {
       active = false;
     };
   }, [mistakeId]);
+
+  useEffect(() => {
+    setReviveQuizOpen(false);
+    setReviveAnswer("");
+    setReviveError(null);
+    setReviveMessage(null);
+    if (mistakeId === null || Number.isNaN(mistakeId)) {
+      setReviveInfo(null);
+      return;
+    }
+    let active = true;
+    getReviveInfo(mistakeId)
+      .then((info) => {
+        if (active) {
+          setReviveInfo(info);
+        }
+      })
+      .catch(() => {
+        // 未毕业/无排期的错题不展示复活入口，静默降级。
+        if (active) {
+          setReviveInfo(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [mistakeId]);
+
+  async function refreshRevive() {
+    if (mistakeId === null || Number.isNaN(mistakeId)) {
+      return;
+    }
+    try {
+      setReviveInfo(await getReviveInfo(mistakeId));
+    } catch {
+      setReviveInfo(null);
+    }
+  }
+
+  async function submitRevive(source: "student_self" | "system_quiz") {
+    if (!detail || reviveBusy) {
+      return;
+    }
+    setReviveBusy(true);
+    setReviveError(null);
+    setReviveMessage(null);
+    try {
+      const result = await reviveMistake(
+        detail.id,
+        source === "system_quiz"
+          ? {
+              source,
+              question_id: reviveInfo?.quiz?.question_id ?? null,
+              answer: reviveAnswer.trim(),
+            }
+          : { source },
+      );
+      setReviveMessage(`已重新开始复习：下次到期 ${result.due_on}`);
+      setReviveQuizOpen(false);
+      setReviveAnswer("");
+      await refreshRevive();
+    } catch (cause) {
+      setReviveError(errorMessage(cause));
+    } finally {
+      setReviveBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (
@@ -854,6 +930,92 @@ export default function MistakeDetailPage() {
           <PrerequisiteTree topicId={detail.primary_topic_id} />
         </Stack>
       </Card>
+
+      {reviveInfo?.graduated && detail.status === "active" && (
+        <Card withBorder>
+          <Stack gap="sm">
+            <Group justify="space-between" align="center">
+              <Text fw={600}>复习已毕业</Text>
+              <Badge color="green" variant="light">
+                已掌握
+              </Badge>
+            </Group>
+            <Text c="dimmed" fz="sm">
+              这道题已完成复习周期。若孩子又做错了，可在这里重新开始复习：
+              不新建错题，只从第一档重新排期。
+            </Text>
+            <Group gap="xs" wrap="wrap">
+              <Button
+                variant="light"
+                loading={reviveBusy}
+                onClick={() => void submitRevive("student_self")}
+              >
+                自评不会，重新复习
+              </Button>
+              {reviveInfo.quiz && (
+                <Button
+                  variant="subtle"
+                  onClick={() => setReviveQuizOpen((open) => !open)}
+                >
+                  {reviveQuizOpen ? "收起同类题" : "重做同类题判错"}
+                </Button>
+              )}
+            </Group>
+            {!reviveInfo.quiz && (
+              <Text c="dimmed" fz="sm">
+                该知识点暂无系统可判的同类题，请用「自评不会」重新排期。
+              </Text>
+            )}
+            {reviveQuizOpen && reviveInfo.quiz && (
+              <Stack gap="xs">
+                <MathText text={reviveInfo.quiz.prompt} />
+                {reviveInfo.quiz.choices.length > 0 && (
+                  <Stack gap={2}>
+                    {reviveInfo.quiz.choices.map((choice) => (
+                      <Text key={choice.key}>
+                        {choice.key}. {choice.text}
+                      </Text>
+                    ))}
+                  </Stack>
+                )}
+                <TextInput
+                  label="你的答案"
+                  value={reviveAnswer}
+                  maxLength={500}
+                  onChange={(event) =>
+                    setReviveAnswer(event.currentTarget.value)
+                  }
+                  placeholder="提交后由系统按题库答案判分"
+                />
+                <Group>
+                  <Button
+                    variant="light"
+                    loading={reviveBusy}
+                    disabled={!reviveAnswer.trim()}
+                    onClick={() => void submitRevive("system_quiz")}
+                  >
+                    提交判错
+                  </Button>
+                </Group>
+                <Text c="dimmed" fz="sm">
+                  判分由系统确定性比对；答对则保持毕业，不重新排期。
+                </Text>
+              </Stack>
+            )}
+            {reviveError && (
+              <Alert color="red" variant="light">
+                {reviveError}
+              </Alert>
+            )}
+          </Stack>
+        </Card>
+      )}
+
+      {reviveMessage && (
+        <Alert color="green" variant="light">
+          {reviveMessage}
+        </Alert>
+      )}
 
       <Card withBorder>
         <Stack gap="sm">

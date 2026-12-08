@@ -201,6 +201,32 @@ class ReviewQuizResult:
 
 
 @dataclass(frozen=True)
+class ReviveInfo:
+    """毕业态复活入口只读信息：是否可复活 + 当前状态 + 可选同类题。"""
+
+    mistake_id: int
+    graduated: bool
+    state: ReviewState
+    quiz: BankPick | None
+
+
+@dataclass(frozen=True)
+class ReviveResult:
+    """复活写入结果：新开一条 rung=0 的复习周期，不新建错题。"""
+
+    mistake_id: int
+    revived_from_schedule_id: int
+    attempt_id: int
+    schedule: ReviewSchedule
+    state: ReviewState
+    mastery: float
+    interval_days: int
+    due_on: date
+    source: str
+    quiz: QuizFact | None = None
+
+
+@dataclass(frozen=True)
 class DueReview:
     schedule: ReviewSchedule
     mistake: Mistake
@@ -1423,4 +1449,300 @@ async def submit_review_quiz(
             if completion.quiz is not None
             else formula_fallback
         ),
+    )
+
+
+async def _latest_completed_schedule(
+    session: AsyncSession, mistake_id: int
+) -> ReviewSchedule | None:
+    return (
+        await session.execute(
+            select(ReviewSchedule)
+            .where(
+                ReviewSchedule.mistake_id == mistake_id,
+                ReviewSchedule.completed_at.is_not(None),
+            )
+            .order_by(ReviewSchedule.id.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
+async def _revive_seed(
+    session: AsyncSession, mistake_id: int
+) -> tuple[ReviewSchedule, LearningEvent, int] | None:
+    """最近一次完成的排期及其完成事件与复活选题种子。
+
+    毕业态的最近完成事件必然是毕业事件（按正常写入路径由同一 `decide` 产生）；
+    种子绑定完成事件 id 而非新排期/可变字段，重试与重放都稳定。
+    """
+
+    schedule = await _latest_completed_schedule(session, mistake_id)
+    if schedule is None:
+        return None
+    event = await _attempt_event(session, schedule)
+    if event is None:
+        raise ReviewStateError("最近完成排期缺少完成事件")
+    return schedule, event, quiz_seed(mistake_id, event.id)
+
+
+async def revive_info(
+    session: AsyncSession, mistake_id: int
+) -> ReviveInfo:
+    """毕业态复活入口：只读判断能否复活，并给出确定性同类题（如有）。"""
+
+    mistake = await _get_mistake(session, mistake_id)
+    history = await _load_history(session, mistake_id)
+    graduated = (
+        mistake.status == MISTAKE_ACTIVE
+        and mastery_state(history.state) == "graduated"
+    )
+    quiz: BankPick | None = None
+    if graduated:
+        seed_info = await _revive_seed(session, mistake_id)
+        if seed_info is not None:
+            _, _, seed = seed_info
+            bank = await get_runtime_bank(session)
+            candidate = find_same_type(
+                mistake.primary_topic_id, seed, bank=bank
+            )
+            if candidate.question is not None and candidate.mode == "system":
+                quiz = candidate
+    return ReviveInfo(
+        mistake_id=mistake_id,
+        graduated=graduated,
+        state=history.state,
+        quiz=quiz,
+    )
+
+
+async def revive_mistake(
+    session: AsyncSession,
+    mistake_id: int,
+    *,
+    source: AttemptSource,
+    completed_on: date,
+    answer: str | None = None,
+    question_id: str | None = None,
+    correct: bool | None = None,
+    actor: Literal["student", "parent"] = "student",
+    now: datetime | None = None,
+) -> ReviveResult:
+    """毕业态写入一次答错并重开复习周期（P9-1）。
+
+    只做写入面：状态转移完全复用 `decide` 的毕业窄例外（rung=0/times_wrong=1/
+    尾对清零），不新建错题。`student_self` 只接受自评不会（correct=true 拒绝）；
+    `system_quiz` 的作答由服务端 `judge_answer` 判分，答对同样拒绝。
+    幂等键绑定"最近毕业完成事件 id"（不是新排期、不是可变字段）：同一毕业
+    周期的重复提交回放同一结果，绝不重复落库。
+    """
+
+    if actor not in ("student", "parent"):
+        raise ReviewConflict("只有 student/parent 可以复活复习")
+    if source not in ("student_self", "system_quiz"):
+        raise ReviewConflict("source 只能是 student_self 或 system_quiz")
+    mistake = await _get_mistake(session, mistake_id)
+    if mistake.status != MISTAKE_ACTIVE:
+        raise ReviewConflict("已作废错题不能复活复习")
+
+    seed_info = await _revive_seed(session, mistake_id)
+    event_key: str | None = None
+    completion_schedule: ReviewSchedule | None = None
+    completion_event: LearningEvent | None = None
+    if seed_info is not None:
+        completion_schedule, completion_event, seed = seed_info
+        event_key = f"review:revive:{mistake_id}:{completion_event.id}"
+        existing_event = (
+            await session.execute(
+                select(LearningEvent).where(
+                    LearningEvent.idempotency_key == event_key
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_event is not None:
+            return await _revive_result(session, existing_event)
+
+    history = await _load_history(session, mistake_id)
+    if mastery_state(history.state) != "graduated":
+        raise ReviewConflict("该错题尚未毕业，请走到期复习完成")
+    if (
+        seed_info is None
+        or event_key is None
+        or completion_schedule is None
+        or completion_event is None
+    ):
+        raise ReviewStateError("毕业状态缺少毕业完成事件")
+
+    quiz_payload: dict[str, Any] = {}
+    if source == "system_quiz":
+        bank = await get_runtime_bank(session)
+        pick = find_same_type(mistake.primary_topic_id, seed, bank=bank)
+        if pick.question is None or pick.mode != "system":
+            raise ReviewQuizUnavailable(
+                "该错题没有系统可判的同类题，请改用自评不会"
+            )
+        if question_id is not None and question_id != pick.question.id:
+            raise ReviewQuizStale("题目已更新，请刷新后重试")
+        text = (answer or "").strip()
+        if not text:
+            raise ReviewQuizInvalid("请先作答再提交")
+        outcome = judge_answer(
+            text,
+            pick.question.answer,
+            acceptable=pick.question.accept,
+            unordered=pick.question.unordered,
+        )
+        if outcome.verdict == "uncertain":
+            if outcome.reason == "formula_fallback":
+                raise ReviewQuizUncertain(FORMULA_FALLBACK_MESSAGE)
+            raise ReviewQuizUncertain(
+                "无法自动判分（作答含不确定内容），请改用自评不会"
+            )
+        if outcome.verdict == "correct":
+            raise ReviewConflict("答对了：毕业状态保持不变，无需复活")
+        quiz_payload = {
+            "quiz_question_id": pick.question.id,
+            "quiz_topic_id": pick.question.topic_id,
+            "quiz_mode": pick.mode,
+            "quiz_verdict": "wrong",
+            "quiz_verify_status": pick.question.verify_status,
+            "quiz_seed": seed,
+        }
+    elif correct is True:
+        raise ReviewConflict("答对了：毕业状态保持不变，无需复活")
+
+    version = await _latest_version(session, mistake_id)
+    concept_ids = _confirmed_concepts(version)
+    mastery_value = await _mastery_for(session, concept_ids)
+    try:
+        decision = decide(
+            history.state,
+            correct=False,
+            completed_on=completed_on,
+            mastery=mastery_value,
+            ladder=history.ladder,
+        )
+    except ValueError as exc:
+        raise ReviewStateError(str(exc)) from None
+    if decision.graduated or decision.due_on is None:
+        raise ReviewStateError("复活决策异常：未按毕业例外重开周期")
+    if decision.interval_days is None:
+        raise ReviewStateError("复活决策异常：缺少间隔")
+
+    moment = now or datetime.now(UTC)
+    payload: dict[str, Any] = {
+        **quiz_payload,
+        "mistake_id": mistake_id,
+        "kind": REVIEW_EVENT_KIND,
+        # 复活事件没有可绑定的新排期：该字段显式置空，来源排期单独记录。
+        "schedule_id": None,
+        "revive": True,
+        "revived_from_schedule_id": completion_schedule.id,
+        "revived_from_event_id": completion_event.id,
+        "correct": False,
+        "completed_on": completed_on.isoformat(),
+        "mastery": mastery_value,
+        "source": source,
+        "concept_ids": list(concept_ids),
+        "rung_before": history.state.rung,
+        "times_wrong_before": history.state.times_wrong,
+        "trailing_correct_before": history.state.trailing_correct,
+        "rung_after": decision.state.rung,
+        "times_wrong_after": decision.state.times_wrong,
+        "trailing_correct_after": decision.state.trailing_correct,
+        "base_interval_days": decision.base_days,
+        "interval_days": decision.interval_days,
+        "due_on": decision.due_on.isoformat(),
+        "graduated": False,
+    }
+    event, created = await record_event(
+        session,
+        ATTEMPT_WRONG,
+        actor,
+        idempotency_key=event_key,
+        mistake_id=mistake_id,
+        payload=payload,
+    )
+    if not created:
+        return await _revive_result(session, event)
+
+    attempt = Attempt(
+        mistake_id=mistake_id,
+        learning_event_id=event.id,
+        kind=REVIEW_ATTEMPT_KIND,
+        source=source,
+        answer_text=None,
+        is_correct=False,
+        created_at=moment,
+    )
+    session.add(attempt)
+    await session.flush()
+
+    schedule = ReviewSchedule(
+        mistake_id=mistake_id,
+        rung=decision.state.rung,
+        base_interval_days=decision.base_days,
+        due_date=decision.due_on,
+        source_event_id=event.id,
+        created_at=moment,
+    )
+    schedule = await _insert_schedule(session, schedule)
+    return ReviveResult(
+        mistake_id=mistake_id,
+        revived_from_schedule_id=completion_schedule.id,
+        attempt_id=attempt.id,
+        schedule=schedule,
+        state=decision.state,
+        mastery=mastery_value,
+        interval_days=decision.interval_days,
+        due_on=decision.due_on,
+        source=source,
+        quiz=_quiz_fact(payload),
+    )
+
+
+async def _revive_result(
+    session: AsyncSession, event: LearningEvent
+) -> ReviveResult:
+    payload = _decode_payload(event)
+    if payload.get("kind") != REVIEW_EVENT_KIND or payload.get("revive") is not True:
+        raise ReviewStateError("复活事件类型不匹配")
+    mistake_id = event.mistake_id
+    revived_from = payload.get("revived_from_schedule_id")
+    if (
+        mistake_id is None
+        or isinstance(revived_from, bool)
+        or not isinstance(revived_from, int)
+    ):
+        raise ReviewStateError("复活事件缺少来源排期")
+    attempt = (
+        await session.execute(
+            select(Attempt).where(Attempt.learning_event_id == event.id)
+        )
+    ).scalar_one_or_none()
+    if attempt is None:
+        raise ReviewStateError("复活事件缺少 attempts 记录")
+    schedule = await _schedule_for_event(session, event.id)
+    if schedule is None:
+        raise ReviewStateError("复活事件缺少新排期")
+    due_on = _date_from_payload(payload.get("due_on"))
+    interval = payload.get("interval_days")
+    if due_on is None:
+        raise ReviewStateError("复活事件缺少 due_on")
+    interval_days = (
+        interval
+        if isinstance(interval, int) and not isinstance(interval, bool)
+        else schedule.base_interval_days
+    )
+    return ReviveResult(
+        mistake_id=mistake_id,
+        revived_from_schedule_id=revived_from,
+        attempt_id=attempt.id,
+        schedule=schedule,
+        state=_state_from_payload(payload),
+        mastery=_mastery_from_payload(payload),
+        interval_days=interval_days,
+        due_on=due_on,
+        source=attempt.source,
+        quiz=_quiz_fact(payload),
     )

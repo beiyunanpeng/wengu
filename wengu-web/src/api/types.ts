@@ -284,6 +284,26 @@ export interface ReviewQuizResponse {
   formula_fallback?: boolean;
 }
 
+export interface ReviveInfoResponse {
+  mistake_id: number;
+  graduated: boolean;
+  state: ReviewStateInfo;
+  quiz: QuizQuestionView | null;
+}
+
+export interface ReviveResponse {
+  mistake_id: number;
+  revived_from_schedule_id: number;
+  attempt_id: number;
+  schedule: ScheduleInfo;
+  state: ReviewStateInfo;
+  mastery: number;
+  interval_days: number;
+  due_on: string;
+  source: string;
+  verdict: "wrong";
+}
+
 export interface QuizTopicInfo {
   topic_id: string;
   name: string;
