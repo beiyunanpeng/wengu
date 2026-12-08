@@ -9,6 +9,13 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-43 U3 毕业/复活复习周期（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-43-graduation-revive`，基线 `f398241`；**PR→SHA 锚点待合并后回填**）：
+  毕业态再错 = 复活：`review_policy.decide` 加毕业边界窄分支，重置为 `initial_state()`（rung=0/times_wrong=1/
+  尾部连对清零）并产首档排期；普通答错仍不倒退。`replay_review_state` 毕业后仅允许答错，答对仍按数据损坏抛错；
+  两类来源（system_quiz/student_self）同为 correct=False 共用同一分支；复活不新建错题、事件只追加。
+  验证：后端全量 **1154**（+5）、前端 **210/0**、`tsc` 0、`ruff` 绿、守卫 25；换靶复活分支 / 毕业遇对守卫各红字节还原；
+  scratch 实测毕业→复活后 `due` 重现、graduated_total 1→0、active 不变。
+
 - **P8-41 U5 考试日临近→该学科到期复习置顶窄版（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-41-exam-pin-top`，基线 `f92fbc1`；**PR #128 → main `fcfc70f`**）：
   `due_queue` 新增 `_upcoming_exam_subjects`（today..today+3 含端点、kind='exam'、subject 非空），
   命中时以稳定排序把该学科到期项置顶（同组保持原到期升序）；无 subject 考试不驱动，多考试取并集。

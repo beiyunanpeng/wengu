@@ -8,7 +8,9 @@ P1-7c（自动排复习）待 Phase 0 边界表回填后开启，届时复用同
 - mastery = 该错题已确认 concept 中最小的掌握度（多 concept 取最小，见 §5.4）；
 - 答错不倒退阶梯，只 +times_wrong、清尾部连对；
 - 答对阶梯前进、times_wrong 减一；times_wrong 归零且尾部连对 ≥3 才毕业；
-- 到期日从实际完成日起算。
+- 到期日从实际完成日起算；
+- U3（P8-43）复活：**毕业态再答错**从第一档重开新周期（rung=0、times_wrong=1、
+  尾部连对清零）。这是「答错不倒退」的唯一窄例外，普通答错仍不倒退。
 """
 
 from __future__ import annotations
@@ -128,6 +130,22 @@ def decide(
     """输入当前状态与本次结果，输出下一状态与到期日；纯函数、无副作用。"""
 
     _validated(state, ladder)
+
+    if not correct and mastery_state(state) == "graduated":
+        # U3（P8-43）复活：毕业后再错 = 新周期从第一档重开。initial_state() 已代表
+        # 「首次答错已发生」，本事件不再重复 +times_wrong（与 schedule_initial 同口径）。
+        next_state = initial_state()
+        base_days = ladder[next_state.rung]
+        interval = review_interval(
+            base_days, mastery=mastery, times_wrong=next_state.times_wrong
+        )
+        return ReviewDecision(
+            state=next_state,
+            base_days=base_days,
+            interval_days=interval,
+            due_on=completed_on + timedelta(days=interval),
+            graduated=False,
+        )
 
     if correct:
         next_state = ReviewState(

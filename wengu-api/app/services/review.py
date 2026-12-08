@@ -65,6 +65,7 @@ from app.services.review_policy import (
     decide,
     initial_state,
     ladder_for,
+    mastery_state,
     review_interval,
 )
 
@@ -459,10 +460,16 @@ def _review_fact(event: LearningEvent) -> ReviewFact | None:
 def replay_review_state(
     facts: Sequence[ReviewFact], ladder: tuple[int, ...]
 ) -> ReviewState:
-    """纯重放：同 facts + ladder 必得同 state；毕业后不允许再出现事件。"""
+    """纯重放：同 facts + ladder 必得同 state。
+
+    U3（P8-43）：毕业后仅允许新的答错事件（复活：重开 rung=0 新周期）；
+    毕业后出现答对完成事件仍是数据损坏（已毕业无排期不该有完成事件），仍抛错。
+    """
 
     state = initial_state()
-    for index, fact in enumerate(facts):
+    for fact in facts:
+        if mastery_state(state) == "graduated" and fact.correct:
+            raise ReviewStateError("毕业后仍有复习事件")
         try:
             decision = decide(
                 state,
@@ -474,8 +481,6 @@ def replay_review_state(
         except ValueError as exc:
             raise ReviewStateError(str(exc)) from None
         state = decision.state
-        if decision.graduated and index < len(facts) - 1:
-            raise ReviewStateError("毕业后仍有复习事件")
     return state
 
 

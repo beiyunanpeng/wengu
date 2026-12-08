@@ -32,7 +32,8 @@ from app.models import (
 )
 from app.seed.bank import load_bank
 from app.services.bank import find_same_type
-from app.services.review import derive_review_state, quiz_seed
+from app.services.review import _completed_result, derive_review_state, quiz_seed
+from app.services.review_policy import review_interval
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -478,6 +479,181 @@ async def test_confirm_wrong_schedules_and_three_corrects_graduate(tmp_path) -> 
     assert state.trailing_correct == 3
     # 复习完成不把作答原文写进 attempts 事件/明细（隐私最小化）
     assert all("answer" not in json.loads(event.payload) for event in attempts)
+
+
+@pytest.mark.integration
+async def test_graduated_mistake_revives_after_new_wrong_and_reappears_in_due(
+    tmp_path,
+) -> None:
+    """P8-43 U3：毕业态再错（两类来源）→ 复活 rung=0 新周期、重回到期队列、不新建错题。
+
+    库内暂无「给已毕业错题追加错答」的写入入口，故复活完成事件按 `complete_attempt`
+    的字段口径手工落库（事件 + attempts + 新周期排期），验证重放/队列/逐事件不变式。
+    """
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+
+    async with _client(factory) as client:
+        body = await _confirm_wrong(client)
+        mistake_id = body["mistake_id"]
+        schedule = (await _schedules(factory, mistake_id))[0]
+
+        async def complete_correct(schedule_id: int, due: str) -> dict:
+            response = await client.post(
+                f"/api/reviews/{mistake_id}/complete",
+                json={
+                    "schedule_id": schedule_id,
+                    "correct": True,
+                    "completed_on": due,
+                },
+            )
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        schedule_id = schedule.id
+        due = schedule.due_date.isoformat()
+        for _ in range(2):
+            payload = await complete_correct(schedule_id, due)
+            schedule_id = payload["next_schedule"]["id"]
+            due = payload["next_schedule"]["due_date"]
+        graduation = await complete_correct(schedule_id, due)
+        assert graduation["graduated"] is True
+        assert graduation["next_schedule"] is None
+        graduation_schedule_id = schedule_id
+
+        mistakes_before = await _count(factory, Mistake)
+
+        async def craft_revival(day: date, source: str) -> tuple[int, date]:
+            interval = review_interval(1, mastery=0.0, times_wrong=1)
+            due_on = day + timedelta(days=interval)
+            moment = datetime.now(UTC)
+            async with factory() as session, session.begin():
+                event = LearningEvent(
+                    type="attempt_wrong",
+                    actor="student",
+                    mistake_id=mistake_id,
+                    payload=json.dumps(
+                        {
+                            "mistake_id": mistake_id,
+                            "kind": "review",
+                            "correct": False,
+                            "completed_on": day.isoformat(),
+                            "mastery": 0.0,
+                            "source": source,
+                            "rung_before": 2,
+                            "times_wrong_before": 0,
+                            "trailing_correct_before": 3,
+                            "rung_after": 0,
+                            "times_wrong_after": 1,
+                            "trailing_correct_after": 0,
+                            "base_interval_days": 1,
+                            "interval_days": interval,
+                            "due_on": due_on.isoformat(),
+                            "graduated": False,
+                        },
+                        ensure_ascii=False,
+                    ),
+                    occurred_at=moment,
+                    idempotency_key=f"p843-revive-{source}-{uuid4().hex}",
+                )
+                session.add(event)
+                await session.flush()
+                session.add(
+                    Attempt(
+                        mistake_id=mistake_id,
+                        learning_event_id=event.id,
+                        kind="review",
+                        source=source,
+                        answer_text=None,
+                        is_correct=False,
+                        created_at=moment,
+                    )
+                )
+                await session.flush()
+                session.add(
+                    ReviewSchedule(
+                        mistake_id=mistake_id,
+                        rung=0,
+                        base_interval_days=1,
+                        due_date=due_on,
+                        source_event_id=event.id,
+                        completed_at=None,
+                        created_at=moment,
+                    )
+                )
+                return event.id, due_on
+
+        first_event_id, first_due = await craft_revival(
+            date(2026, 12, 20), "student_self"
+        )
+        async with factory() as session:
+            revived = await derive_review_state(session, mistake_id)
+            again = await derive_review_state(session, mistake_id)
+        assert revived.rung == 0
+        assert revived.times_wrong == 1
+        assert revived.trailing_correct == 0
+        assert again == revived  # 重放确定性
+
+        items = await _due_items(client, first_due)
+        assert [item["mistake_id"] for item in items] == [mistake_id]
+        assert items[0]["rung"] == 0
+
+        # D5：逐事件不变式在复活序列下仍成立（A=毕业事件、B=复活事件各自自洽）
+        async with factory() as session:
+            grad_schedule = await session.get(
+                ReviewSchedule, graduation_schedule_id
+            )
+            grad_event = (
+                await session.scalars(
+                    select(LearningEvent)
+                    .where(
+                        LearningEvent.mistake_id == mistake_id,
+                        LearningEvent.type == "attempt_correct",
+                    )
+                    .order_by(LearningEvent.id)
+                )
+            ).all()[-1]
+            grad_result = await _completed_result(
+                session, schedule=grad_schedule, event=grad_event
+            )
+            assert grad_result.graduated is True
+            assert grad_result.next_schedule is None
+
+            revive_schedule = (
+                await session.scalars(
+                    select(ReviewSchedule).where(
+                        ReviewSchedule.source_event_id == first_event_id
+                    )
+                )
+            ).one()
+            revive_event = await session.get(LearningEvent, first_event_id)
+            revive_result = await _completed_result(
+                session, schedule=revive_schedule, event=revive_event
+            )
+            assert revive_result.graduated is False
+            assert revive_result.next_schedule is not None
+            assert revive_result.next_schedule.rung == 0
+
+        # 第二圈：再毕业（复活周期同样按 3 连对毕业），再以 system_quiz 来源复活
+        schedule_id = revive_result.next_schedule.id
+        due = revive_result.next_schedule.due_date.isoformat()
+        for _ in range(2):
+            payload = await complete_correct(schedule_id, due)
+            schedule_id = payload["next_schedule"]["id"]
+            due = payload["next_schedule"]["due_date"]
+        second_graduation = await complete_correct(schedule_id, due)
+        assert second_graduation["graduated"] is True
+
+        await craft_revival(date(2027, 1, 10), "system_quiz")
+        async with factory() as session:
+            revived_again = await derive_review_state(session, mistake_id)
+        assert revived_again.rung == 0
+        assert revived_again.times_wrong == 1
+        assert revived_again.trailing_correct == 0
+
+        # D4：复活不新建错题条目（仍同一 mistake_id）
+        assert await _count(factory, Mistake) == mistakes_before
 
 
 @pytest.mark.integration
