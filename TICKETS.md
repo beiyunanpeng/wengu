@@ -4904,6 +4904,10 @@ seeds/vocab/
 | P8-36 | **背诵分科数据模型 + tab 骨架 + 数理化通用形态**：迁移 0030 给 `recitation_items` 加 `kind`（word/phrase/passage/formula/concept，应用层校验非法值 422，NULL=未分类）+ `context`（可选例句 TEXT NULL）；**加列不新增表（表数仍 24）**；背诵页（孩子到期复习 + 家长维护）按 subject 分 tab、tab 内按 kind 驱动差异化形态；数理化 formula/concept 通用形态（prompt=公式用途/概念名、answer=公式/定义）先落地，默写卷 formula/concept **都默**；head 锚点五处 + seed-vocab 闸门 + test_migrations 同步 0030 | 2026-12-07 决策人拍板 Q1/Q3/Q4 | 无 | **有**（0030） | 3 |
 | P8-37 | **英语双向互译 + 词形归一（收编 P8-16）+ 例句展示**：依赖 P8-36 kind/context；① 词形归一 = `english_word_tokens`/`extract_word_candidates`/`candidate_words` 加**纯标准库规则**（复数 s/es/ing/ed/'s/ies 等）+ 手工例外表（ran→run/went→go），**不引 nltk/离线词库**（requirements diff=0 红线）；② 双向默写 = 英语 tab 出「看英默中 / 看中默英」两方向（一词一条、answer 分隔符并列多义、自评二档不判分）；③ context 例句展示；④ **词卡 exchange/词根展示已在 P6-7 VocabDetailView 落地，本票复用不重建**（P8-16 原卡「词卡展示」部分作废）；含后端 | 2026-12-07 决策人拍板 Q2/Q5 + P8-16 收编 | P8-36 | 零（归一运行时算、不建反查表；kind/context 已在 0030） | 3 |
 | P8-38 | **语文挖空默写**：依赖 P8-36 kind=passage；语文条目 prompt=上句/提示、answer=要默下句/原文；默写卷对 passage 类出**挖空版**（印上句留空下句）；自评二档不变 | 2026-12-07 决策人拍板 Q3（全做） | P8-36 | 零 | 2 |
+| P8-40 | **U1 前置回溯诊断**：错题详情/复习页「回溯前置」按钮 + 掌握度低时自动提示（两触发都要）；沿 `prerequisite_edges` 递归整条前置链、过长逐步展开（懒加载）；每前置展示掌握度 + `diagnostic_question` 诊断小题；零件在（loader.py:82 `prerequisites_of`、:359 parents/children 图、:299 diagnostic_question），缺诊断服务+端点+前端 | 2026-12-08 决策人拍板（两触发/整链渐进展开/掌握度+诊断题都要） | P8-1/3、P8-21 掌握度 | 零（复用 edges 表） | 3 |
+| P8-41 | **U5 考试日临近→相关复习置顶（窄版）**：`due_queue` 排序中，考试日（calendar_events 硬事件，P8-19）临近 N 天内、考察知识点对应的到期复习**简单置顶**（不加权、不插队改到期日）；作业 deadline 单独录入 = **后续另票**（本票只做考试日窄版） | 2026-12-08 决策人拍板（单独录入/简单置顶/先窄版） | P8-7/19、P8-20 | 零 | 3 |
+| P8-42 | **U6 消息盒子（左下角）**：AppLayout 左下角常驻消息盒子，聚合①复习逾期②今日任务③设定的其他提醒为条目列表；**不做打断式弹窗**；家长低频周报**暂缓**（另票/agent） | 2026-12-08 决策人拍板（消息盒子非弹窗/周报暂缓） | P8-20/21（逾期/今日数据） | 零 | 2 |
+| P8-43 | **U3 毕业/复活复习周期**：已毕业错题再次「做错」时**重开新周期**（复活）——打破现终态（review.py:475/865「毕业后不允许再出现事件」）；复活从 **rung=0** 起、毕业判据（尾部连对≥3）重置；触发=系统考核判错 **或** 孩子自评不会（都算）；可整体重算 | 2026-12-08 决策人拍板（复活重开/rung=0/两类都触发） | P8-23 同 review.py 重放面 | 待定 | 3 |
 
 另线小票（不占 P8 号，随批插队）：I3 自建知识点批量导入。
 J3 退役缓存清理属**运维动作**（只读清单→批准→可回收删除），不出工单卡。
@@ -6447,3 +6451,59 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 **必改清单**：`wengu-api/app/services/backup.py`（只读校验函数，禁改打包排除逻辑）、备份前端页文案 + 校验触发、`wengu-api/tests/integration/test_backup_api.py`（校验一致 + 不含 audio/PIN/退役缓存断言，路径到文件级）、STATUS/CHANGELOG/TICKETS/build-plan。零迁移。**禁**：把 audio/PIN 加进包（P9 红线）、热恢复、加密云备份。
 
 **DoD（蕴含/空集/兜底）**：D1 只读校验对完整包绿、对损坏/不一致包红（变异「篡改 manifest 表数」→ 校验红）；D2 校验为只读、不改包字节（diff 取证导出包字节不变）；D3 J1 文案含「不含 PIN/音频/退役缓存」三要素；D4 打包排除逻辑零改（audio 仍不进包，复用 P8-35 断言）；D5 CI 全绿 + 换靶 ≥1 + 字节还原。
+
+---
+
+### P8-40 详卡 · U1 前置回溯诊断（含后端·零迁移；批次 8）
+
+**背景（2026-12-08 实测）**：`prerequisite_edges` 表 + `seed/loader.py:82 prerequisites_of(topic_id)` + `:359-360` parents/children 邻接图 + `:299/knowledge.py:29 diagnostic_question` 字段均在；**无诊断服务/端点/前端**（grep 无 diagnos 业务）。掌握度消费 P8-21 结果。
+
+**决策人四口径**：① 两触发都要（手动「回溯前置」按钮 + 掌握度低自动提示）；② 整条前置链、过长**逐步展开**（懒加载，不一次拉全链）；③ 每前置**掌握度 + diagnostic_question 诊断小题都展示**；④ 复用 edges 表、零迁移。
+
+**任务**：A) 诊断服务：给定知识点，沿 prerequisite_edges **递归前置链**（带深度/节点上限防环与爆炸），每前置取掌握度（复用 P8-21 `_mastery_for`/mastery）+ diagnostic_question；B) 端点：`GET /api/knowledge/{topic_id}/prerequisites`（**浅层优先 + 分页/深度参数支持逐步展开**，禁一次无限递归全链）；C) 前端：错题详情/复习页「回溯前置」按钮展开前置树（懒加载子层）、每节点显示掌握度徽标 + 诊断小题入口；D) 掌握度低于阈值的前置**自动高亮提示**（"根可能在这"）。
+
+**必改清单（文件名到文件级）**：`wengu-api/app/services/`（诊断服务，复用 loader prerequisites_of + P8-21 掌握度）、`wengu-api/app/api/`（前置链端点，实读 knowledge/concepts 路由归属）、`wengu-web/src/pages/MistakeDetailPage.tsx`/`ReviewPage.tsx`（回溯按钮 + 前置树 + 低掌握度高亮）、`api/types.ts`/`endpoints.ts`、新前端组件 + `wengu-web/tests/*`、`wengu-api/tests/`（前置链正确 + 环/深度上限 + 分页展开断言，路径到文件级）、STATUS/CHANGELOG/TICKETS/build-plan。零迁移。
+
+**DoD（蕴含/空集/兜底）**：D1 前置链正确（给定知识点返回其传递前置集，存在性断言：至少一条多级前置链可展开）；D2 **环/深度上限**：prerequisite_edges 有环或超深时不无限递归（变异「去掉 visited 集/深度上限」→ 环用例死循环或栈溢出红，兜底：loader 图可能含环须防）；D3 **逐步展开**：端点默认浅层、深度/分页参数取更深层（禁一次全链，防大 seed 爆炸）；D4 每前置掌握度取 P8-21 同源、diagnostic_question 非空则展示（空则不显示，不猜题）；D5 判分/排期算法零碰（只读诊断）；D6 CI 全绿 + 换靶 ≥2（环防护 / 分页展开）+ 字节还原。
+
+---
+
+### P8-41 详卡 · U5 考试日临近→相关复习置顶（含后端·零迁移；批次 8）
+
+**背景（2026-12-08 实测）**：`due_queue`（review.py:1112）现按到期排序、无权重；考试日硬事件在（calendar_events，P8-19 学期化）；`exam_today`（review.py:223）/`exam_day_limit_factor`（runtime_config）已有放宽逻辑（考试日提高上限）。作业 deadline 无数据源。
+
+**决策人口径**：① deadline 单独录入（本票不做，后续另票）；② 简单置顶（不加权、不改到期日）；③ **先只做「考试日临近→相关复习置顶」窄版**。
+
+**任务**：A) 定义「临近」窗口：某考试日 ≤ N 天内（N 复用/对齐 exam_day_limit_factor 语义或新配置，报审核方）；B) `due_queue` 排序中，**考察知识点命中考试范围的到期复习项置顶**（考试→知识点关联：实读 calendar_events 是否带 topic/subject 范围，若无则按考试日 subject 匹配）；C) 仅改展示排序（置顶），**不改 due_date、不改排期算法、不动事件事实**；D) 前端复习队列体现置顶顺序。
+
+**必改清单**：`wengu-api/app/services/review.py`（due_queue 排序加考试置顶，实读 :1112 现排序）、`wengu-api/app/api/reviews.py`（若需考试范围参数）、`wengu-web/src/pages/ReviewPage.tsx`、`api/types.ts`、`wengu-api/tests/integration/test_reviews_api.py`（考试临近置顶断言 + 非临近不置顶）、STATUS/CHANGELOG/TICKETS/build-plan。零迁移。**作业 deadline 单独录入 = 另票（本票禁做）**。
+
+**DoD（蕴含/空集/兜底）**：D1 考试临近窗口内、考察相关知识点到期项置顶（存在性断言：造考试日 + 相关到期项 → 排序首位）；D2 非临近/不相关项不被误置顶（变异「窗口判断反了」→ 不相关项置顶红）；D3 **只改排序不改 due_date/排期/事件**（diff 取证 due_date 与事件零变，兜底：置顶是视图层，重算不受影响）；D4 判分/掌握度/排期算法本身零碰；D5 零迁移；D6 CI 全绿 + 换靶 ≥1 + 字节还原。
+
+---
+
+### P8-42 详卡 · U6 消息盒子（前端为主·零迁移；批次 8）
+
+**背景（2026-12-08 实测）**：AppLayout.tsx 是全局壳（含 Drawer/侧栏，P8-14 番茄钟浮层已在此）；dashboard 有 today/overdue（dashboard.py:80-81）+ 今日任务/复习/背诵数据；无提醒聚合组件。家长周报无。
+
+**决策人口径**：① **不做打断式弹窗**，改**左下角常驻消息盒子**，聚合复习逾期 + 今日任务 + 设定的其他提醒；② 家长周报**暂缓**。
+
+**任务**：A) 前端 AppLayout 左下角消息盒子组件：折叠/展开，聚合条目 = ①复习逾期数（due overdue）②今日任务（到期复习/背诵/套卷）③其他已设定提醒（如番茄阈值，复用现有 remind 配置）；B) 数据源复用 dashboard（禁新造聚合端点，除非 dashboard 缺字段——缺则最小补字段报审核方）；C) 消息盒子只读展示 + 点击跳转对应页，**不新造提醒事实来源、不改排期**；D) 「设定的其他提醒」范围 = 现有运行时配置里的提醒项，无则不显示空类。
+
+**必改清单**：`wengu-web/src/components/AppLayout.tsx`（消息盒子挂载）+ 新组件 `wengu-web/src/components/MessageTray.tsx`（命名施工方可微调报审核方）、`wengu-web/src/api/endpoints.ts`/`types.ts`（复用 dashboard 数据）、`wengu-web/tests/`（消息盒子聚合断言）、presentation.test.ts 连带、（仅当 dashboard 缺字段才动）`wengu-api/app/api/dashboard.py`+services、STATUS/CHANGELOG/TICKETS/build-plan。零迁移。
+
+**DoD（蕴含/空集/兜底）**：D1 消息盒子聚合逾期+今日任务+其他提醒三类（存在性断言：有逾期时盒子显示逾期条目）；D2 空态优雅（无逾期/无任务不显示该条，不空报）；D3 **复用 dashboard 数据源、禁新造提醒事实/不改排期**（diff 取证：无新事件类型、无排期改动）；D4 无打断式弹窗（决策人明确，弹窗组件不得引入）；D5 CI 前端全绿 + tsc 0 +（若碰 dashboard）后端全绿 + 换靶 ≥1 + 字节还原。
+
+---
+
+### P8-43 详卡 · U3 毕业/复活复习周期（含后端·零迁移；批次 8）
+
+**背景（2026-12-08 实测）**：`replay_review_state`（review.py:456）现把 graduated 当**终态**——`:475` 毕业后仍有复习事件→抛 `ReviewStateError`；`:864-867` 已毕业但存在下一次排期 / 未毕业但缺排期→抛错。毕业判据=尾部连对≥3（§5）。
+
+**决策人口径**：① 已毕业错题再次做错→**重开新周期（复活）**；② 复活从 **rung=0** 起、毕业判据重置；③ 触发=系统考核判错 **或** 孩子自评不会（**都算**）；可整体重算。
+
+**任务**：A) 打破终态：毕业态错题若来**新的 wrong 事件**（system_quiz 判错 或 student_self 自评不会）→ 复活为新周期（rung=0、times_wrong/连对尾部重置），**不再抛「毕业后仍有事件」**；B) 重放确定性：`replay_review_state` 对「毕业→做错→复活→再毕业」序列可重算得同结果（幂等、事实驱动，不存易变字段）；C) 排期：复活后生成新 next_schedule（rung=0 起）；D) 看板/统计：复活不重复计错题（错题本条目不新增，仍同一 mistake 的版本/周期）；E) 两类触发都接（self_eval forgot + system_quiz wrong）。
+
+**必改清单**：`wengu-api/app/services/review.py`（replay_review_state 复活分支 + :475/:864 终态断言改写为复活语义 + next_schedule 生成）、`wengu-api/app/api/reviews.py`（若复活需端点参数）、`wengu-web/src/pages/ReviewPage.tsx`（复活后队列再现）、`wengu-api/tests/unit/test_review_policy.py`/`tests/integration/test_reviews_api.py`（复活重放确定性 + rung=0 + 两类触发 + 不重复计错题断言，路径到文件级）、STATUS/CHANGELOG/TICKETS/build-plan。**迁移：目标零**（复活是重放逻辑变化，无新列；若确需状态列再报审核方）。
+
+**DoD（蕴含/空集/兜底）**：D1 毕业后新 wrong 事件→复活 rung=0 新周期（存在性断言：造毕业态错题+新判错 → 复活且 rung=0、有 next_schedule）；D2 两类触发都复活（system_quiz 判错 + student_self 自评不会各一条用例）；D3 **重放确定性**：同事件序列两次重放同结果（变异「复活引入易变字段/非确定」→ 重放断言红）；D4 **不重复计错题**：复活不新建 mistakes 条目（错题本计数不变，diff/断言取证）；D5 旧终态断言（:475/:864）改写后，纯毕业无新事件的常规路径仍绿（回归）；D6 判分算法零碰；D7 CI 全绿 + 换靶 ≥2（复活触发 / 重放确定性）+ 字节还原。
