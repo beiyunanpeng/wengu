@@ -24,6 +24,7 @@ import type {
   ConceptMergePreview,
   ConceptMergeResponse,
   ConfigUpdate,
+  CoverageResponse,
   DashboardResponse,
   DeferReviewDayResponse,
   DictationAudioListResponse,
@@ -1277,6 +1278,10 @@ export function deleteCalendarEvent(
 
 export function getSeedSummary(): Promise<SeedSummary> {
   return apiRequest<SeedSummary>("/api/seed/summary");
+}
+
+export function getSeedCoverage(): Promise<CoverageResponse> {
+  return apiRequest<CoverageResponse>("/api/seed/coverage");
 }
 
 export function listSubjects(): Promise<SubjectsResponse> {

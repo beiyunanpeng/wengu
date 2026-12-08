@@ -21,6 +21,7 @@ export const NAV: NavItem[] = [
   { to: "/recitations", label: "背诵与默写" },
   { to: "/schedule", label: "课表/日历" },
   { to: "/review-calendar", label: "复习日历" },
+  { to: "/coverage", label: "知识点覆盖" },
   { to: "/records", label: "练习记录" },
   { to: "/bank", label: "题库审核", parentOnly: true },
   { to: "/local-seed", label: "自建知识点", parentOnly: true },

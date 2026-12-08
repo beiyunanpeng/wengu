@@ -1164,6 +1164,65 @@ export interface SubjectsResponse {
   derived_at: string;
 }
 
+export interface CoverageTopicInfo {
+  id: string;
+  name: string;
+  unaudited: boolean;
+  blind_verified: boolean;
+  covered: boolean;
+}
+
+export interface CoverageChapterInfo {
+  name: string | null;
+  visible_topics: number;
+  covered_topics: number;
+  coverage: number | null;
+  topics: CoverageTopicInfo[];
+}
+
+export interface CoverageSemesterInfo {
+  name: string | null;
+  visible_topics: number;
+  covered_topics: number;
+  coverage: number | null;
+  chapters: CoverageChapterInfo[];
+}
+
+export interface CoverageGradeInfo {
+  name: string | null;
+  visible_topics: number;
+  covered_topics: number;
+  coverage: number | null;
+  semesters: CoverageSemesterInfo[];
+}
+
+export interface CoverageSubjectInfo {
+  name: string;
+  visible_topics: number;
+  covered_topics: number;
+  coverage: number | null;
+  grades: CoverageGradeInfo[];
+}
+
+export interface SeedVersionInfo {
+  available: boolean;
+  upstream_url: string | null;
+  upstream_commit: string | null;
+  upstream_commit_date: string | null;
+  imported_at: string | null;
+  upstream_license: string | null;
+  commit_evidence: string[];
+}
+
+export interface CoverageResponse {
+  subjects: CoverageSubjectInfo[];
+  version: SeedVersionInfo;
+  visible_topics: number;
+  covered_topics: number;
+  coverage: number | null;
+  unaudited_topics: number;
+}
+
 export interface AppConfigValues {
   daily_review_limit: number;
   daily_recitation_limit: number;

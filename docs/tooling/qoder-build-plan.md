@@ -8217,3 +8217,28 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单（文件名到文件级）】`wengu-api/app/api/seed.py`（层级聚合或复用现有 + I4 版本端点）、`wengu-api/app/services/`（若新增聚合服务，复用 grade_scope_condition）、`wengu-web/src/pages/`（新浏览页）、`wengu-web/src/lib/nav.ts`（入口，归属待裁定）、`wengu-web/src/api/endpoints.ts`/`types.ts`、`wengu-api/tests/integration/test_api_seed.py`（分母同源 + I4 离线断言）、`wengu-web/tests/`（新页测试）、presentation.test.ts 连带、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。**零迁移**。明确不改：`grade_scope_condition` 本体、P8-21 覆盖率算法、判分/掌握度/排期、`seeds/data/_source.json`（只读，禁运行时写）。
 【禁止】另造覆盖分母（必须同源 grade_scope_condition）；硬编码学科清单；I4 运行时打 GitHub API（离线红线，只读 pinned）；改 _source.json；动判分/掌握度/排期；新增迁移；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-26-knowledge-browse origin/main`（基线须含 P8-23 留痕 `887a25d`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；**nav 归属（孩子组/家长组）先报审核方再落 nav.ts**；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，勿并行抢改 seed/subjects。
+
+### P8-26 交付补记（2026-12-08，施工方）
+
+- 交付分支 `feat/p8-26-knowledge-browse`，基线 `5a06e8f`（含 P8-23 合并留痕 `887a25d`）；**PR→SHA 锚点待合并后回填**。
+- 后端：新增 `services/coverage.py` + `GET /api/seed/coverage`。层级 学科→年级→册→章；分母只调
+  `grade_scope_condition()`（与 P8-21 同一把尺），学科只调 `derive_subject_manifest`（与 `/api/subjects` 同源）；
+  覆盖 = attempt（`quiz_topic_id` 优先、回退错题主考点；来源限 system_quiz/manual/student_self）或已判
+  `practice_record`，按知识点自身学科归属；不新造掌握度公式、不改 P8-21 算法。
+  I4：只读 `seeds/data/_source.json` 的 `upstream_commit`/`upstream_commit_date`/`imported_at`/
+  `upstream_license`/`commit_evidence`，缺失/损坏降级 `available=false`，运行时零联网、零写入。
+- 前端：新页 `CoveragePage`（学科 Select 数据来自覆盖响应；年级 Accordion + 册/章卡片 + 已覆盖/未覆盖徽标；
+  unaudited 横幅与逐点「未审核」徽标；pinned 版本卡 + 溯源说明）。**nav 归属经决策人 AskUserQuestion
+  裁定孩子组**（`/coverage`，无 parentOnly）；**卡面必改清单漏 App.tsx，经决策人 AskUserQuestion 批准作
+  机械连带项**加入 import 与 `<Route path="coverage">`。未新增任何 `size=` 字面，presentation 表未动。
+- 实跑：后端全量 **1138 passed**（基线 1136 + 2：1 集成 + 1 静态守卫）、前端 **195/0**（+3）、`tsc` 0、
+  `ruff` 全仓绿、守卫 25。定向：`test_api_seed.py` + `test_practice_stats_api.py` **5 passed**。
+- 同源对账口径：逐科 `visible_topics` 与 `/api/practice/stats` 严格相等且等于 manifest `in_scope_count`；
+  已覆盖知识点集合与 P8-21 topics（answered>0）∩ 可见集相等。P8-21 对无错题手工考核按 resolved_subject=null
+  归属，per-subject covered 会低估；本页按知识点自身学科归属，故不对账其 per-subject covered 缺陷。
+- 换靶 2 条（各自跑红后字节还原 sha256 `f371a853…` 一致再绿）：
+  ① coverage 查询去掉 `grade_scope_condition()` → 可见总数 4≠3，层级/同源测试红；
+  ② `load_seed_version` 运行时 `urllib.request.urlopen` GitHub → 离线 socket 守卫抛错、测试红。
+- 零迁移/红线取证：`migrations/`、`models/`、`recompute.py`、`review_policy.py`、`judge/`、P8-21 覆盖率算法
+  diff=0；`_source.json` 响应前后 sha256 不变。
+- 残留：覆盖是"有过作答/练习"而非掌握度评分（页面已注明）；`_source.json` 缺失时版本卡显示不可用，不联网补。

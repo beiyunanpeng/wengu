@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./components/AppLayout";
 import BackupPage from "./pages/BackupPage";
 import BankPage from "./pages/BankPage";
+import CoveragePage from "./pages/CoveragePage";
 import DashboardPage from "./pages/DashboardPage";
 import IntakePage from "./pages/IntakePage";
 import LocalSeedPage from "./pages/LocalSeedPage";
@@ -44,6 +45,7 @@ export default function App() {
             <Route path="recitations" element={<RecitationsPage />} />
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="review-calendar" element={<ReviewCalendarPage />} />
+            <Route path="coverage" element={<CoveragePage />} />
             <Route path="papers" element={<PapersPage />} />
             <Route path="papers-admin" element={<PaperAdminPage />} />
             <Route path="records" element={<RecordsPage />} />

@@ -9,6 +9,19 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-26 知识点覆盖浏览 + I4 版本可见（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-26-knowledge-browse`，基线 `5a06e8f`；**PR→SHA 锚点待合并后回填**）：
+  新增只读 `GET /api/seed/coverage`：按 学科→年级→册→章 聚合作用域内可见 seed 点，每层给出可见/已覆盖/覆盖率；
+  **分母唯一复用 `grade_scope_condition()`**，学科唯一复用 `derive_subject_manifest`（`/api/subjects` 同源）。
+  覆盖口径复用 P8-21：attempt（`quiz_topic_id` 或错题主考点，来源限 system_quiz/manual/student_self）+ 已判
+  practice_record 即算可见点已覆盖；不新造掌握度公式。I4 只读 `seeds/data/_source.json` 的 pinned
+  `upstream_commit` / 日期 / 许可 / `commit_evidence`，**运行时绝不联网检查 GitHub**；文件缺失时优雅降级为版本不可用。
+  前端新页 `CoveragePage`：学科 Select（数据来自覆盖响应）+ 年级/册/章层级 + 已覆盖/未覆盖徽标 + unaudited
+  数据未审核横幅与逐点徽标；入口经决策人裁定放**孩子组**（`/coverage`），App.tsx 路由经决策人批准作机械连带项纳入。
+  验证：后端全量 **1138**（+2）、前端 **195/0**（+3）、`tsc` 0、`ruff` 绿、守卫 25；
+  换靶「去掉分母作用域」→ 层级测试红（可见 4≠3）、「版本读取运行时联网」→ 离线守卫红（socket 全封仍 200 的断言被破坏），
+  均字节还原；`migrations/`/`models/`/`recompute.py`/`review_policy.py`/`judge/`/P8-21 覆盖率算法 diff=0，
+  `_source.json` 响应前后 sha256 不变。
+
 - **P8-23 日历整天顺延窄版（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-23-calendar-defer`，基线 `7b80f44` rebase 至 `742ee70`；**PR #123 → main `7e88094`**）：
   复习日历新增「整天顺延」动作：`POST /api/reviews/defer-day` 把指定日到期的未完成复习计划整体后移 N 天
   （默认 1、允许 1–30）；顺延写 `review_deferred` 追加事件（payload 带 `defer_from` / `defer_days` /
