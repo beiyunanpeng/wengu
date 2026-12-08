@@ -73,6 +73,9 @@ REVIEW_DEFERRED = "review_deferred"
 REVIEW_EVENT_KIND = "review"
 REVIEW_ATTEMPT_KIND = "review"
 MAX_DEFER_DAYS = 30
+# U5（P8-41）：考试日临近 N 天内（含当天）该学科到期项置顶展示。
+# 常量而非运行时配置（保持零配置面）；N 值经审核方确认，如要可配再另票。
+EXAM_PIN_WITHIN_DAYS = 3
 
 AttemptSource = Literal["student_self", "system_quiz"]
 DueTask = Literal["quiz", "self_eval", "redo"]
@@ -1087,6 +1090,30 @@ async def _has_exam_today(session: AsyncSession, today: date) -> bool:
     return row is not None
 
 
+async def _upcoming_exam_subjects(
+    session: AsyncSession, today: date, within_days: int
+) -> frozenset[str]:
+    """today..today+within_days（含两端）内有 kind='exam' 事件的学科集合。
+
+    只读查询；subject 为空/空白的考试不驱动置顶（无法匹配，如实）。
+    """
+
+    window_end = today + timedelta(days=within_days)
+    rows = (
+        await session.scalars(
+            select(CalendarEvent.subject).where(
+                CalendarEvent.kind == "exam",
+                CalendarEvent.date >= today,
+                CalendarEvent.date <= window_end,
+                CalendarEvent.subject.is_not(None),
+            )
+        )
+    ).all()
+    return frozenset(
+        text for raw in rows if isinstance(raw, str) and (text := raw.strip())
+    )
+
+
 def task_pick(mistake: Mistake, schedule: ReviewSchedule, bank: QuestionBank) -> BankPick:
     """到期任务/日历共用的选题输入：同一种子同一题池，判定输入唯一。
 
@@ -1127,6 +1154,11 @@ async def due_queue(
     P2-3 唯一的队列改动：日历上今天有 `kind='exam'` 事件时，上限按运行时
     配置 `exam_day_limit_factor` 放大（默认 1.5），仍受 200 收口，并标记
     `exam_today`；竞赛/请假/其它事件不放宽。排序、任务类型、thin/gap 不变。
+
+    P8-41 考试临近置顶：`today..today+EXAM_PIN_WITHIN_DAYS`（含端点）内有
+    `kind='exam'` 事件时，该事件 subject 对应的到期项在返回队列中排到最前，
+    同置顶组内仍按原到期升序（稳定排序）；subject 为空的考试不驱动置顶。
+    只改展示顺序，不改 due_date / 排期 / 事件 / 上限。
 
     v2.5 考核优先/重做兜底：按 `primary_topic_id` 检索运行时题池（seed + 已入库家长题）——
     命中出"同类题考核"，未命中（无主考点或该知识点 0 题）退回原题重做并标
@@ -1208,6 +1240,12 @@ async def due_queue(
                 subject=resolved_subject,
             )
         )
+    pinned_subjects = await _upcoming_exam_subjects(
+        session, today, EXAM_PIN_WITHIN_DAYS
+    )
+    if pinned_subjects:
+        # 稳定排序：仅把命中临近考试学科的项移到最前，同组内保持原到期升序。
+        items.sort(key=lambda item: 0 if item.subject in pinned_subjects else 1)
     due_total = len(items)
     return DueQueue(
         items=tuple(items[:effective]),

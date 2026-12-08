@@ -8393,3 +8393,30 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单（文件名到文件级）】`wengu-api/app/services/review.py`（`_has_upcoming_exam` + due_queue 置顶排序）、`wengu-api/app/core/runtime_config.py`（若 N 走配置，报审核方；否则常量）、`wengu-api/tests/integration/test_reviews_api.py`（临近置顶 + 不置顶 + due_date 不变断言）、（若前端需显式顺序标记才动）`wengu-web/src/pages/ReviewPage.tsx`、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。零迁移。明确不改：`due_date` 存储、排期算法、事件事实、exam_today 放宽上限、判分/掌握度、`CalendarEvent` 结构（不加 topic_id）。
 【禁止】直接改 due_date 实现置顶（违可重算，必须视图层排序）；加权/改到期日（决策人②简单置顶）；给 calendar_events 加 topic_id 或新表（超范围）；做作业 deadline 单独录入（另票）；动 exam_today 放宽上限回归；加迁移；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-41-exam-pin-top origin/main`（基线须含 P8-42 留痕 `b8f123f`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；**「临近」N 值与是否走配置先报审核方**；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，P8-43 亦碰 review.py 勿并行。
+
+
+### P8-41 交付补记（2026-12-08，施工方）
+
+- 分支 `feat/p8-41-exam-pin-top`（基线 `f92fbc1`），交付提交见 `git log`；**未推送、未建 PR、未合并**。
+- `review.py`：新增常量 `EXAM_PIN_WITHIN_DAYS = 3`（**N 值口径待审核方确认**；未进 runtime_config，保持零配置面）；
+  新增 `_upcoming_exam_subjects(session, today, within_days)`（只读：kind='exam'、date ∈ [today, today+N]、subject 非空，
+  空白 subject 忽略）；`due_queue` 在学科筛选与 `due_total` 统计之后、截断之前做**稳定排序**：
+  `items.sort(key=lambda item: 0 if item.subject in pinned_subjects else 1)`，置顶组内保持原到期升序。
+- 口径：学科级匹配（CalendarEvent 无 topic_id，按盘上修正）；多考试 subject 取并集；无 subject 考试不驱动；
+  `due_date`/排期算法/learning_events/`exam_today` 放宽上限全部零改；前端无需改动（顺序即渲染顺序）。
+- 测试（`test_reviews_api.py`）：新增 `test_due_queue_pins_upcoming_exam_subject_to_front`（语文先建、数学后建，
+  基准 [语文,数学] → 明天数学考试 → [数学,语文]；并断言 due_date 与各表行数前后不变）+
+  `test_due_queue_does_not_pin_outside_window_or_unmatched_subject`（today+4 窗口外 / 英语不相学科 / subject=None
+  均不置顶；today+3 边界命中）。`_add_event` 增 subject 参数、新增 `_due_dates` 助手。
+- 验证：后端全量 **1149 passed in 830.01s**（基线 1147 + 2）、前端 **210/0**、`tsc` 0、`ruff` 全仓绿、守卫 25
+  （EOL 6 + docs 13 + subject 6，改文档后复跑）；migrations/models/recompute/review_policy/judge diff=0；
+  本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- 换靶：①窗口边界 `CalendarEvent.date <= window_end` → `<= today` → 置顶用例红；
+  ②置顶全体 `0 if item.subject in pinned_subjects else 1` → `0 if pinned_subjects else 1` → 红；
+  均字节还原 sha `83b28e1a…` 后 GREEN。
+- 运行时取证（scratch 隔离：API `:8183` + Vite `:5191`，数据副本非生产库）：有「明天语文考试」事件时
+  `due` 顺序 [语文#2, 数学#1]（语文置顶），删事件后回 [数学#1, 语文#2]，`due_total` 恒 2；复习页实拍首卡为 复习 #2；
+  截图 `D:/MyProducts/StudyDesk/.scratch-p841/shots/`。
+- 残留/待复核：① N=3 用常量（卡面允许常量或配置；如要热加载再另票）；② 置顶只影响返回队列顺序与截断优先级，
+  `due_total`/每日上限仍按全量统计；③ 考试 subject 必须与复习项派生 subject 字面一致（含「道德与法治」归一，
+  未做别名扩展，按 P8-30 的 canonical 口径如实匹配）。
