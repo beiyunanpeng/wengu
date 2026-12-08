@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-39 U2-A 上游考点/概念关联引导（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-39-topic-required-guidance`，基线 `2e08ff6`；**PR→SHA 锚点待合并后回填**）：
+- **P8-39 U2-A 上游考点/概念关联引导（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-39-topic-required-guidance`，基线 `2e08ff6`；**PR #122 → main `eede90c`**）：
   核对页转正确认强制主考点：`promote_draft` 对空/空白 `primary_topic_id` 抛
   `DraftGateError("topic_required")`，仅约束新确认（幂等重试不受影响）；列保持 nullable、
   零迁移、老 NULL 行不回填且照常查询展示。前端主考点未选时「确认入本」禁用并提示；

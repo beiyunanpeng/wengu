@@ -8147,3 +8147,15 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   test_mistakes_api/test_dashboard_api/test_reviews_api/test_review_calendar_api/
   test_calendar_projection/test_formula_fallback_api 先建有效考点，再直接落库模拟历史 NULL 行，
   未扩大产品接口面。
+
+### P8-39 合并留痕（2026-12-08，审核方）
+
+- **PR #122 → main `eede90c`**（squash；交付提交 `a24de3e`；基线 `2e08ff6`；分支合并后已删）。
+- 审核方独立复验（宿主复跑）：diff 面 14 文件 +264/−68；**产品代码面严格限于 `intake.py` + `IntakePage.tsx`**（白名单内）；定向后端（intake + 6 连带 + calendar_projection）**95 passed**；前端 **191/0**、tsc 0、ruff 全绿、docs 守卫 13 passed。
+- 后端红线取证：`migrations`/`models`/`requirements.txt`/`recompute.py`/`review_policy.py`/`judge/` diff=0（零迁移、列仍 nullable、判分/掌握度/排期算法零碰）。
+- 6 额外文件全在 `tests/`（夹具适配，非产品越界）：4/5 删 assert=0；test_reviews_api 因夹具重构 `==["attempt_wrong"]`→`in`、删 1 个 due_on 断言（合理但略降牙，核心契约 topic_required/老 NULL 可读仍测）——非缺陷、如实记。
+- 审核方自造换靶（独立于施工方全删闸靶）：去 `.strip()` → 空白串绕过 None 判定、误报 `primary_topic_unknown` 而非 `topic_required` → `test_confirm_without_primary_topic_is_gated` 红、字节还原 diff=0（坐实空白边界有牙）。
+- 卡面缺陷第 80 次登 §7 第 65 条（必改清单漏预 topic_required 闸连带 6 个既有测试夹具）。
+- CI 三 job 全绿：api 6m16s / web 20s / transcribe 8s（日志实取）。
+- 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- **串行下一票 = P8-23 日历整天顺延（待出投单块投单）；余 P8-26/29。**
