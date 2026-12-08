@@ -8474,3 +8474,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 残留/待复核：① **库内暂无「给已毕业错题追加错答」的写入入口**（无排期即无完成端点），本票交付的是重放/决策层复活
   语义与不新建错题的保证；触发入口（如「错题本再次做错」）需另票接 UI/端点。② 复活后本轮 `times_wrong=1`（首错已计）、
   间隔按首档算（若 mastery>0 仍走同一公式）。③ 毕业态遇答对在旧代码中「作为最后一个 fact 时不抛」，本票收紧为始终抛。
+
+### P8-43 合并留痕（2026-12-08，审核方）
+
+- **PR #129 → main `db66df3`**（squash；交付提交 `9fad24c`；基线 `f398241`=当前 main，无分叉无冲突；分支合并后已删）。**第 8 批末票。**
+- 审核方独立复验（宿主复跑）：diff 面 8 文件 +315/−8、后端仅 `review.py`+`review_policy.py`+2 测试、**前端/迁移/models/judge/recompute diff=0**；`test_review_policy.py`+`test_reviews_api.py` **36 passed**。
+- 代码取证：`review_policy.decide` 复活窄分支置于 `if correct:` 前——`if not correct and mastery_state(state)=="graduated": next_state=initial_state()`（rung=0/times_wrong=1/trailing=0，**直接返回不重复 +1**，与 schedule_initial 同口径）；普通答错 fall through 原不倒退分支；correct 分支/间隔公式零碰。`replay_review_state` 删旧后置守卫 `decision.graduated and index<len-1`，改逐 fact 前置守卫「已毕业+答对→抛（数据损坏）；已毕业+答错→放行 decide 复活」。**derive_review_state→_load_history(:521)→replay_review_state 同一函数，天然对称无独立终态拦截**（已实读确认）。`:864-869` 逐事件不变式**未整体改写**（仍在 873/875，仅 _completed_result 验证）。
+- 施工方两靶（破复活分支 `if not correct and…`→`if False and…` / 破终态守卫 `and fact.correct`→`if False and`）字节还原 sha `212b5198…`/`7aa3b021…`；审核方**自造换靶**（去掉毕业边界限定 `and mastery_state(state)=="graduated"`→任何答错都复活）→ **4 条「普通答错不倒退」回归用例全红**（test_wrong_never_regresses_rung_but_resets_streak / test_normal_wrong_still_never_regresses_rung / test_wrong_stays_on_rung_and_halves_after_repeat / test_repeat_wrong_on_high_rung_halves_interval）、字节还原 diff=0（独立于施工方两靶，证明窄例外严格限定毕业边界、不泄漏到普通答错，回归用例真有牙）。
+- 施工方 5 复核点裁定：① 复活落点 decide 窄边界、derive 对称 → 认可（已独立验证）；② **卡面任务 A 与 D1 冲突**（任务 A「重置后再走 decide」会得 times_wrong=2、D1 要 times_wrong=1）→ **审核方卡面缺陷第 83 次登 §7 第 67 条**，施工方按 D1 正确处置（直接 initial_state 返回不重复计首错）；③ 写入 UI 触发入口缺失（库内无「给已毕业错题追加错答」端点）→ 认可，本票交付重放/决策层语义正确，端到端触发另票；④ 守卫收紧（毕业+答对最后一个 fact 旧不抛→新始终抛）→ 认可（数据完整性收紧，不误伤正常毕业末次答对，因守卫查 fact 前态、毕业发生在 decide 后）；⑤ 治理五件套已落盘。
+- **审核方卡面缺陷第 83 次**（§7 第 67 条）：投单块任务 A 与 D1 自相矛盾，蕴含自检漏顺被调方 `decide` 的 `+1` 实码算最终落值。固化教训：凡「重置成 X 后再调用 Y」复合动作，出卡前必拿 Y 被调实码把 X 代入算落值逐条比对 DoD 数值。施工方无缺陷。
+- CI 三 job 全绿：api 4m57s（日志实取 **1154 passed in 273.15s** = 基线 1149+5）/ web 35s / transcribe 9s。
+- **第 8 批 P8-40/41/42/43 全部合并部署收官，转决策人统一人工验收清单整理。**

@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-43 U3 毕业/复活复习周期（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-43-graduation-revive`，基线 `f398241`；**PR→SHA 锚点待合并后回填**）：
+- **P8-43 U3 毕业/复活复习周期（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-43-graduation-revive`，基线 `f398241`；**PR #129 → main `db66df3`**）：
   毕业态再错 = 复活：`review_policy.decide` 加毕业边界窄分支，重置为 `initial_state()`（rung=0/times_wrong=1/
   尾部连对清零）并产首档排期；普通答错仍不倒退。`replay_review_state` 毕业后仅允许答错，答对仍按数据损坏抛错；
   两类来源（system_quiz/student_self）同为 correct=False 共用同一分支；复活不新建错题、事件只追加。
