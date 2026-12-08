@@ -8382,3 +8382,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - CI 三 job 全绿：api 4m52s / web 26s / transcribe 8s（日志实取）。
 - 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
 - **串行下一票 = P8-41 考试日临近置顶（碰 review.py，待出投单块投单）；余 P8-43。**
+
+### P8-41 投单块（2026-12-08，审核方出卡·含后端·零迁移·第8批·U5 考试日临近→该学科到期复习置顶窄版）
+
+【依赖】前置 P8-7/19（日历硬事件 + 课表学期化）、P8-20（复习 subject 派生）已合并。决策人 2026-12-08 三口径：① deadline 单独录入（本票不做，另票）；② 简单置顶（不加权、不改到期日）；③ 先只做「考试日临近→相关复习置顶」窄版。**作业 deadline 单独录入 = 后续另票，本票禁做。**
+【实测前提（出卡已核，勿再臆断；含详卡修正）】① `CalendarEvent`（schedule.py:52）**只有 `subject`（可空）+ kind('exam'/'competition'/'leave'/'other') + date，无 topic_id/知识点范围**——故「相关复习」**只能按学科级匹配**（详卡原写「考察知识点」据盘上修正为「该学科」）；② `due_queue`（review.py:1112+）现排序 = 先逾期(due_date 升序)再今日、同组按稳定序；`exam_today`（:1141）现**只放宽上限**（cap×`exam_day_limit_factor` 默认1.5、200 收口），**排序不变**——本票新增「临近→该学科置顶」，与放宽上限并存；③ `_has_exam_today`（:1077）只判**当天**有考试，本票需「临近 N 天内」新判定；④ 复习项学科来源 = P8-20 `_resolve_subject`/mistake primary_topic→seed.subject 派生；⑤ 测试落点 `wengu-api/tests/integration/test_reviews_api.py`（已确认存在）。
+【任务】A) 「临近」窗口：新增 `_has_upcoming_exam(session, today, within_days)` 判 today..today+N 内有 kind='exam' 事件（N 用常量或运行时配置，**报审核方定值**，默认建议 3）；B) `due_queue` 排序：当有临近考试时，**该考试 subject 对应的到期复习项置顶**（排到队列最前，同置顶组内保持原到期升序，确定性可重算）；C) **只改展示排序，不改 due_date、不改排期算法、不动事件事实、不加权**（决策人②简单置顶）；D) 多考试日/多 subject：命中任一临近考试 subject 即置顶（并集），无 subject 匹配的到期项不动；考试 subject 为空则该考试不驱动置顶（无法匹配，如实）；E) 前端复习队列体现置顶顺序（复用现 due_queue 渲染，一般无需改前端）。
+【DoD（蕴含/空集/兜底）】1. 临近窗口内考试 subject → 该学科到期项置顶（存在性断言：造 明天数学考试 + 数学/语文各一到期项 → 数学项在队列首位）；2. **非临近/不相学科不置顶**（变异「窗口判断反了」或「所有项都置顶」→ 不相学科项被置顶红）；3. **只改排序不改 due_date/排期/事件**（diff 取证 due_date 与 learning_events 零变；兜底：置顶是 due_queue 视图层排序，重放/重算不受影响）；4. 现有 exam_today 放宽上限逻辑保留不回归（既有 test_reviews_api 相关用例仍绿）；5. 无 subject 考试不驱动置顶（决策人④如实）；6. **零迁移**（migrations/models diff=0）；判分/掌握度算法零碰；7. CI 后端全量+新增、前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥2（临近窗口正反 / 不相学科不置顶）+ 字节还原。
+【蕴含表】窗口判断写反 → DoD2 红；置顶改成所有项 → DoD2 红；直接 UPDATE due_date 实现置顶 → DoD3 红（违可重算）；回归 exam_today 放宽 → DoD4 红；无 subject 考试仍置顶 → DoD5 红；加迁移/动判分 → 违 DoD6 即停；做作业 deadline 录入 → 超范围违禁即停。
+【必改清单（文件名到文件级）】`wengu-api/app/services/review.py`（`_has_upcoming_exam` + due_queue 置顶排序）、`wengu-api/app/core/runtime_config.py`（若 N 走配置，报审核方；否则常量）、`wengu-api/tests/integration/test_reviews_api.py`（临近置顶 + 不置顶 + due_date 不变断言）、（若前端需显式顺序标记才动）`wengu-web/src/pages/ReviewPage.tsx`、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。零迁移。明确不改：`due_date` 存储、排期算法、事件事实、exam_today 放宽上限、判分/掌握度、`CalendarEvent` 结构（不加 topic_id）。
+【禁止】直接改 due_date 实现置顶（违可重算，必须视图层排序）；加权/改到期日（决策人②简单置顶）；给 calendar_events 加 topic_id 或新表（超范围）；做作业 deadline 单独录入（另票）；动 exam_today 放宽上限回归；加迁移；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-41-exam-pin-top origin/main`（基线须含 P8-42 留痕 `b8f123f`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；**「临近」N 值与是否走配置先报审核方**；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，P8-43 亦碰 review.py 勿并行。
