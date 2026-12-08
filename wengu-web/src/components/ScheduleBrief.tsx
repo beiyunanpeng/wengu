@@ -10,6 +10,7 @@ export const KIND_LABELS: Record<CalendarKind, string> = {
   exam: "考试",
   competition: "竞赛",
   leave: "请假",
+  deadline: "作业截止",
   other: "其它",
 };
 
@@ -17,6 +18,7 @@ const KIND_COLORS: Record<CalendarKind, string> = {
   exam: "red",
   competition: "grape",
   leave: "gray",
+  deadline: "orange",
   other: "blue",
 };
 

@@ -468,3 +468,58 @@ def test_no_feature_flag_for_term_range() -> None:
     for src in sources:
         for token in forbidden:
             assert token not in src, token
+
+
+@pytest.mark.integration
+async def test_calendar_event_accepts_deadline_kind(tmp_path) -> None:
+    """P9-2：kind 新增 deadline 可录入/透传；非法 kind 仍 422；复习日历视图兼容。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_subjects(factory, ["数学"])
+    async with _client(factory) as client:
+        await _unlock(client)
+
+        created = await client.post(
+            "/api/calendar/events",
+            json={
+                "date": "2026-12-12",
+                "title": "数学练习册截止",
+                "kind": "deadline",
+                "subject": "数学",
+                "note": "P20-25",
+            },
+        )
+        assert created.status_code == 201, created.text
+        body = created.json()
+        assert body["kind"] == "deadline"
+        assert body["subject"] == "数学"
+        assert body["note"] == "P20-25"
+
+        bad = await client.post(
+            "/api/calendar/events",
+            json={
+                "date": "2026-12-12",
+                "title": "旅游",
+                "kind": "holiday",
+            },
+        )
+        assert bad.status_code == 422
+
+        listing = await client.get(
+            "/api/calendar/events",
+            params={"from": "2026-12-12", "to": "2026-12-12"},
+        )
+        assert listing.status_code == 200, listing.text
+        assert [item["kind"] for item in listing.json()["items"]] == ["deadline"]
+
+        projection = await client.get(
+            "/api/reviews/calendar",
+            params={"today": "2026-12-12"},
+        )
+        assert projection.status_code == 200, projection.text
+        events = [
+            event
+            for day in projection.json()["days"]
+            for event in day["events"]
+        ]
+        assert [event["kind"] for event in events] == ["deadline"]

@@ -273,7 +273,7 @@ class CalendarPlannedItem(BaseModel):
 
 class CalendarEventItemView(BaseModel):
     title: str
-    kind: Literal["exam", "competition", "leave", "other"]
+    kind: Literal["exam", "competition", "leave", "deadline", "other"]
     subject: str | None
 
 

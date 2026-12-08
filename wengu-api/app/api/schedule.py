@@ -29,7 +29,7 @@ from app.models import CalendarEvent, TimetableSlot
 
 router = APIRouter(tags=["schedule"])
 
-CalendarKind = Literal["exam", "competition", "leave", "other"]
+CalendarKind = Literal["exam", "competition", "leave", "deadline", "other"]
 SubjectText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
 ]

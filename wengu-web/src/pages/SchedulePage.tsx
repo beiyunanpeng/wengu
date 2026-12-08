@@ -40,13 +40,14 @@ const WEEKDAY_OPTIONS = WEEKDAY_LABELS.map((label, index) => ({
 }));
 
 const KIND_OPTIONS = (
-  ["exam", "competition", "leave", "other"] as CalendarKind[]
+  ["exam", "competition", "leave", "deadline", "other"] as CalendarKind[]
 ).map((kind) => ({ value: kind, label: KIND_LABELS[kind] }));
 
 const KIND_COLORS: Record<CalendarKind, string> = {
   exam: "red",
   competition: "grape",
   leave: "gray",
+  deadline: "orange",
   other: "blue",
 };
 
@@ -87,6 +88,11 @@ export default function SchedulePage() {
   const [kind, setKind] = useState<string>("exam");
   const [eventSubject, setEventSubject] = useState("");
   const [eventNote, setEventNote] = useState("");
+  // P9-2：作业截止单独录入，kind 固定 deadline（只参与临近置顶，不放宽上限）。
+  const [deadlineDate, setDeadlineDate] = useState(toISODate(new Date()));
+  const [deadlineTitle, setDeadlineTitle] = useState("");
+  const [deadlineSubject, setDeadlineSubject] = useState("");
+  const [deadlineNote, setDeadlineNote] = useState("");
 
   async function load() {
     setLoading(true);
@@ -213,6 +219,35 @@ export default function SchedulePage() {
       setTitle("");
       setEventSubject("");
       setEventNote("");
+      await load();
+    } catch (cause) {
+      setActionError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addDeadline() {
+    if (busy) {
+      return;
+    }
+    if (!deadlineTitle.trim()) {
+      setActionError("请填写作业名称");
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      await createCalendarEvent({
+        date: deadlineDate,
+        title: deadlineTitle.trim(),
+        kind: "deadline",
+        subject: deadlineSubject.trim() || null,
+        note: deadlineNote.trim() || null,
+      });
+      setDeadlineTitle("");
+      setDeadlineSubject("");
+      setDeadlineNote("");
       await load();
     } catch (cause) {
       setActionError(errorMessage(cause));
@@ -591,6 +626,56 @@ export default function SchedulePage() {
                       disabled={!title.trim() || !date}
                     >
                       添加事件
+                    </Button>
+                  </Group>
+                  <Divider my="xs" />
+                  <Text fw={600}>作业截止（deadline）</Text>
+                  <Text c="dimmed" fz="sm">
+                    截止前 3 天内，该学科到期复习会置顶；只调展示顺序，不放宽每日复习上限。
+                  </Text>
+                  <Group align="flex-end" wrap="wrap">
+                    <TextInput
+                      label="截止日期"
+                      type="date"
+                      value={deadlineDate}
+                      onChange={(event) =>
+                        setDeadlineDate(event.currentTarget.value)
+                      }
+                      w={170}
+                    />
+                    <TextInput
+                      label="作业名称"
+                      value={deadlineTitle}
+                      onChange={(event) =>
+                        setDeadlineTitle(event.currentTarget.value)
+                      }
+                      placeholder="例如：数学练习册 P20"
+                      w={220}
+                    />
+                    <Select
+                      label="学科（可选）"
+                      data={subjects}
+                      value={deadlineSubject || null}
+                      onChange={(value) => setDeadlineSubject(value ?? "")}
+                      clearable
+                      searchable
+                      placeholder="选择学科"
+                      w={140}
+                    />
+                    <TextInput
+                      label="备注（可选）"
+                      value={deadlineNote}
+                      onChange={(event) =>
+                        setDeadlineNote(event.currentTarget.value)
+                      }
+                      w={220}
+                    />
+                    <Button
+                      onClick={() => void addDeadline()}
+                      loading={busy}
+                      disabled={!deadlineTitle.trim() || !deadlineDate}
+                    >
+                      添加截止
                     </Button>
                   </Group>
                 </>

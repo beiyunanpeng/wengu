@@ -51,3 +51,24 @@ test("P8-19 D16=B：不留旧模式 feature flag", () => {
     assert.ok(!src.includes(token), token);
   }
 });
+
+test("P9-2：作业截止单独录入，kind 固定 deadline + 徽标标签", () => {
+  const src = read("src/pages/SchedulePage.tsx");
+  assert.ok(src.includes("作业截止（deadline）"), "缺截止录入区");
+  assert.ok(src.includes("async function addDeadline()"));
+  assert.ok(src.includes('kind: "deadline"'), "截止录入必须固定 kind=deadline");
+  assert.ok(src.includes('label="截止日期"'));
+  assert.ok(src.includes('label="作业名称"'));
+  assert.ok(src.includes('label="学科（可选）"'));
+  assert.ok(src.includes('label="备注（可选）"'));
+  assert.ok(src.includes("添加截止"));
+  assert.ok(src.includes("截止前 3 天内"), "缺置顶口径提示");
+
+  const brief = read("src/components/ScheduleBrief.tsx");
+  assert.ok(brief.includes('deadline: "作业截止"'), "缺 deadline 徽标文案");
+  const types = read("src/api/types.ts");
+  assert.ok(
+    types.includes('export type CalendarKind = "exam" | "competition" | "leave" | "deadline" | "other";'),
+    "CalendarKind 必须含 deadline",
+  );
+});

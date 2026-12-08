@@ -168,7 +168,7 @@ def test_migrations_upgrade_and_downgrade(tmp_path) -> None:
             head = connection.scalar(text("SELECT version_num FROM alembic_version"))
     finally:
         engine.dispose()
-    assert head == "0030_recitation_kind_context"
+    assert head == "0031_deadline_kind"
 
     command.downgrade(config, "base")
     assert _tables(db_path) - {"alembic_version"} == set()
@@ -2355,3 +2355,161 @@ def test_0030_recitation_kind_context_up_down_up(tmp_path) -> None:
     assert count == 1
 
     command.upgrade(config, "head")
+
+
+@pytest.mark.integration
+def test_0031_deadline_kind_up_down_up(tmp_path) -> None:
+    """P9-2：calendar_events CHECK 放开 deadline；旧行逐列不变、索引保留、可逆。"""
+
+    db_path = tmp_path / "deadline-kind.db"
+    config = _alembic_config(db_path)
+
+    command.upgrade(config, "0030_recitation_kind_context")
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO calendar_events"
+                    " (date, title, kind, subject, note)"
+                    " VALUES ('2026-12-10', '月考', 'exam', '数学', '带计算器')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO calendar_events"
+                    " (date, title, kind, subject, note)"
+                    " VALUES ('2026-12-11', '数学竞赛', 'competition', NULL, NULL)"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO calendar_events"
+                    " (date, title, kind, subject, note)"
+                    " VALUES ('2026-12-12', '请假', 'leave', NULL, '半天')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO calendar_events"
+                    " (date, title, kind, subject, note)"
+                    " VALUES ('2026-12-13', '家长会', 'other', NULL, NULL)"
+                )
+            )
+    finally:
+        engine.dispose()
+
+    def _snapshot() -> list[tuple]:
+        engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+        try:
+            with engine.connect() as connection:
+                return [
+                    tuple(row)
+                    for row in connection.execute(
+                        text(
+                            "SELECT id, date, title, kind, subject, note"
+                            " FROM calendar_events ORDER BY id"
+                        )
+                    )
+                ]
+        finally:
+            engine.dispose()
+
+    before_rows = _snapshot()
+
+    command.upgrade(config, "0031_deadline_kind")
+    command.upgrade(config, "0031_deadline_kind")  # 再升级即 no-op（可重入）
+    tables = _tables(db_path)
+    assert len(tables - {"alembic_version"}) == 24
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(text("SELECT version_num FROM alembic_version"))
+            indexes = {
+                index["name"]
+                for index in inspect(connection).get_indexes("calendar_events")
+            }
+            checks = {
+                constraint["name"]
+                for constraint in inspect(connection).get_check_constraints(
+                    "calendar_events"
+                )
+            }
+    finally:
+        engine.dispose()
+    assert head == "0031_deadline_kind"
+    assert "ix_calendar_events_date" in indexes
+    assert "ck_calendar_events_kind" in checks
+    assert _snapshot() == before_rows  # 旧行逐列不变
+
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO calendar_events"
+                    " (date, title, kind, subject)"
+                    " VALUES ('2026-12-14', '数学练习册截止', 'deadline', '数学')"
+                )
+            )
+            with pytest.raises(sqlalchemy.exc.IntegrityError, match="CHECK"):
+                connection.execute(
+                    text(
+                        "INSERT INTO calendar_events"
+                        " (date, title, kind)"
+                        " VALUES ('2026-12-15', '旅游', 'holiday')"
+                    )
+                )
+    finally:
+        engine.dispose()
+
+    # 回退前清掉 deadline 行（旧 CHECK 会拒绝；迁移 docstring 已写明该限制）。
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM calendar_events WHERE kind='deadline'")
+            )
+    finally:
+        engine.dispose()
+
+    command.downgrade(config, "0030_recitation_kind_context")
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(text("SELECT version_num FROM alembic_version"))
+            indexes = {
+                index["name"]
+                for index in inspect(connection).get_indexes("calendar_events")
+            }
+        with (
+            pytest.raises(sqlalchemy.exc.IntegrityError, match="CHECK"),
+            engine.begin() as connection,
+        ):
+            connection.execute(
+                text(
+                    "INSERT INTO calendar_events"
+                    " (date, title, kind)"
+                    " VALUES ('2026-12-16', '作文截止', 'deadline')"
+                )
+            )
+    finally:
+        engine.dispose()
+    assert head == "0030_recitation_kind_context"
+    assert "ix_calendar_events_date" in indexes
+    assert _snapshot() == before_rows
+
+    command.upgrade(config, "head")
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO calendar_events"
+                    " (date, title, kind, subject)"
+                    " VALUES ('2026-12-17', '英语背诵截止', 'deadline', '英语')"
+                )
+            )
+    finally:
+        engine.dispose()
+    assert _snapshot()[: len(before_rows)] == before_rows
