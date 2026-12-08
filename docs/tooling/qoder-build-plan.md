@@ -8349,3 +8349,24 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单（文件名到文件级）】`wengu-web/src/components/MessageTray.tsx`（新建）、`wengu-web/src/components/AppLayout.tsx`（挂载 bottom-left）、`wengu-web/src/api/endpoints.ts`/`types.ts`（复用 dashboard，缺字段才补）、`wengu-web/tests/messageTray.test.ts`（新建，聚合/空态/复用断言）、`wengu-web/tests/presentation.test.ts`（连带）、（仅缺字段才动）`wengu-api/app/api/dashboard.py`+services、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。零迁移。明确不改：排期/判分/掌握度、番茄钟浮层挂载、learning_events 类型集合。
 【禁止】做打断式弹窗（决策人明确否）；新造提醒事实来源/事件类型；新造聚合端点（复用 dashboard）；改排期/判分；家长周报（暂缓另票）；新增迁移；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-42-message-tray origin/main`（基线须含 P8-40 留痕 `cd89c23`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。前端独立票，可与后端票并行但本批保守串行。
+
+
+### P8-42 交付补记（2026-12-08，施工方）
+
+- 分支 `feat/p8-42-message-tray`（基线 `4aa39ab`），交付提交见 `git log`；**未推送、未建 PR、未合并**。
+- 新 `components/MessageTray.tsx`：左下角 `Affix`（bottom 16 / left 16）常驻盒子，折叠态「消息 + N 条」，展开列出条目；
+  三类全空且折叠时返回 null（不渲染空盒），展开空态显示「暂无提醒」。
+- 四类条目来源（全部复用现有端点，无新聚合端点）：①`dashboard.due.overdue > 0` →「复习逾期 X 道」→ `/review`；
+  ②`dashboard.due.today > 0` →「今日到期复习 X 道」→ `/review`；③`dashboard.recitations_today > 0` →「今日背诵 X/N 条」→ `/recitations`；
+  ④进行中番茄剩余 ≤ `remind_below_pct` →「专注剩余 Y%…」（< `urgent_below_pct` 文案更急），「其他已设定提醒」即复用这套现有阈值。
+- 刷新：挂载、路由变化、展开时重取 dashboard + `/api/pomodoros/active`；取数失败静默（旁路展示不打断）。
+- 无 Modal/alert/通知；未新增 `size=` 声明（presentation 分布表零漂移）。
+- 验证：前端 **210/0**（基线 203 + 7）、`tsc` 0、`ruff check` 全仓绿、守卫 25（EOL 6 + docs 13 + subject 6，改文档后复跑）；
+  后端全量 **1147 passed in 734.38s**（后端 diff=0，跑全量坐实无回归）；本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- 换靶：①逾期聚合分支 `dashboard.due.overdue > 0` → `false` → messageTray 测试红；
+  ②空态护栏 `if (!open && items.length === 0)` → `if (!open)` → 红；均字节还原 sha `13b01187…` 后 GREEN。
+- 运行时取证（scratch 隔离：API `:8182` + Vite `:5190`，数据副本非生产库）：折叠态「4 条」、展开四类条目齐全；
+  盒左 16 / 番茄右 16 同底不重叠（tray.right 217 < pomo.left 1101）；`[role=dialog]` 为 0；截图 `D:/MyProducts/StudyDesk/.scratch-p842/shots/`。
+- 口径待复核：①「今日背诵」仅在 `recitations_today > 0` 时出条（进度型提醒，0 条不报，避免每日空提醒）；
+  ②「其他提醒」= 进行中番茄的 remind 阈值提示（现有唯一 remind 配置源），无进行中轮次则隐藏；
+  ③ 消息盒子为快照式刷新（挂载/导航/展开），不做秒级轮询；④ 后端零改动、零迁移、无新依赖。
