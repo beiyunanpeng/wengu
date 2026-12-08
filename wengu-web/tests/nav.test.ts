@@ -3,9 +3,9 @@ import test from "node:test";
 
 import { groupNavItems, isNavActive, NAV } from "../src/lib/nav.ts";
 
-test("NAV 共 15 项：9 枚孩子可见 + 6 枚家长专属", () => {
-  assert.equal(NAV.length, 15);
-  assert.equal(NAV.filter((item) => !item.parentOnly).length, 9);
+test("NAV 共 16 项：10 枚孩子可见 + 6 枚家长专属", () => {
+  assert.equal(NAV.length, 16);
+  assert.equal(NAV.filter((item) => !item.parentOnly).length, 10);
   assert.equal(NAV.filter((item) => item.parentOnly).length, 6);
 });
 
@@ -21,6 +21,7 @@ test("导航命名三改 + 家长组两项：label 列表逐字钉死（P8-6）"
       "背诵与默写",
       "课表/日历",
       "复习日历",
+      "知识点覆盖",
       "练习记录",
       "题库审核",
       "自建知识点",
@@ -32,11 +33,11 @@ test("导航命名三改 + 家长组两项：label 列表逐字钉死（P8-6）"
   );
 });
 
-test("家长未解锁：只有孩子组 9 枚，家长组整组不渲染", () => {
+test("家长未解锁：只有孩子组 10 枚，家长组整组不渲染", () => {
   const groups = groupNavItems(NAV, false);
   assert.deepEqual(
     groups.map((group) => [group.key, group.title, group.items.length]),
-    [["student", "孩子组", 9]],
+    [["student", "孩子组", 10]],
   );
   assert.deepEqual(
     groups[0].items.map((item) => item.to),
@@ -49,17 +50,18 @@ test("家长未解锁：只有孩子组 9 枚，家长组整组不渲染", () =>
       "/recitations",
       "/schedule",
       "/review-calendar",
+      "/coverage",
       "/records",
     ],
   );
 });
 
-test("家长已解锁：孩子组 9 枚 + 家长组 6 枚，顺序与原 NAV 一致", () => {
+test("家长已解锁：孩子组 10 枚 + 家长组 6 枚，顺序与原 NAV 一致", () => {
   const groups = groupNavItems(NAV, true);
   assert.deepEqual(
     groups.map((group) => [group.key, group.title, group.items.length]),
     [
-      ["student", "孩子组", 9],
+      ["student", "孩子组", 10],
       ["parent", "家长组", 6],
     ],
   );

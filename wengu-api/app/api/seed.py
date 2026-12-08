@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.database import get_session
 from app.models import KnowledgeSeed, PrerequisiteEdge
 from app.seed.loader import load_mappings
+from app.services.coverage import build_coverage_tree
 
 router = APIRouter(tags=["seed"])
 
@@ -53,6 +54,69 @@ class TopicListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class CoverageTopicInfo(BaseModel):
+    id: str
+    name: str
+    unaudited: bool
+    blind_verified: bool
+    covered: bool
+
+
+class CoverageChapterInfo(BaseModel):
+    name: str | None
+    visible_topics: int
+    covered_topics: int
+    coverage: float | None
+    topics: list[CoverageTopicInfo]
+
+
+class CoverageSemesterInfo(BaseModel):
+    name: str | None
+    visible_topics: int
+    covered_topics: int
+    coverage: float | None
+    chapters: list[CoverageChapterInfo]
+
+
+class CoverageGradeInfo(BaseModel):
+    name: str | None
+    visible_topics: int
+    covered_topics: int
+    coverage: float | None
+    semesters: list[CoverageSemesterInfo]
+
+
+class CoverageSubjectInfo(BaseModel):
+    name: str
+    visible_topics: int
+    covered_topics: int
+    coverage: float | None
+    grades: list[CoverageGradeInfo]
+
+
+class SeedVersionInfo(BaseModel):
+    available: bool
+    upstream_url: str | None
+    upstream_commit: str | None
+    upstream_commit_date: str | None
+    imported_at: str | None
+    upstream_license: str | None
+    commit_evidence: list[str]
+
+
+class CoverageResponse(BaseModel):
+    subjects: list[CoverageSubjectInfo]
+    version: SeedVersionInfo
+    visible_topics: int
+    covered_topics: int
+    coverage: float | None
+    unaudited_topics: int
+
+
+def _coverage(covered: int, visible: int) -> float | None:
+    return covered / visible if visible else None
 
 
 @router.get("/api/seed/summary", response_model=SeedSummary)
@@ -138,4 +202,87 @@ async def seed_topics(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get("/api/seed/coverage", response_model=CoverageResponse)
+async def seed_coverage(
+    session: AsyncSession = Depends(get_session),
+) -> CoverageResponse:
+    """知识点覆盖浏览：层级聚合 + pinned 数据版本（只读、离线、零迁移）。"""
+
+    async with session.begin():
+        tree = await build_coverage_tree(session, get_settings().seeds_dir)
+    return CoverageResponse(
+        subjects=[
+            CoverageSubjectInfo(
+                name=subject.name,
+                visible_topics=subject.visible_topics,
+                covered_topics=subject.covered_topics,
+                coverage=_coverage(
+                    subject.covered_topics, subject.visible_topics
+                ),
+                grades=[
+                    CoverageGradeInfo(
+                        name=grade.name,
+                        visible_topics=grade.visible_topics,
+                        covered_topics=grade.covered_topics,
+                        coverage=_coverage(
+                            grade.covered_topics, grade.visible_topics
+                        ),
+                        semesters=[
+                            CoverageSemesterInfo(
+                                name=semester.name,
+                                visible_topics=semester.visible_topics,
+                                covered_topics=semester.covered_topics,
+                                coverage=_coverage(
+                                    semester.covered_topics,
+                                    semester.visible_topics,
+                                ),
+                                chapters=[
+                                    CoverageChapterInfo(
+                                        name=chapter.name,
+                                        visible_topics=chapter.visible_topics,
+                                        covered_topics=chapter.covered_topics,
+                                        coverage=_coverage(
+                                            chapter.covered_topics,
+                                            chapter.visible_topics,
+                                        ),
+                                        topics=[
+                                            CoverageTopicInfo(
+                                                id=topic.id,
+                                                name=topic.name,
+                                                unaudited=topic.unaudited,
+                                                blind_verified=(
+                                                    topic.blind_verified
+                                                ),
+                                                covered=topic.covered,
+                                            )
+                                            for topic in chapter.topics
+                                        ],
+                                    )
+                                    for chapter in semester.chapters
+                                ],
+                            )
+                            for semester in grade.semesters
+                        ],
+                    )
+                    for grade in subject.grades
+                ],
+            )
+            for subject in tree.subjects
+        ],
+        version=SeedVersionInfo(
+            available=tree.version.available,
+            upstream_url=tree.version.upstream_url,
+            upstream_commit=tree.version.upstream_commit,
+            upstream_commit_date=tree.version.upstream_commit_date,
+            imported_at=tree.version.imported_at,
+            upstream_license=tree.version.upstream_license,
+            commit_evidence=list(tree.version.commit_evidence),
+        ),
+        visible_topics=tree.visible_topics,
+        covered_topics=tree.covered_topics,
+        coverage=_coverage(tree.covered_topics, tree.visible_topics),
+        unaudited_topics=tree.unaudited_topics,
     )
