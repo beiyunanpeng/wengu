@@ -9,7 +9,7 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
-- **P8-40 U1 前置回溯诊断（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-40-prerequisite-diagnosis`，基线 `6f439ba`；**PR→SHA 锚点待合并后回填**）：
+- **P8-40 U1 前置回溯诊断（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-40-prerequisite-diagnosis`，基线 `6f439ba`；**PR #126 → main `db5b5ad`**）：
   新增只读 `GET /api/knowledge/{topic_id}/prerequisites`：沿 `prerequisite_edges` 迭代 BFS 回溯前置链，
   **默认只回直接前置（depth=1）**，depth/limit 逐层懒加载；visited 集 + 深度上限 5 + 节点上限 50 防环防爆。
   每节点掌握度复用 `review._mastery_for`（已确认 concept 的 min mastery，P8-21 同源，无信号 = 0.0），

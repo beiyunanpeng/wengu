@@ -8326,3 +8326,15 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   ③ `diagnostic_question` 只给题干、不给答案；④ 端点只读、不挂 `require_parent`（孩子与家长同见）；
   ⑤ ReviewPage 每条到期卡片各发一次浅层请求（≤ daily_review_limit 次/页）。
 - 零迁移、零新依赖；`migrations/`、`models/`、`recompute.py`、`review_policy.py`、`review.py`、`judge/` diff=0。
+
+### P8-40 合并留痕（2026-12-08，审核方）
+
+- **PR #126 → main `db5b5ad`**（squash；交付提交 `61b3987`；基线 `6f439ba`=当前 main，无分叉无冲突；分支合并后已删）。
+- 审核方独立复验（宿主复跑）：diff 面 13 文件 +1182/−3；定向后端 `test_prerequisites_api.py` **8 passed**；前端 **203/0**、tsc 0、ruff 全绿、docs 守卫 13 passed。
+- 后端红线取证：`migrations`/`models`/`recompute.py`/`review_policy.py`/`review.py`/`judge/`/`requirements.txt`/`seeds/` diff=0（复用是 import-only，未改 review.py）。
+- diagnosis.py 取证：迭代 BFS（非递归）+ visited 集 + MAX_DEPTH=5 + 节点上限；掌握度 `from review import _mastery_for` 同源；`_diagnostic_text` 只取题干、answer 绝不外泄；`_validate` depth/limit 越界报错。
+- 施工方靶（去 visited→环用例红 / DEFAULT_DEPTH 1→5→默认浅层断言红）字节还原；审核方自造换靶：破 `_validate` depth 范围仍绿（API 层 FastAPI Query ge/le 先拦，_validate 是纵深冗余防线、非缺口）；破掌握度同源（`_topic_mastery` 不走 `_mastery_for`）→ `test_prerequisites_mastery_is_same_source_as_review` + `test_prerequisites_low_mastery_hint_points_at_weakest` **2 红**、字节还原 diff=0。
+- 决策人裁定（保持现状追认，非卡面缺陷）：#3 无信号(0.0)前置也提示「根可能在这」（合理，未练前置是嫌疑根）；#7 跨模块 import 私有 `_mastery_for`/`_confirmed_concepts`（同包复用、卡面已写复用，公开封装可后续另票）。
+- CI 三 job 全绿：api 6m33s / web 25s / transcribe 11s（日志实取）。
+- 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- **串行下一票 = P8-42 消息盒子（前端独立，待出投单块投单）；余 P8-41/43 碰 review.py。**
