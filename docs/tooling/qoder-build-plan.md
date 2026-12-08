@@ -8255,3 +8255,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - CI 三 job 全绿：api 6m16s / web 20s / transcribe 6s（日志实取）。
 - 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
 - **第 7 批最后一票 = P8-29 备份只读校验 + J1（待出投单块投单）。**
+
+### P8-29 投单块（2026-12-08，审核方出卡·含后端·零迁移·第7批末票·U12 便宜半）
+
+【依赖】无前置未满足。决策人 2026-12-03 确认随批；原另线 J1/J2 转正占号。**热恢复/加密云备份仍缓做**（不在本票）。
+【实测前提（出卡已核，勿再臆断）】① `backup.py` 有 manifest 结构（`MANIFEST_NAME`/`MANIFEST_VERSION=1`/`_table_counts`/`_snapshot_meta`/`create_backup:200`），**但无 verify/完整性校验函数**（grep 无 testzip/verify）——本票新增；② 现有端点仅 `/api/backup/export`（:76）`/list`（:95）`/download/{name}`（:115），无校验端点；③ **P9 红线断言已在**（`test_backup_api.py:258` `not any(name=="audio" or startswith("audio/"))` + `test_backup_excludes_audio_dir:301`）——本票**复用勿重加**；④ `BackupPage.tsx:128-130` 已有恢复文案（Alert 指向 `docs/deploy/backup-restore.md` + `scripts/restore.ps1`，纯文本非链接）；⑤ 测试落点（ls-tree 到文件级）：`test_backup_api.py`/`test_backup_cli_service.py`/`tests/unit/test_backup_cli.py`。
+【任务】A) **备份包只读校验**：新增校验函数/端点（`GET /api/backup/verify/{name}` 或等价，落点 `api/backup.py`+`services/backup.py`），对导出包做：zip 可打开（`testzip` 完整性）+ manifest 内 head/表数/文件清单与实际 zip 内容**一致**；**全程只读，绝不改写/重打包**（校验前后包字节不变）；B) **恢复步骤链接化**：BackupPage 恢复文案的 `docs/deploy/backup-restore.md` 改为可点链接（或明确指引），不新造恢复逻辑（仍文档 + restore.ps1）；C) **J1 文案**：备份页写清导出包**不含 PIN / 不含音频（data/audio）/ 不含退役缓存**三要素。
+【DoD（蕴含/空集/兜底）】1. 校验对完整包绿、对损坏/篡改包红（变异「篡改 manifest 表数或截断 zip」→ 校验红；存在性断言：校验函数至少对一份真包返回 ok）；2. **只读红线**：校验前后导出包字节 sha256 不变（取证，禁校验过程重写包）；3. **P9 复用**：备份包不含 audio 断言（:258/:301）保持绿、本票不新增打包排除逻辑也不放松（diff 取证打包排除段零改）；4. J1 文案含「不含 PIN/音频/退役缓存」三要素（静态断言）；5. 恢复文案链接化但不新造恢复端点/逻辑；6. **零迁移**（migrations diff=0）；7. 判分/掌握度/排期/其他备份打包逻辑零碰；8. CI 后端全量+新增、前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥1（篡改包→校验红）+ 字节还原。
+【蕴含表】校验遇损坏包仍绿（无牙）→ DoD1 红；校验过程重写/规范化包 → DoD2 红（违只读）；把 audio 加进包或改排除逻辑 → DoD3 红（违 P9）；J1 三要素缺项 → DoD4 红；加迁移/热恢复/云备份 → 违 DoD6/范围即停。
+【必改清单（文件名到文件级）】`wengu-api/app/services/backup.py`（只读校验函数）、`wengu-api/app/api/backup.py`（verify 端点）、`wengu-web/src/pages/BackupPage.tsx`（恢复链接 + J1 文案）、`wengu-web/src/api/endpoints.ts`/`types.ts`（若加校验调用）、`wengu-api/tests/integration/test_backup_api.py`（校验绿/红 + 只读字节不变 + P9 复用断言）、`wengu-web/tests/backupPage.test.ts`（若存在，J1 文案静态断言）、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。**零迁移**。明确不改：`create_backup` 打包排除逻辑（uploads/seeds_local/inbox/config 现状、audio 不进包）、`_add_tree`/`_add_inbox`、恢复脚本 `restore.ps1`。
+【禁止】把 audio/PIN/退役缓存加进包（P9 红线，复用现有断言不放松）；校验过程改写/重打包（必须只读）；做热恢复/加密云备份（缓做，超范围）；新造恢复端点/逻辑（只链接化文案）；新增迁移；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-29-backup-verify origin/main`（基线须含 P8-26 留痕 `bf4d85a`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。第 7 批末票。
