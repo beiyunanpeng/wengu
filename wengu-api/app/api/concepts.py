@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +24,17 @@ from app.services.concepts import (
     list_concepts,
     merge_concepts,
     preview_merge,
+)
+from app.services.diagnosis import (
+    DEFAULT_DEPTH,
+    DEFAULT_LIMIT,
+    MAX_DEPTH,
+    MAX_LIMIT,
+    DiagnosisInvalid,
+    PrerequisiteDiagnosis,
+    PrerequisiteNode,
+    TopicNotFound,
+    diagnose_prerequisites,
 )
 
 router = APIRouter(tags=["concepts"])
@@ -159,6 +170,82 @@ async def merge_preview_endpoint(
             same_category=preview.same_category,
         )
     return response
+
+
+class PrerequisiteNodeView(BaseModel):
+    topic_id: str
+    name: str
+    subject: str
+    depth: int
+    edge_type: str
+    mastery: float
+    diagnostic_question: str | None
+    has_prerequisites: bool
+
+
+class PrerequisiteDiagnosisResponse(BaseModel):
+    topic_id: str
+    name: str
+    subject: str
+    mastery: float
+    depth: int
+    items: list[PrerequisiteNodeView]
+    truncated: bool
+    low_mastery: bool
+    weakest_topic_id: str | None
+
+
+def _prerequisite_node(node: PrerequisiteNode) -> PrerequisiteNodeView:
+    return PrerequisiteNodeView(
+        topic_id=node.topic_id,
+        name=node.name,
+        subject=node.subject,
+        depth=node.depth,
+        edge_type=node.edge_type,
+        mastery=node.mastery,
+        diagnostic_question=node.diagnostic_question,
+        has_prerequisites=node.has_prerequisites,
+    )
+
+
+def _prerequisite_response(
+    diagnosis: PrerequisiteDiagnosis,
+) -> PrerequisiteDiagnosisResponse:
+    return PrerequisiteDiagnosisResponse(
+        topic_id=diagnosis.topic_id,
+        name=diagnosis.name,
+        subject=diagnosis.subject,
+        mastery=diagnosis.mastery,
+        depth=diagnosis.depth,
+        items=[_prerequisite_node(node) for node in diagnosis.items],
+        truncated=diagnosis.truncated,
+        low_mastery=diagnosis.low_mastery,
+        weakest_topic_id=diagnosis.weakest_topic_id,
+    )
+
+
+@router.get(
+    "/api/knowledge/{topic_id}/prerequisites",
+    response_model=PrerequisiteDiagnosisResponse,
+)
+async def prerequisites_endpoint(
+    topic_id: str = Path(max_length=64),
+    depth: int = Query(default=DEFAULT_DEPTH, ge=1, le=MAX_DEPTH),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    session: AsyncSession = Depends(get_session),
+) -> PrerequisiteDiagnosisResponse:
+    """U1 前置回溯诊断：默认只回直接前置，depth/limit 逐步展开；全程只读。"""
+
+    async with session.begin():
+        try:
+            diagnosis = await diagnose_prerequisites(
+                session, topic_id, depth=depth, limit=limit
+            )
+        except TopicNotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        except DiagnosisInvalid as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return _prerequisite_response(diagnosis)
 
 
 @router.post(

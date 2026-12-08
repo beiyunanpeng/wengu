@@ -47,6 +47,7 @@ import type {
 } from "../api/types";
 import CategoryPicker from "../components/CategoryPicker";
 import MathText from "../components/MathText";
+import PrerequisiteTree from "../components/PrerequisiteTree";
 import { initialMergeSelection, isMergeSelectionReady } from "./mergeSelection";
 import { useParentSession } from "../parent/ParentSession";
 
@@ -850,6 +851,7 @@ export default function MistakeDetailPage() {
               清除
             </Button>
           </Group>
+          <PrerequisiteTree topicId={detail.primary_topic_id} />
         </Stack>
       </Card>
 

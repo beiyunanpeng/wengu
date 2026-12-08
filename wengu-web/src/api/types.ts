@@ -1233,6 +1233,29 @@ export interface CoverageResponse {
   unaudited_topics: number;
 }
 
+export interface PrerequisiteNode {
+  topic_id: string;
+  name: string;
+  subject: string;
+  depth: number;
+  edge_type: string;
+  mastery: number;
+  diagnostic_question: string | null;
+  has_prerequisites: boolean;
+}
+
+export interface PrerequisiteDiagnosis {
+  topic_id: string;
+  name: string;
+  subject: string;
+  mastery: number;
+  depth: number;
+  items: PrerequisiteNode[];
+  truncated: boolean;
+  low_mastery: boolean;
+  weakest_topic_id: string | null;
+}
+
 export interface AppConfigValues {
   daily_review_limit: number;
   daily_recitation_limit: number;

@@ -64,6 +64,7 @@ import type {
   PracticeStartResponse,
   PracticeSubmitItem,
   PracticeSubmitResponse,
+  PrerequisiteDiagnosis,
   QuizPaperResponse,
   QuizTopicListResponse,
   RecitationCandidate,
@@ -284,6 +285,22 @@ export function listConcepts(filters: ConceptFilters = {}): Promise<{
   }
   params.set("limit", String(filters.limit ?? 100));
   return apiRequest<{ items: Concept[] }>(`/api/concepts?${params.toString()}`);
+}
+
+export function getPrerequisites(
+  topicId: string,
+  options: { depth?: number; limit?: number } = {},
+): Promise<PrerequisiteDiagnosis> {
+  const params = new URLSearchParams();
+  if (options.depth !== undefined) {
+    params.set("depth", String(options.depth));
+  }
+  if (options.limit !== undefined) {
+    params.set("limit", String(options.limit));
+  }
+  const query = params.toString();
+  const path = `/api/knowledge/${encodeURIComponent(topicId)}/prerequisites`;
+  return apiRequest<PrerequisiteDiagnosis>(query ? `${path}?${query}` : path);
 }
 
 export function createConcept(payload: {

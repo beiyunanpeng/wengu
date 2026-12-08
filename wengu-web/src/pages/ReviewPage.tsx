@@ -42,6 +42,7 @@ import type {
 } from "../api/types";
 import ExplanationSlot from "../components/ExplanationSlot";
 import MathText from "../components/MathText";
+import PrerequisiteTree from "../components/PrerequisiteTree";
 import QuizQuestionCard from "../components/QuizQuestionCard";
 import QuizTopicPicker from "../components/QuizTopicPicker";
 import ScheduleBrief from "../components/ScheduleBrief";
@@ -671,6 +672,7 @@ export default function ReviewPage() {
             </Group>
 
             <ExplanationSlot mistakeId={item.mistake_id} />
+            <PrerequisiteTree topicId={item.primary_topic_id} />
           </Stack>
         </Card>
       ))}
