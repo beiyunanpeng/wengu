@@ -762,3 +762,63 @@ def test_replay_due_date_is_additive_and_rejects_bad_days() -> None:
     for bad in (0, 31, True, -1):
         with pytest.raises(ReviewStateError):
             replay_due_date(base, [bad])
+
+
+@pytest.mark.integration
+async def test_defer_day_moves_only_target_day_not_earlier_overdue(
+    tmp_path,
+) -> None:
+    """D6 窄版边界：只顺延 due_date == target 的当日项，更早逾期项不动。
+
+    变异靶点：把 defer_day 的过滤 `due_date == target` 放宽成 `<= target`，
+    本用例必须红（逾期项被一起顺延 / 计数变 2），否则等于没测到边界。
+    """
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+
+    async with _client(factory) as client:
+        overdue_mistake = await _confirm_wrong(client)
+        target_mistake = await _confirm_wrong(client)
+        rows = await _open_schedules(factory)
+        assert {row[1] for row in rows} == {overdue_mistake, target_mistake}
+        target = next(
+            row[2] for row in rows if row[1] == target_mistake
+        )
+        assert next(row[2] for row in rows if row[1] == overdue_mistake) == target
+        earlier = target - timedelta(days=3)
+        # 夹具（测试专用）：把第二条排期直接置为更早的逾期日，聚焦选择边界本身。
+        await _set_due(factory, overdue_mistake, earlier)
+
+        response = await client.post(
+            "/api/reviews/defer-day", json={"date": target.isoformat()}
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["deferred"] == 1
+        target_schedule_id = next(
+            row[0] for row in rows if row[1] == target_mistake
+        )
+        assert body["schedule_ids"] == [target_schedule_id]
+
+        after = await _open_schedules(factory)
+        due_by_mistake = {row[1]: row[2] for row in after}
+        assert due_by_mistake[target_mistake] == target + timedelta(days=1)
+        assert due_by_mistake[overdue_mistake] == earlier
+
+        payload = await _get_calendar(
+            client,
+            today=target,
+            from_=earlier,
+            to=target + timedelta(days=1),
+        )
+
+    days = {d["date"]: d for d in payload["days"]}
+    assert [
+        p["mistake_id"] for p in days[earlier.isoformat()]["planned"]
+    ] == [overdue_mistake]
+    assert days[target.isoformat()]["planned"] == []
+    assert [
+        p["mistake_id"]
+        for p in days[(target + timedelta(days=1)).isoformat()]["planned"]
+    ] == [target_mistake]
