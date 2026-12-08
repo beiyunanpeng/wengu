@@ -9,6 +9,13 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-42 U6 消息盒子（前端为主·零迁移）**（2026-12-08，交付分支 `feat/p8-42-message-tray`，基线 `4aa39ab`；**PR→SHA 锚点待合并后回填**）：
+  新增左下角常驻 `MessageTray`（AppLayout `Affix` bottom-left，番茄钟仍 bottom-right）：折叠/展开聚合
+  ①复习逾期 ②今日到期复习 ③今日背诵进度 ④专注剩余（复用番茄 active 的 `remind_below_pct`/`urgent_below_pct`）。
+  数据全部复用 `getDashboard()` 与现有 active 端点，**无新端点、无新提醒事实、无排期改动、无打断弹窗**；
+  三类全空且折叠时整盒不渲染。验证：前端 **210/0**（+7）、`tsc` 0、`ruff` 绿、守卫 25；后端全量 **1147** 不变
+  （diff=0）；换靶逾期聚合分支 / 空态护栏各红字节还原 sha `13b01187…`；scratch 隔离实例 CDP 实测四类条目与左右不重叠。
+
 - **P8-40 U1 前置回溯诊断（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-40-prerequisite-diagnosis`，基线 `6f439ba`；**PR #126 → main `db5b5ad`**）：
   新增只读 `GET /api/knowledge/{topic_id}/prerequisites`：沿 `prerequisite_edges` 迭代 BFS 回溯前置链，
   **默认只回直接前置（depth=1）**，depth/limit 逐层懒加载；visited 集 + 深度上限 5 + 节点上限 50 防环防爆。

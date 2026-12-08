@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import ColorSchemeToggle, { FontScaleToggle } from "./ColorSchemeToggle";
+import MessageTray from "./MessageTray";
 import ParentGate from "./ParentGate";
 import PomodoroTimer from "./PomodoroTimer";
 import { resolveContainerSize } from "../lib/colorScheme";
@@ -195,6 +196,8 @@ export default function AppLayout() {
           </Stack>
         </Card>
       </Affix>
+
+      <MessageTray />
     </AppShell>
   );
 }
