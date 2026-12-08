@@ -8159,3 +8159,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - CI 三 job 全绿：api 6m16s / web 20s / transcribe 8s（日志实取）。
 - 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
 - **串行下一票 = P8-23 日历整天顺延（待出投单块投单）；余 P8-26/29。**
+
+### P8-23 投单块（2026-12-08，审核方出卡·含后端·零迁移·第7批·日历整天顺延窄版）
+
+【依赖】前置 P8-7 已合并（日历硬事件投影）。决策人 2026-12-03 确认 **D22=C 窄版**：「把某天计划顺延 N 天」；日历保持**只读投影 + 一个顺延动作**，**不做单条挪日期（b）、不引入手工排期事实来源**；顺延**写事件、可重算**。
+【实测前提（出卡已核，勿再臆断）】① `ReviewSchedule`（models/review.py:16）字段 mistake_id/rung/base_interval_days/due_date/source_event_id/completed_attempt_id/completed_at/created_at，**无 defer/postpone 现成逻辑**（grep 空）；② `record_event`（events.py:42）**append-only + 同 idempotency_key 重放返回已有事件、created=False**（顺延幂等根基）；③ 事件类型 `REVIEW_SCHEDULED`（review.py:71）在，due_date 由事件重放派生（可重算）；④ 日历端点 `GET /api/calendar/events`（schedule.py:310）只读投影；⑤ 测试落点（ls-tree 到文件级）：`test_review_calendar_api.py`/`test_reviews_api.py`/`test_schedule_api.py`/`tests/unit/test_calendar_projection.py`。
+【任务】A) 新增「整天顺延」端点（落点 `api/schedule.py` 或 `api/reviews.py`，实读归属）：把指定日期到期的**未完成**复习计划整体顺延 N 天（默认 N=1）；B) **顺延 = 写事件、不改 due_date 存储值**——due_date 由事件重放派生（复用既有 REVIEW_SCHEDULED 重放机制或新增 `review_deferred` 事件类型，payload 带 defer_days，§5 事实源纪律：不存易变字段、可整体重算）；C) 幂等：同 (mistake_id, 顺延批次) 重复顺延不双份（复用 idempotency_key）；D) 日历页加「顺延今天/某天」动作（前端 SchedulePage 或 ReviewCalendarPage，实读哪个是顺延入口面）；E) **窄版边界**：只整天整体顺延，不做单条挪日期、不做手工排期事实来源（D22=C 明示禁 b）。
+【DoD（蕴含/空集/兜底）】1. 顺延后指定日到期集清空/次日集含被顺延项（存在性断言：至少一条被顺延项出现在 N 天后）；2. **可重算**：重放事件序列 → due_date 与顺延后一致（不存易变字段；变异「直接 UPDATE due_date 不写事件」→ 重算断言红）；3. **幂等**：重复顺延不双份（复用 idempotency_key；变异「去幂等键」→ 重复顺延产生双事件红）；4. **窄版边界守住**：无单条挪日期端点、无手工排期事实来源（引入即违 D22=C 即停）；5. 判分/掌握度/排期算法本身零改（`recompute.py`/`review_policy.py`/`judge/` diff=0，只加顺延事件与派生消费）；6. 零迁移（复用 learning_events + ReviewSchedule 派生，无新表/列；若确需新列再单独报审核方）；7. CI 后端全量+新增、前端全绿、tsc 0、ruff 绿、守卫 25；换靶 ≥2（可重算 / 幂等）+ 字节还原。
+【蕴含表】直接改 due_date 不写事件 → DoD2 红；去幂等键 → DoD3 红；加单条挪日期/手工排期 → DoD4 违 D22=C 即停；动判分/排期算法 → DoD5 红；加迁移/新表 → 违 DoD6 即停。
+【必改清单（文件名到文件级）】`wengu-api/app/api/schedule.py`（或 reviews.py，实读归属）顺延端点、`wengu-api/app/services/review.py`（defer 事件写入 + due_date 派生消费）、`wengu-api/app/services/recompute.py`（若 due_date 重放需识别 defer 事件；否则零碰）、`wengu-web/src/pages/SchedulePage.tsx`/`ReviewCalendarPage.tsx`（顺延动作 UI，实读入口面）、`wengu-web/src/api/endpoints.ts`/`types.ts`、`wengu-api/tests/integration/test_review_calendar_api.py`/`test_reviews_api.py`/`test_schedule_api.py`、`wengu-api/tests/unit/test_calendar_projection.py`、`wengu-web/tests/*`、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。**目标零迁移**；若实现证明必须新列，停手回审核方确认（不擅自加迁移）。
+【禁止】做单条挪日期（D22=C 禁 b）；引入手工排期事实来源；直接 UPDATE due_date 绕过事件（违可重算）；动判分/掌握度/排期算法；擅自加迁移/新表（先回报）；新依赖；skip/xfail。
+【投单纪律】`git fetch origin; git switch -c feat/p8-23-calendar-defer origin/main`（基线须含 P8-39 留痕 `ee33b8f`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，勿并行抢改 review/schedule/calendar。
