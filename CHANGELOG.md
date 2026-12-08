@@ -9,6 +9,16 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P8-40 U1 前置回溯诊断（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-40-prerequisite-diagnosis`，基线 `6f439ba`；**PR→SHA 锚点待合并后回填**）：
+  新增只读 `GET /api/knowledge/{topic_id}/prerequisites`：沿 `prerequisite_edges` 迭代 BFS 回溯前置链，
+  **默认只回直接前置（depth=1）**，depth/limit 逐层懒加载；visited 集 + 深度上限 5 + 节点上限 50 防环防爆。
+  每节点掌握度复用 `review._mastery_for`（已确认 concept 的 min mastery，P8-21 同源，无信号 = 0.0），
+  `diagnostic_question` 只透出题干、空/异常不给、答案不外泄；`low_mastery`/`weakest_topic_id` 由后端算。
+  前端 `PrerequisiteTree` 挂错题详情与复习页：手动「回溯前置」+ 低掌握度「根可能在这」自动提示，
+  点节点再取下一层。零迁移、判分/排期/掌握度公式零碰。验证：后端全量 **1147**（+8）、前端 **203/0**（+5）、
+  `tsc` 0、`ruff` 绿、守卫 25；换靶去 visited → 环用例红、`DEFAULT_DEPTH` 1→5 → 默认浅层断言红，字节还原
+  sha `33dd6968…`；scratch 隔离实例 CDP 实测两页按钮/提示/逐层展开。
+
 - **P8-29 备份包只读校验 + 恢复步骤链接 + J1 文案（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-29-backup-verify`，基线 `7d2ca06`；**PR #125 → main `da1633e`**）：
   新增 `verify_backup` 与 `GET /api/backup/verify/{name}`：只读校验 zip 完整性、manifest 文件清单
   （size/sha256）与实际条目双向一致、解出数据库核对 alembic head 与表计数；校验前后包 sha256

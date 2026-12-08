@@ -8303,3 +8303,26 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【必改清单（文件名到文件级）】`wengu-api/app/services/`（诊断服务，新文件名报审核方）、`wengu-api/app/api/concepts.py`（或新 knowledge 路由，实读归属）、`wengu-web/src/pages/MistakeDetailPage.tsx`/`ReviewPage.tsx`（回溯按钮 + 低掌握度高亮）、新前端前置树组件 + `wengu-web/tests/`（新组件测试）、`wengu-web/src/api/types.ts`/`endpoints.ts`、`wengu-api/tests/`（环防护 + 浅层展开 + 掌握度同源断言，路径到文件级）、presentation.test.ts 连带、docs/STATUS.md（交付区+指针）、CHANGELOG、TICKETS、build-plan。零迁移。明确不改：`prerequisites_of`/`children_of` 本体（只调用）、P8-21 mastery 算法、判分/排期、edges 表结构。
 【禁止】默认一次递归全链（须懒加载浅层优先）；无 visited/深度上限（环会死循环）；新造掌握度公式（必须复用 P8-21）；diagnostic_question 空时编造题目；加迁移/新表；动判分/排期；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p8-40-prerequisite-diagnosis origin/main`（基线须含第 8 批落盘 `79ac6ea`）；一票一PR分支冻结；中文commit `git commit -F <仓库外UTF-8文件>`；提交前 `git diff --name-only` 核对白名单（越界即停）；卡面与盘上不符以盘上为准并上报；需改口径/白名单/DoD回审核方确认留痕（§7第32条）。串行票，P8-41/43 亦碰 review.py，勿并行。
+
+
+### P8-40 交付补记（2026-12-08，施工方）
+
+- 分支 `feat/p8-40-prerequisite-diagnosis`（基线 `6f439ba`），交付提交见 `git log`；**未推送、未建 PR、未合并**。
+- 新服务 `wengu-api/app/services/diagnosis.py`：迭代 BFS（visited + 深度上限 5 + 节点上限 50）沿 `prerequisite_edges` 回溯；
+  掌握度直接复用 `review._mastery_for`（P8-21 同源），未新造公式；`diagnostic_question` 只解析题干（JSON `question` 或纯文本），
+  空/异常一律 None，**seed 里的 answer 不外泄**。
+- 端点 `GET /api/knowledge/{topic_id}/prerequisites` 落在 `api/concepts.py`（避免新增路由文件动 main.py）：默认 depth=1；
+  depth 1..5、limit 1..50 越界 422；未知知识点 404；只读。
+- 前端 `components/PrerequisiteTree.tsx`：自动浅层加载 → 低掌握度 Alert「根可能在这」（由后端 `low_mastery`/`weakest_topic_id` 驱动）；
+  手动「回溯前置」展开；节点显示掌握度徽标 + 诊断小题（非空才显示）；「展开前置」懒加载下一层。
+  MistakeDetailPage（主考点卡）与 ReviewPage（每条到期卡片）接入。**未新增 `size=` prop，presentation 分布表零变动。**
+- 验证：backend 全量 **1147 passed in 645.66s**（基线 1139 + 8）；frontend **203/0**、`tsc` 0、`ruff check` 全仓绿、守卫 25；
+  换靶 ①去 visited → `test_prerequisites_cycle_is_bounded` 红 ②`DEFAULT_DEPTH` 1→5 →
+  `test_prerequisites_default_shallow_then_depth_expands` 红；均字节还原 sha `33dd6968…` 后 GREEN。
+- 运行时取证（scratch 隔离：API `:8181` + Vite `:5189`，数据副本非生产库）：错题详情页自动提示 + 前置树 + 逐层展开、
+  复习页每条到期卡片「回溯前置」；截图 `D:/MyProducts/StudyDesk/.scratch-p840/shots/`。
+- 口径待复核：① 阈值用常量 `LOW_MASTERY_THRESHOLD=0.5`（未进 runtime_config，保持零配置面）；
+  ② 无已确认 concept 的知识点按 `recompute` 口径 mastery=0.0，因此新装/未练过的前置也会触发「根可能在这」；
+  ③ `diagnostic_question` 只给题干、不给答案；④ 端点只读、不挂 `require_parent`（孩子与家长同见）；
+  ⑤ ReviewPage 每条到期卡片各发一次浅层请求（≤ daily_review_limit 次/页）。
+- 零迁移、零新依赖；`migrations/`、`models/`、`recompute.py`、`review_policy.py`、`review.py`、`judge/` diff=0。

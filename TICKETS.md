@@ -6456,6 +6456,8 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P8-40 详卡 · U1 前置回溯诊断（含后端·零迁移；批次 8）
 
+- **状态**：**已交付待审**（2026-12-08 施工；交付分支 `feat/p8-40-prerequisite-diagnosis`、基线 `6f439ba`；**PR→SHA 锚点合并后回填**。实跑：后端全量 1147（+8）、前端 203/0（+5）、tsc 0、ruff 绿、守卫 25；默认浅层 + depth/limit 懒加载、visited/深度/节点上限防环、掌握度复用 P8-21 同源、诊断小题空不给、两触发都在；换靶环防护 / 默认浅层各红字节还原 sha `33dd6968…`；零迁移。投单块见 `docs/tooling/qoder-build-plan.md`，交付补记见该文件末尾追加段）。
+
 **背景（2026-12-08 实测）**：`prerequisite_edges` 表 + `seed/loader.py:82 prerequisites_of(topic_id)` + `:359-360` parents/children 邻接图 + `:299/knowledge.py:29 diagnostic_question` 字段均在；**无诊断服务/端点/前端**（grep 无 diagnos 业务）。掌握度消费 P8-21 结果。
 
 **决策人四口径**：① 两触发都要（手动「回溯前置」按钮 + 掌握度低自动提示）；② 整条前置链、过长**逐步展开**（懒加载，不一次拉全链）；③ 每前置**掌握度 + diagnostic_question 诊断小题都展示**；④ 复用 edges 表、零迁移。
