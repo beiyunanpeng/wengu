@@ -68,3 +68,39 @@ test("P8-17 R2：学科筛选 Select 走 URL 真源 + 主考点按学科收窄",
     "主考点 CategoryPicker 未接线学科",
   );
 });
+
+test("P9-1：错题详情毕业态复活入口（自评不会 / 同类题判错）+ 不新建错题提示", () => {
+  const src = read("src/pages/MistakeDetailPage.tsx");
+  assert.ok(src.includes("getReviveInfo"));
+  assert.ok(src.includes("reviveMistake"));
+  assert.ok(
+    src.includes("reviveInfo?.graduated && detail.status === \"active\""),
+    "复活入口必须只在毕业态且错题活跃时渲染",
+  );
+  assert.ok(src.includes("自评不会，重新复习"));
+  assert.ok(src.includes("重做同类题判错"));
+  assert.ok(src.includes("不新建错题"));
+  assert.ok(src.includes('submitRevive("system_quiz")'));
+  assert.ok(
+    src.includes("question_id: reviveInfo?.quiz?.question_id"),
+    "同类题提交必须带服务端下发的 question_id",
+  );
+});
+
+test("P9-1：revive 端点接线（GET 只读入口 / POST 提交同路径）", () => {
+  const src = read("src/api/endpoints.ts");
+  const getStart = src.indexOf("export function getReviveInfo");
+  assert.ok(getStart >= 0, "缺 getReviveInfo");
+  const getEnd = src.indexOf("export function", getStart + 1);
+  const getBody = src.slice(getStart, getEnd);
+  assert.ok(getBody.includes("`/api/reviews/${mistakeId}/revive`"));
+  assert.ok(getBody.includes("apiRequest<ReviveInfoResponse>"));
+
+  const postStart = src.indexOf("export function reviveMistake");
+  assert.ok(postStart >= 0, "缺 reviveMistake");
+  const postEnd = src.indexOf("export function", postStart + 1);
+  const postBody = src.slice(postStart, postEnd);
+  assert.ok(postBody.includes("`/api/reviews/${mistakeId}/revive`"));
+  assert.ok(postBody.includes('"POST"'));
+  assert.ok(postBody.includes("ReviveResponse"));
+});

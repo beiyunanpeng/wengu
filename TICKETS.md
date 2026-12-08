@@ -6524,7 +6524,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P9-1 详卡 · 毕业复活 UI 触发入口（含后端·零迁移；批次 9）
 
-- **状态**：**已出卡待投**（2026-12-08 审核方出卡；施工分支/PR→SHA 锚点合并后回填。第 9 批首票）。
+- **状态**：**已交付待审**（2026-12-08 施工方交付，分支 `feat/p9-1-revive-entry`，基线 `3177933`；PR→SHA 锚点待合并后回填。第 9 批首票）。
 
 **背景（2026-12-08 盘上实取）**：P8-43（PR#129 → main `db66df3`）交付了复活的重放/决策层语义——`replay_review_state`（review.py:460）毕业后新 wrong 事件→decide 复活分支（rung=0/times_wrong=1/尾对清零），毕业后答对仍抛（:471-472）；`:869-875` 逐事件不变式保留。但**写入面无入口**：`complete_attempt`（review.py:898）签名强制 `schedule_id`（:924 `_schedule_by_id`），毕业态错题无下一次排期 → 经既有 `/complete` 与 `/quiz` 端点**都无法提交**；全仓无「给已毕业错题追加错答」的 UI。Attempt 行本身不依赖排期（:1002-1010 仅 mistake_id/learning_event_id/kind/source/answer_text/is_correct）。
 

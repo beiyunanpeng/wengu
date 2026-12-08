@@ -9,6 +9,14 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P9-1 毕业复活 UI 触发入口（含后端·零迁移）**（2026-12-08，交付分支 `feat/p9-1-revive-entry`，基线 `3177933`）：
+  新增 `GET/POST /api/reviews/{mistake_id}/revive`：毕业态错题可「自评不会」或「重做同类题判错」，写入一次答错并
+  重开 rung=0 新周期（复用 P8-43 `decide` 毕业例外；不新建错题、作答不入库、答案不外泄）。`system_quiz` 判分仍走
+  `judge_answer`，答对（含自评谎报 correct=true）一律 409；未毕业 409；幂等键绑定毕业完成事件 id，重复提交
+  回放同一结果、只落一次。MistakeDetailPage 毕业态新增复活卡 + 成功提示；ReviewPage 队列按新排期再现。
+  验证：后端全量 **1158**（+4）、前端 **212/0**（+2）、`tsc` 0、`ruff` 绿、守卫 25；换靶毕业态校验 / 幂等重放
+  各红字节还原 sha `b3024e6e…`；scratch 隔离实例 CDP 实测四步取证（复活卡 / 同类题 / 成功提示 / 队列再现）。
+
 - **P8-43 U3 毕业/复活复习周期（含后端·零迁移）**（2026-12-08，交付分支 `feat/p8-43-graduation-revive`，基线 `f398241`；**PR #129 → main `db66df3`**）：
   毕业态再错 = 复活：`review_policy.decide` 加毕业边界窄分支，重置为 `initial_state()`（rung=0/times_wrong=1/
   尾部连对清零）并产首档排期；普通答错仍不倒退。`replay_review_state` 毕业后仅允许答错，答对仍按数据损坏抛错；

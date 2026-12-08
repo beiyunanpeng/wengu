@@ -38,6 +38,8 @@ from app.services.review import (
     complete_attempt,
     defer_day,
     due_queue,
+    revive_info,
+    revive_mistake,
     submit_review_quiz,
 )
 
@@ -142,6 +144,39 @@ class ReviewQuizResponse(BaseModel):
     mode: Literal["system", "self_eval"]
     verdict: Literal["correct", "wrong"]
     formula_fallback: bool = False
+
+
+class ReviveInfoResponse(BaseModel):
+    """毕业态复活入口：是否可复活 + 当前状态 + 确定性同类题（可能为空）。"""
+
+    mistake_id: int
+    graduated: bool
+    state: ReviewStateInfo
+    quiz: QuizQuestionView | None = None
+
+
+class ReviveRequest(BaseModel):
+    """复活提交：自评不会（correct 恒 false）或同类题作答交给服务端判分。"""
+
+    source: Literal["student_self", "system_quiz"]
+    answer: str | None = Field(default=None, max_length=2000)
+    question_id: str | None = Field(default=None, max_length=80)
+    correct: bool | None = None
+    completed_on: date | None = None
+    actor: Literal["student", "parent"] = "student"
+
+
+class ReviveResponse(BaseModel):
+    mistake_id: int
+    revived_from_schedule_id: int
+    attempt_id: int
+    schedule: ScheduleInfo
+    state: ReviewStateInfo
+    mastery: float
+    interval_days: int
+    due_on: date
+    source: str
+    verdict: Literal["wrong"] = "wrong"
 
 
 def _schedule_info(schedule) -> ScheduleInfo:
@@ -424,4 +459,99 @@ async def complete_review_quiz(
         mode=result.mode,
         verdict=result.verdict,
         formula_fallback=result.formula_fallback,
+    )
+
+
+@router.get(
+    "/api/reviews/{mistake_id}/revive", response_model=ReviveInfoResponse
+)
+async def get_revive_info(
+    mistake_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> ReviveInfoResponse:
+    """毕业态复活入口（只读）：是否可复活 + 确定性同类题（如有）。"""
+
+    async with session.begin():
+        try:
+            info = await revive_info(session, mistake_id)
+        except ReviewNotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        except (ReviewConflict, ReviewStateError) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+    quiz = None
+    if info.quiz is not None and info.quiz.question is not None:
+        quiz = quiz_view(
+            info.quiz.question,
+            mode=info.quiz.mode,
+            seed=info.quiz.seed,
+            pool_size=info.quiz.pool_size,
+        )
+    return ReviveInfoResponse(
+        mistake_id=info.mistake_id,
+        graduated=info.graduated,
+        state=ReviewStateInfo(
+            rung=info.state.rung,
+            times_wrong=info.state.times_wrong,
+            trailing_correct=info.state.trailing_correct,
+        ),
+        quiz=quiz,
+    )
+
+
+@router.post(
+    "/api/reviews/{mistake_id}/revive", response_model=ReviveResponse
+)
+async def revive_review(
+    mistake_id: int,
+    payload: ReviveRequest,
+    session: AsyncSession = Depends(get_session),
+) -> ReviveResponse:
+    """毕业态写入一次答错并重开复习周期；答对拒绝、幂等重放、不新建错题。"""
+
+    completed_on = payload.completed_on or date.today()
+    async with session.begin():
+        try:
+            result = await revive_mistake(
+                session,
+                mistake_id,
+                source=payload.source,
+                completed_on=completed_on,
+                answer=payload.answer,
+                question_id=payload.question_id,
+                correct=payload.correct,
+                actor=payload.actor,
+            )
+        except ReviewNotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        except ReviewQuizFormulaFallback as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"message": str(exc), "reason": "formula_fallback"},
+            ) from None
+        except (ReviewQuizInvalid, ReviewQuizUncertain) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except (
+            ReviewQuizUnavailable,
+            ReviewQuizStale,
+            ReviewConflict,
+            ReviewStateError,
+        ) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except ReviewError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+
+    return ReviveResponse(
+        mistake_id=result.mistake_id,
+        revived_from_schedule_id=result.revived_from_schedule_id,
+        attempt_id=result.attempt_id,
+        schedule=_schedule_info(result.schedule),
+        state=ReviewStateInfo(
+            rung=result.state.rung,
+            times_wrong=result.state.times_wrong,
+            trailing_correct=result.state.trailing_correct,
+        ),
+        mastery=result.mastery,
+        interval_days=result.interval_days,
+        due_on=result.due_on,
+        source=result.source,
     )

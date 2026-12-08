@@ -76,6 +76,8 @@ import type {
   RecitationReviewResponse,
   ReviewCalendarResponse,
   ReviewQuizResponse,
+  ReviveInfoResponse,
+  ReviveResponse,
   SeedVocabPreview,
   SeedVocabReport,
   SeedSummary,
@@ -417,6 +419,30 @@ export function submitReviewQuiz(
 ): Promise<ReviewQuizResponse> {
   return requestJson<ReviewQuizResponse>(
     `/api/reviews/${mistakeId}/quiz`,
+    "POST",
+    { actor: "student", ...payload },
+  );
+}
+
+export function getReviveInfo(
+  mistakeId: number,
+): Promise<ReviveInfoResponse> {
+  return apiRequest<ReviveInfoResponse>(`/api/reviews/${mistakeId}/revive`);
+}
+
+export function reviveMistake(
+  mistakeId: number,
+  payload: {
+    source: "student_self" | "system_quiz";
+    answer?: string | null;
+    question_id?: string | null;
+    correct?: boolean | null;
+    completed_on?: string;
+    actor?: "student" | "parent";
+  },
+): Promise<ReviveResponse> {
+  return requestJson<ReviveResponse>(
+    `/api/reviews/${mistakeId}/revive`,
     "POST",
     { actor: "student", ...payload },
   );
