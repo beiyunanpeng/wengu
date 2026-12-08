@@ -8280,3 +8280,15 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
   守卫 25；DoD 截图（scratch 隔离实例，独立 SQLite/端口）存工作区外 `.scratch-p829/shots/`。
 - 换靶：`verify_backup` 禁用 manifest 表计数比较 → 篡改包测试红；字节还原 sha256 一致后再跑 GREEN。
 - 只读取证：API 校验前后包 sha256 相同；打包排除逻辑/`_add_tree`/`_add_inbox`/`restore.ps1` diff=0。
+
+### P8-29 合并留痕（2026-12-08，审核方）
+
+- **PR #125 → main `da1633e`**（squash；交付提交 `ee7405c`；基线 `7d2ca06`=当前 main，无分叉无冲突；分支合并后已删）。
+- 审核方独立复验（宿主复跑）：diff 面 11 文件 +420/−13；定向后端（test_backup_api + test_backup_cli_service + test_backup_cli）**13 passed**；前端 **198/0**、tsc 0、ruff 全绿、docs 守卫 13 passed。
+- 后端红线取证：`migrations`/`scripts/restore.ps1` diff=0；`create_backup`/`_add_tree`/`_add_inbox` 未被改（只新增 verify_backup）；P9 audio 不进包断言（test_backup_api.py:258/301）复用未放松。
+- `verify_backup` 只读：testzip 完整性 + manifest 逐文件 size/sha256 双向一致 + 解出 wengu.db 核对 head/表计数 + 校验前后包 sha256 必须一致（:397）。
+- 施工方靶（禁 manifest 表计数比较 → 篡改包红）字节还原；审核方另三枚独立换靶（禁 testzip / 禁逐文件 sha256 / 禁只读字节校验）均仍绿——坐实这三条是纵深防线、无专测，主检测路径（manifest 表计数 + 截断包）有测试。**轻微覆盖观察、非卡面缺陷**（核心「发现坏包」契约已测）。
+- 审核方裁定（不属门禁/归属/生产数据三类，直接定）：损坏包返回码 200+ok=false（业务结果，便于页面展示 problems，文件名非法/缺失才 400/404）；恢复链接 GitHub canonical 路径（开源家庭有仓库，纯离线可本地打开，小瑕不改）；backupPage.test.ts 新建认可。
+- CI 三 job 全绿：api 6m58s / web 24s / transcribe 12s（日志实取）。
+- 本机 config 移开跑测后字节还原 sha `4e5eafbd`。
+- **第 7 批 P8-27/28-B/39/23/26/29 全部收官 = 全部机器核对结束。下一步 = 决策人统一人工核对（审核方整理第 5/6/7 批人工核对清单）。**
