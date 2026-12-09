@@ -120,3 +120,37 @@ test("P8-37：单词多义提示（一词一条；「；」分隔）", () => {
   assert.ok(src.includes("一词一条；多义用「；」分隔"));
   assert.ok(src.includes("放弃；抛弃"));
 });
+
+test("P9-3：周报区在 unlocked 门控内，粘贴只传 week_start+narrative（来源固定 ai）", () => {
+  const src = read("src/pages/ParentPage.tsx");
+  const gate = src.indexOf("{unlocked && (");
+  const zone = src.indexOf("<Text fw={600}>每周周报（家长只读展示）</Text>");
+  assert.ok(zone > gate, "周报区必须在 unlocked 门控内");
+  assert.ok(src.includes("await createParentReport({"));
+  assert.ok(src.includes("week_start: weekStart,"));
+  assert.ok(src.includes("narrative: narrative.trim(),"));
+  assert.ok(!src.includes("source: \"student\""), "来源不得由客户端改写");
+  assert.ok(src.includes("getParentReports()"));
+});
+
+test("P9-3：叙述纯文本渲染（Text 组件，无 dangerouslySetInnerHTML）", () => {
+  const src = read("src/pages/ParentPage.tsx");
+  assert.ok(!src.includes("dangerouslySetInnerHTML"), "周报叙述不得注入 HTML");
+  assert.ok(src.includes("whiteSpace: \"pre-wrap\""), "叙述保留换行用 pre-wrap");
+  assert.ok(src.includes("{item.narrative}"));
+});
+
+test("P9-3：端点接线 GET/POST /api/parent/reports", () => {
+  const src = read("src/api/endpoints.ts");
+  const getStart = src.indexOf("export function getParentReports");
+  assert.ok(getStart >= 0, "缺 getParentReports");
+  const getEnd = src.indexOf("export function", getStart + 1);
+  assert.ok(src.slice(getStart, getEnd).includes('"/api/parent/reports"'));
+  const postStart = src.indexOf("export function createParentReport");
+  assert.ok(postStart >= 0, "缺 createParentReport");
+  const postEnd = src.indexOf("export function", postStart + 1);
+  const postBody = src.slice(postStart, postEnd);
+  assert.ok(postBody.includes('"/api/parent/reports", "POST"'));
+  assert.ok(postBody.includes("week_start: string;"));
+  assert.ok(!postBody.includes("source"), "请求体不得带 source");
+});

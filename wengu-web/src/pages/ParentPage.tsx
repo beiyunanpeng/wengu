@@ -27,9 +27,11 @@ import {
   addRecitationCandidates,
   clearPractice,
   createDictationSheet,
+  createParentReport,
   createRecitation,
   dictationAudioUrl,
   getDictationSheet,
+  getParentReports,
   importRecitations,
   listDictationAudio,
   listDictationSheets,
@@ -43,6 +45,7 @@ import type {
   DictationResultsResponse,
   DictationSheet,
   DictationSheetDetail,
+  ParentReportView,
   RecitationCandidate,
   RecitationCandidateBatchResponse,
   RecitationImportResponse,
@@ -51,6 +54,7 @@ import type {
   RecitationVerdict,
 } from "../api/types";
 import SeedVocabPanel from "../components/SeedVocabPanel";
+import { toISODate } from "../lib/dates";
 import { useEligibleSubjects, useSubjects } from "../lib/useSubjects";
 import { useParentSession } from "../parent/ParentSession";
 
@@ -108,6 +112,7 @@ export default function ParentPage() {
       ) : null}
       {unlocked && (
         <>
+          <ParentReports />
           <RecitationMaintenance />
           <Card withBorder>
             <Stack gap="xs">
@@ -164,6 +169,150 @@ export default function ParentPage() {
         </>
       )}
     </Stack>
+  );
+}
+
+function currentMondayISO(): string {
+  const now = new Date();
+  const weekday = now.getDay();
+  const delta = weekday === 0 ? 6 : weekday - 1;
+  return toISODate(
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - delta),
+  );
+}
+
+function ParentReports() {
+  const [items, setItems] = useState<ParentReportView[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [weekStart, setWeekStart] = useState(currentMondayISO());
+  const [narrative, setNarrative] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const response = await getParentReports();
+      setItems(response.items);
+      setError(null);
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function save() {
+    if (saving) {
+      return;
+    }
+    if (!narrative.trim()) {
+      setError("请先粘贴周报正文");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await createParentReport({
+        week_start: weekStart,
+        narrative: narrative.trim(),
+      });
+      setNarrative("");
+      setNotice("本周周报已保存");
+      await load();
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card withBorder>
+      <Stack gap="sm">
+        <Group justify="space-between" align="flex-start" wrap="wrap">
+          <Text fw={600}>每周周报（家长只读展示）</Text>
+          <Badge color="grape" variant="outline">
+            外部叙述 · 来源 ai
+          </Badge>
+        </Group>
+        <Text c="dimmed" fz="sm">
+          叙述由外部 agent 生成，家长在这里手动粘贴保存；系统不生成、不改写，
+          也不参与判分、复习排期或掌握度。
+        </Text>
+        <Group align="flex-end" wrap="wrap">
+          <TextInput
+            label="周起始日（周一）"
+            type="date"
+            value={weekStart}
+            onChange={(event) => setWeekStart(event.currentTarget.value)}
+            w={180}
+          />
+        </Group>
+        <Textarea
+          label="粘贴周报正文"
+          value={narrative}
+          onChange={(event) => setNarrative(event.currentTarget.value)}
+          minRows={4}
+          autosize
+          maxLength={10000}
+          placeholder="把外部 agent 生成的周报粘贴到这里"
+        />
+        {error && (
+          <Alert color="red" variant="light">
+            {error}
+          </Alert>
+        )}
+        {notice && (
+          <Alert color="green" variant="light">
+            {notice}
+          </Alert>
+        )}
+        <Group>
+          <Button
+            onClick={() => void save()}
+            loading={saving}
+            disabled={!narrative.trim()}
+          >
+            保存周报
+          </Button>
+        </Group>
+        <Divider my="xs" />
+        {loading ? (
+          <Text c="dimmed" fz="sm">
+            正在读取周报…
+          </Text>
+        ) : items.length === 0 ? (
+          <Text c="dimmed" fz="sm">
+            还没有周报。粘贴外部叙述并保存后会显示在这里。
+          </Text>
+        ) : (
+          <Stack gap="sm">
+            {items.map((item) => (
+              <Card key={item.id} withBorder>
+                <Stack gap="xs">
+                  <Group justify="space-between" align="center" wrap="wrap">
+                    <Text fw={600}>{item.week_start} 起</Text>
+                    <Badge color="grape" variant="light">
+                      来源 {item.source}
+                    </Badge>
+                  </Group>
+                  <Text style={{ whiteSpace: "pre-wrap" }}>
+                    {item.narrative}
+                  </Text>
+                </Stack>
+              </Card>
+            ))}
+          </Stack>
+        )}
+      </Stack>
+    </Card>
   );
 }
 

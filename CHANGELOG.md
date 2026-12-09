@@ -9,6 +9,15 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P9-3 家长周报叙述（含后端·迁移 0032）**（2026-12-09，交付分支 `feat/p9-3-parent-reports`，基线 `1e0570a`）：
+  新增 `parent_reports` 表（week_start 唯一 = 一周一报、narrative、source 固定 `ai`、created_at；业务表 24→25）；
+  `GET/POST /api/parent/reports` 均挂 `require_parent`（孩子会话 403），来源服务端固定、客户端不可改；
+  ParentPage 新增「每周周报」只读展示区 + unlocked 门控粘贴录入，叙述纯文本渲染（`<script>` 字样不执行）。
+  **内核零模型**：wengu 不生成叙述，叙述不进判分/排期/掌握度/消息盒子（review/recompute/judge/MessageTray diff=0）。
+  五处 head 锚点 + seed 闸门 + 迁移/文档守卫同步 0032。验证：后端全量 **1166**（+4）、前端 **216/0**（+3）、
+  `tsc` 0、`ruff` 绿、守卫 25；迁移 up/down/up + 表数 25；换靶唯一约束/require_parent 各红字节还原；
+  scratch 运行态：锁定不渲染 → 解锁粘贴 → 列表展示 → 孩子会话 403。
+
 - **P9-2 作业 deadline 录入 + 临近置顶（含后端·迁移 0031）**（2026-12-09，交付分支 `feat/p9-2-deadline-pin`，基线 `0e85fd8`）：
   `calendar_events.kind` CHECK 放开 `'deadline'`（batch recreate，索引与旧行逐列保留；表数仍 24）；
   `due_queue` 置顶集合 = 临近窗口内 exam ∪ deadline 的学科 union（P8-41 同窗口 N=3、稳定排序、

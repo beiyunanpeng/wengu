@@ -39,6 +39,7 @@ EXPECTED_TABLES = {
     "pomodoro_sessions",
     "dictation_sheets",
     "papers",
+    "parent_reports",
 }
 
 # 易变状态一律不存字段（AGENTS §5：掌握度/毕业/统计由事实推导）
@@ -168,7 +169,7 @@ def test_migrations_upgrade_and_downgrade(tmp_path) -> None:
             head = connection.scalar(text("SELECT version_num FROM alembic_version"))
     finally:
         engine.dispose()
-    assert head == "0031_deadline_kind"
+    assert head == "0032_parent_reports"
 
     command.downgrade(config, "base")
     assert _tables(db_path) - {"alembic_version"} == set()
@@ -793,7 +794,8 @@ def test_p5_6_drops_orphan_photo_tables_up_down_up(tmp_path) -> None:
         "photo_capture_items",
         "problem_extractions",
     }.isdisjoint(tables)
-    assert len(tables - {"alembic_version"}) == 24
+    # 当前 head（0032）业务表 25 张：P9-3 新增 parent_reports（24→25）。
+    assert len(tables - {"alembic_version"}) == 25
 
     engine = create_engine(f"sqlite:///{db_path.as_posix()}")
     try:
@@ -2513,3 +2515,73 @@ def test_0031_deadline_kind_up_down_up(tmp_path) -> None:
     finally:
         engine.dispose()
     assert _snapshot()[: len(before_rows)] == before_rows
+
+
+@pytest.mark.integration
+def test_0032_parent_reports_up_down_up(tmp_path) -> None:
+    """P9-3：新增 parent_reports（表数 24→25，一周一报唯一），可逆可重入。"""
+
+    db_path = tmp_path / "parent-reports.db"
+    config = _alembic_config(db_path)
+
+    command.upgrade(config, "0031_deadline_kind")
+    assert "parent_reports" not in _tables(db_path)
+    assert len(_tables(db_path) - {"alembic_version"}) == 24
+
+    command.upgrade(config, "0032_parent_reports")
+    command.upgrade(config, "0032_parent_reports")  # no-op（可重入）
+    tables = _tables(db_path)
+    assert len(tables - {"alembic_version"}) == 25
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}")
+    try:
+        with engine.connect() as connection:
+            head = connection.scalar(text("SELECT version_num FROM alembic_version"))
+            columns = {
+                column["name"]
+                for column in inspect(connection).get_columns("parent_reports")
+            }
+            uniques = {
+                constraint["name"]
+                for constraint in inspect(connection).get_unique_constraints(
+                    "parent_reports"
+                )
+            }
+        assert head == "0032_parent_reports"
+        assert columns == {
+            "id",
+            "week_start",
+            "narrative",
+            "source",
+            "created_at",
+        }
+        assert "uq_parent_reports_week_start" in uniques
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO parent_reports"
+                    " (week_start, narrative, created_at)"
+                    " VALUES ('2026-12-07', '本周叙述', CURRENT_TIMESTAMP)"
+                )
+            )
+            source = connection.scalar(
+                text("SELECT source FROM parent_reports WHERE week_start='2026-12-07'")
+            )
+            with pytest.raises(sqlalchemy.exc.IntegrityError, match="UNIQUE"):
+                connection.execute(
+                    text(
+                        "INSERT INTO parent_reports"
+                        " (week_start, narrative, created_at)"
+                        " VALUES ('2026-12-07', '重复周', CURRENT_TIMESTAMP)"
+                    )
+                )
+        assert source == "ai"
+    finally:
+        engine.dispose()
+
+    command.downgrade(config, "0031_deadline_kind")
+    assert "parent_reports" not in _tables(db_path)
+    assert len(_tables(db_path) - {"alembic_version"}) == 24
+
+    command.upgrade(config, "head")
+    assert "parent_reports" in _tables(db_path)
+    assert len(_tables(db_path) - {"alembic_version"}) == 25

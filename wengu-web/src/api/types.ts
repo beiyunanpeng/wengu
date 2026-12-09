@@ -1314,3 +1314,15 @@ export interface SetupStatus {
   seed_error: string | null;
 }
 
+
+export interface ParentReportView {
+  id: number;
+  week_start: string;
+  narrative: string;
+  source: string;
+  created_at: string;
+}
+
+export interface ParentReportsResponse {
+  items: ParentReportView[];
+}
