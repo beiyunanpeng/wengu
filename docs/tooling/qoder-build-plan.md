@@ -8684,3 +8684,18 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **第 84 次审核方卡面缺陷登 §7 第 68 条**：必改清单漏 `main.py` include_router 注册 + `models/__init__.py` 模型导出两处必然连带（第 82 次前端 App.tsx 同族的后端复发）；施工方按投单包纪律上报、审核方追认，处置正确。`test_p5_6` 表数断言属卡面泛指覆盖范围，不另计缺陷。
 - 覆盖更新会刷新 `created_at`、不留同周历史版本（决策人试用期口径；如需修订留痕另票）。
 - **下一票不变 = P9-4 诊断题题库检索补位（零迁移），待「投」。**
+
+
+### P9-3 合并留痕（2026-12-09，审核方）
+
+- **PR #132 → main `0622b34`**（squash；交付 `8de241b` + 退回修复 `6b0b576`（原 SHA）；rebase 到含裁定注的 main `ba76412` 后为 `0d2e79f` + `3ef63ed`；分支合并后已删）。
+- **rebase 冲突处理**：`TICKETS.md` / `docs/STATUS.md` 各 1 处指针/状态行冲突，取 main 版（审核方裁定注与 §7 第 68 条为准），施工方交付区/CHANGELOG/build-plan 补记段自动并入保留；代码面 rebase 后对 `6b0b576` 复取 `wengu-api`+`wengu-web` diff=0（字节未损）。
+- CI 三 job 全绿：api 7m28s（日志实取 **1166 passed in 419.33s** = 基线 1162+4）/ web 26s / transcribe 6s。
+- 审核方独立复验（退回复验按「已通取证不重跑、只复验新口径+回归」纪律）：定向 `test_parent_reports_api` 3 passed、`test_dashboard_api` 7 passed；宿主守卫 25、前端 **217/0**、tsc 0；红线回归 review/recompute/judge/MessageTray diff=0（migrations 差异仅本票新文件）。
+- 审核方自造换靶 2 枚（避开施工方两靶「覆盖分支改回 409」「POST 去 require_parent」）：① GET 加回 `require_parent` → `test_parent_reports_child_reads_but_write_requires_parent` **红**；② `_apply_update` 正文不落库 → `test_parent_reports_roundtrip_and_weekly_uniqueness` **红**；字节还原 sha `1589a1a9…` diff=0。
+- **CRLF 事故申报核实**：施工方退回时填数字脚本误用 `Path.write_text` 致三份治理文档 CRLF，自报已按字节回 LF；审核方以提交内 blob 实取 CR 字节数 = 0 坐实（审核方初查 `grep -c $'\r'` 在该 shell 下退化为空模式计数造成虚报，已自纠并记此方法坑：CRLF 普查须用 `tr -cd '\r' | wc -c` 或 od，不得用 `$'\r'` 传 grep）。
+- **审核方折入 1 处**：`test_parent_reports_api.py` 模块 docstring 旧口径自述（「读与写都挂 require_parent、一周一报唯一」）改为新裁定口径（写挂门禁、读不挂、同周覆盖）——属测试文件自述与盘上一致纪律，非生产代码。
+- 施工方退回交付 5 复核点裁定：① 覆盖与 UNIQUE 兜底两路径共用 `_apply_update` → 认可（已换靶证牙）；② GET 公开只读 / POST 家长门禁 → 认可；③ 孩子侧落点 DashboardPage 共见区未新造页面/路由 → 认可；④ 覆盖刷新 `created_at` 不留同周历史（另票再议）→ 认可（决策人口径）；⑤ 治理文档取 main 版、留痕审核方自写 → 属实执行。
+- **第 84 次审核方卡面缺陷**（§7 第 68 条）：P9-3 必改清单漏 `main.py` include_router + `models/__init__.py` 导出两处必然连带（第 82 次前端 App.tsx 同族的后端复发）；施工方按投单包纪律上报、审核方追认，处置正确。固化教训已续写：新端点/新模型票必列「路由文件 + main.py 注册 + 模型文件 + models/__init__.py 导出」四处。
+- 部署前生产库备份：`VACUUM INTO D:/MyProducts/StudyDesk/.backups/p93-deploy-pre0032.db`（head 0031 时点）。
+- **串行下一票 = P9-4 U1 诊断题题库检索补位（零迁移，第 9 批末票），投单块已在盘（`3177933`），待「投」。**
