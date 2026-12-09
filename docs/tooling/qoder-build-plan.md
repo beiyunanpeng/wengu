@@ -8604,3 +8604,17 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 一处卡面口径说明：必改清单列了 `test_review_policy.py`，施工方未动（复活断言全在 integration 层覆盖）——判定合理，不算越界也不算缺口。
 - 本机 `data/app-config.json` 不存在（施工方跑测后已还原态），定向复跑无需移开。
 - **串行下一票 = P9-2 deadline 录入+临近置顶（迁移 0031），投单块已在盘（`3177933`），待「投」。**
+
+
+### P9-2 合并留痕（2026-12-09，审核方）
+
+- **PR #131 → main `00046ed`**（squash；交付提交 `11a02ee`；基线 `0e85fd8` = 当前 main，无分叉无冲突；分支合并后已删）。
+- CI 三 job 全绿：api 6m16s（日志实取 **1162 passed in 349.21s** = 基线 1158+4）/ web 24s / transcribe 13s。
+- 审核方独立复验：diff 面 19 文件 +623/−29 全在白名单（含追认 2 处，见下）；定向复跑 `test_0031_deadline_kind_up_down_up` 1 passed、`test_schedule_api` 7 passed、pin/exam 5 passed；宿主复跑守卫 **25 passed**、前端 **213/0**、tsc 0。沙箱内 `test_repo_eol` 2 红经「改动前 main 对照」坐实为沙箱 git 所有权环境性假红（main 宿主 6 passed / 交付分支宿主 25 passed），全量数字以 CI 日志为准。
+- 迁移取证：0031 可重入双守卫（表不存在 / DDL 已含 deadline）、`batch_alter_table(recreate="always")` 反射重建、`ix_calendar_events_date` 保留、旧行逐列不变（单测 + scratch 生产库副本实测 events_unchanged=true）；down 限制（库中有 deadline 行回退被旧 CHECK 拒）如实写 docstring，与 0028 同类。**部署前生产库备份已取**：`VACUUM INTO D:/MyProducts/StudyDesk/.backups/p92-deploy-pre0031.db`（head 0030 时点，3420160 字节实取）。
+- 五处 head 锚点 + seed 闸门逐处 grep 实取全 = `0031_deadline_kind`：recitations.py:876、test_migrations.py:171/2420/2440、STATUS :7/:1646/:2167、wengu-api/README.md:22、目录结构.md:98。
+- 审核方自造换靶 2 枚（避开施工方两靶 CalendarKind 去 deadline / 置顶 kinds 去 deadline）：① `_upcoming_pin_subjects` 窗口 `date <= window_end` → `<`（含端点变排他）→ `test_due_queue_does_not_pin_outside_window_or_unmatched_subject` **红**（today+3 边界断言有牙）；② deadline 混入 `_has_exam_today`（`kind.in_(("exam","deadline"))`）→ `test_due_queue_exam_day_relaxes_limit_and_hot_factor`（已循环纳入 deadline 的不放宽断言）+ `test_due_queue_pins_upcoming_deadline_subject_to_front` **2 红**（D3 上限不放宽有牙）；两靶字节还原 sha `845559dd…` 与交付文件吻合、diff=0。
+- **白名单扩展 2 处追认入留痕（§7 第 32 条渠道纪律）**：施工方经决策人 AskUserQuestion 直接通道获授权（2026-12-09），审核方复述、决策人「合」默认采纳后追认——① `api/reviews.py:276` `CalendarEventItemView.kind` 扩五值（否则 deadline 事件进复习日历响应 500，属必然连带）；② `ScheduleBrief.tsx` KIND_LABELS/COLORS 加 deadline（`Record<CalendarKind,…>` 扩值后 tsc 必炸，属类型连带）。两处理由成立，追认。
+- 其余复核点裁定：② deadline 与 exam 同窗口同 union 置顶集合、`PIN_WITHIN_DAYS=3` 常量更名不变 → 认可；③ 上限不放宽零改 → 认可（自造靶③独立验证有牙）；④ down 限制 docstring 如实 → 认可；⑤ `endpoints.ts` 实 diff=0（已按 CalendarKind 泛化，未做无意义改动）→ 认可，卡面原列 endpoints.ts 属预防性纳入、实际零碰不算越界。
+- **观察项登记（非缺陷）**：ReviewCalendarPage 对未知 kind 走「原文+灰徽标」兜底未改（非本票范围如实上报）；deadline 现为已知 kind，该页显示口径留人工验收核对（并入第 9 批批末统一清单）。
+- **串行下一票 = P9-3 家长周报叙述（迁移 0032），投单块已在盘（`3177933`），待「投」。**

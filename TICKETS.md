@@ -6542,7 +6542,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P9-2 详卡 · 作业 deadline 录入 + 临近置顶（含后端·迁移 0031；批次 9）
 
-- **状态**：**已交付待审**（2026-12-09 施工方交付，分支 `feat/p9-2-deadline-pin`，基线 `0e85fd8`；PR→SHA 锚点待合并后回填。含迁移 0031，部署前由审核方取生产库 VACUUM INTO 新鲜备份）。
+- **状态**：**已合并**（2026-12-09 施工方交付 `11a02ee`（基线 `0e85fd8`）→ **PR #131 → main `00046ed`** squash、分支已删。审核方独立验收：定向复跑（0031 迁移 1 / schedule_api 7 / pin+exam 5）+ 宿主守卫 25、前端 213/0、tsc 0；CI 日志实取 api **1162 passed in 349.21s**；五处 head 锚点 + seed 闸门逐处实取 0031；自造换靶 2 枚（窗口含端点变排他红 / deadline 混入上限放宽 2 红），字节还原 sha `845559dd…` diff=0；白名单扩展 2 处决策人授权、审核方追认；ReviewCalendarPage 灰徽标兜底登记观察项；部署前备份已取 `p92-deploy-pre0031.db`。第 9 批第 2 票）。
 
 **背景（2026-12-08 盘上实取）**：`CalendarEvent.kind` CHECK 四值 `'exam','competition','leave','other'`（models/schedule.py:62-66；`CALENDAR_KINDS` schedule.py:18）；SQLite 改 CHECK 须**重建表迁移**。P8-41（PR#128 → main `fcfc70f`）已交付考试日置顶：`_upcoming_exam_subjects`（review.py:1098，`kind=='exam'`，subject 空/空白不驱动）+ `exam_day_limit_factor` 放宽（`_has_exam_today` :1085，kind=='exam' 专属）。日历事件端点：POST `/api/calendar/events`（api/schedule.py:334）、DELETE :358。前端 SchedulePage 有事件管理（`wengu-web/tests/schedulePage.test.ts` 在盘）。
 
