@@ -1219,8 +1219,8 @@ async def test_due_queue_exam_day_relaxes_limit_and_hot_factor(
         assert plain["exam_today"] is False
         assert plain["returned"] == 3
 
-        # 竞赛 / 请假 / 其它、以及明天的考试都不放宽
-        for kind in ("competition", "leave", "other"):
+        # 竞赛 / 请假 / 其它 / 作业截止、以及明天的考试都不放宽
+        for kind in ("competition", "leave", "other", "deadline"):
             event_id = await _add_event(factory, today, kind=kind, title=kind)
             payload = (
                 await client.get(url, params={"today": today.isoformat()})
@@ -1380,6 +1380,171 @@ async def test_due_queue_does_not_pin_outside_window_or_unmatched_subject(
             "数学",
             "语文",
         ]
+
+
+@pytest.mark.integration
+async def test_due_queue_pins_upcoming_deadline_subject_to_front(tmp_path) -> None:
+    """P9-2 D1/D3：临近作业截止学科置顶；不放宽上限、不改 due_date/事件事实。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+    await _seed_topic(
+        factory, topic_id="cnm_test_yuwen", name="古诗词默写", subject="语文"
+    )
+    today = date(2026, 12, 8)
+
+    async with _client(factory) as client:
+        chinese = await _confirm_wrong(
+            client,
+            subject="语文",
+            problem_text="默写：日照香炉生紫烟",
+            primary_topic_id="cnm_test_yuwen",
+            suggested_topic_id="cnm_test_yuwen",
+        )
+        math = await _confirm_wrong(client)
+        await _set_due(factory, chinese["mistake_id"], today)
+        await _set_due(factory, math["mistake_id"], today)
+
+        base = await _due_items(client, today)
+        assert [item["subject"] for item in base] == ["语文", "数学"]
+
+        await _add_event(
+            factory,
+            today + timedelta(days=2),
+            kind="deadline",
+            title="数学练习册截止",
+            subject="数学",
+        )
+        due_before = await _due_dates(factory)
+        counts_before = await _row_counts(factory)
+
+        payload = (
+            await client.get(
+                "/api/reviews/due", params={"today": today.isoformat()}
+            )
+        ).json()
+        assert payload["daily_limit"] == 10
+        assert payload["exam_today"] is False
+        assert [item["subject"] for item in payload["items"]] == ["数学", "语文"]
+        # 只改展示顺序：due_date 与事件事实零变
+        assert await _due_dates(factory) == due_before
+        assert await _row_counts(factory) == counts_before
+
+        # D3：deadline 当天也不进入 exam 上限放宽
+        await _add_event(
+            factory,
+            today,
+            kind="deadline",
+            title="今日截止",
+            subject="数学",
+        )
+        same_day = (
+            await client.get(
+                "/api/reviews/due", params={"today": today.isoformat()}
+            )
+        ).json()
+        assert same_day["daily_limit"] == 10
+        assert same_day["exam_today"] is False
+
+
+@pytest.mark.integration
+async def test_due_queue_pin_union_deadline_and_exam_window(tmp_path) -> None:
+    """P9-2 D2：exam ∪ deadline 同一置顶集合；窗口外/学科不匹配/空 subject 不驱动。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory)
+    await _seed_topic(
+        factory, topic_id="cnm_test_yuwen", name="古诗词默写", subject="语文"
+    )
+    await _seed_topic(
+        factory, topic_id="cnm_test_english", name="单词记忆", subject="英语"
+    )
+    today = date(2026, 12, 8)
+
+    async with _client(factory) as client:
+        chinese = await _confirm_wrong(
+            client,
+            subject="语文",
+            problem_text="默写：两个黄鹂鸣翠柳",
+            primary_topic_id="cnm_test_yuwen",
+            suggested_topic_id="cnm_test_yuwen",
+        )
+        math = await _confirm_wrong(client)
+        english = await _confirm_wrong(
+            client,
+            subject="英语",
+            problem_text="翻译：apple",
+            primary_topic_id="cnm_test_english",
+            suggested_topic_id="cnm_test_english",
+        )
+        await _set_due(factory, english["mistake_id"], today - timedelta(days=1))
+        await _set_due(factory, math["mistake_id"], today)
+        await _set_due(factory, chinese["mistake_id"], today)
+        assert [item["subject"] for item in await _due_items(client, today)] == [
+            "英语",
+            "语文",
+            "数学",
+        ]
+
+        # 窗口外（today+4）：不置顶
+        await _add_event(
+            factory,
+            today + timedelta(days=4),
+            kind="deadline",
+            title="窗口外截止",
+            subject="数学",
+        )
+        assert [item["subject"] for item in await _due_items(client, today)] == [
+            "英语",
+            "语文",
+            "数学",
+        ]
+
+        # 窗口内但该学科不在到期项：不置顶
+        await _add_event(
+            factory,
+            today + timedelta(days=1),
+            kind="deadline",
+            title="物理截止",
+            subject="物理",
+        )
+        assert [item["subject"] for item in await _due_items(client, today)] == [
+            "英语",
+            "语文",
+            "数学",
+        ]
+
+        # 窗口内但 subject 为空：不驱动
+        await _add_event(
+            factory,
+            today + timedelta(days=1),
+            kind="deadline",
+            title="无学科截止",
+            subject=None,
+        )
+        assert [item["subject"] for item in await _due_items(client, today)] == [
+            "英语",
+            "语文",
+            "数学",
+        ]
+
+        # exam(语文) ∪ deadline(数学) 同窗：两学科同置顶，组内保持原到期升序
+        await _add_event(
+            factory,
+            today + timedelta(days=1),
+            kind="deadline",
+            title="数学练习册截止",
+            subject="数学",
+        )
+        await _add_event(
+            factory,
+            today + timedelta(days=1),
+            kind="exam",
+            title="语文小测",
+            subject="语文",
+        )
+        items = await _due_items(client, today)
+        assert [item["subject"] for item in items] == ["语文", "数学", "英语"]
 
 
 @pytest.mark.integration

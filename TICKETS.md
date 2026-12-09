@@ -6542,7 +6542,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P9-2 详卡 · 作业 deadline 录入 + 临近置顶（含后端·迁移 0031；批次 9）
 
-- **状态**：**已出卡待投**（2026-12-08 审核方出卡；含迁移票，部署前必取生产库 VACUUM INTO 新鲜备份）。
+- **状态**：**已交付待审**（2026-12-09 施工方交付，分支 `feat/p9-2-deadline-pin`，基线 `0e85fd8`；PR→SHA 锚点待合并后回填。含迁移 0031，部署前由审核方取生产库 VACUUM INTO 新鲜备份）。
 
 **背景（2026-12-08 盘上实取）**：`CalendarEvent.kind` CHECK 四值 `'exam','competition','leave','other'`（models/schedule.py:62-66；`CALENDAR_KINDS` schedule.py:18）；SQLite 改 CHECK 须**重建表迁移**。P8-41（PR#128 → main `fcfc70f`）已交付考试日置顶：`_upcoming_exam_subjects`（review.py:1098，`kind=='exam'`，subject 空/空白不驱动）+ `exam_day_limit_factor` 放宽（`_has_exam_today` :1085，kind=='exam' 专属）。日历事件端点：POST `/api/calendar/events`（api/schedule.py:334）、DELETE :358。前端 SchedulePage 有事件管理（`wengu-web/tests/schedulePage.test.ts` 在盘）。
 

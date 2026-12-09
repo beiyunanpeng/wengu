@@ -9,6 +9,15 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P9-2 作业 deadline 录入 + 临近置顶（含后端·迁移 0031）**（2026-12-09，交付分支 `feat/p9-2-deadline-pin`，基线 `0e85fd8`）：
+  `calendar_events.kind` CHECK 放开 `'deadline'`（batch recreate，索引与旧行逐列保留；表数仍 24）；
+  `due_queue` 置顶集合 = 临近窗口内 exam ∪ deadline 的学科 union（P8-41 同窗口 N=3、稳定排序、
+  subject 空不驱动），**不放宽每日上限**、不改 due_date/排期算法；SchedulePage 新增「作业截止（deadline）」
+  固定 kind 录入与事件列表徽标。五处 head 锚点 + seed 闸门 + 迁移/文档守卫同步 0031。
+  验证：后端全量 **1162**（+4）、前端 **213/0**（+1）、`tsc` 0、`ruff` 绿、守卫 25；
+  迁移 up/down/up 旧行逐列不变（单测 4 行 + 生产副本 0 行）；换靶 kind 校验/置顶集合各红字节还原
+  sha `de337289…` / `845559dd…`；scratch 运行态：截止录入 → 队列置顶 → 徽标。
+
 - **P9-1 毕业复活 UI 触发入口（含后端·零迁移）**（2026-12-08，交付分支 `feat/p9-1-revive-entry`，基线 `3177933`）：
   新增 `GET/POST /api/reviews/{mistake_id}/revive`：毕业态错题可「自评不会」或「重做同类题判错」，写入一次答错并
   重开 rung=0 新周期（复用 P8-43 `decide` 毕业例外；不新建错题、作答不入库、答案不外泄）。`system_quiz` 判分仍走

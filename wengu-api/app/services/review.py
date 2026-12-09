@@ -74,9 +74,9 @@ REVIEW_DEFERRED = "review_deferred"
 REVIEW_EVENT_KIND = "review"
 REVIEW_ATTEMPT_KIND = "review"
 MAX_DEFER_DAYS = 30
-# U5（P8-41）：考试日临近 N 天内（含当天）该学科到期项置顶展示。
+# P8-41 / P9-2：考试日、作业截止日临近 N 天内（含当天）该学科到期项置顶展示。
 # 常量而非运行时配置（保持零配置面）；N 值经审核方确认，如要可配再另票。
-EXAM_PIN_WITHIN_DAYS = 3
+PIN_WITHIN_DAYS = 3
 
 AttemptSource = Literal["student_self", "system_quiz"]
 DueTask = Literal["quiz", "self_eval", "redo"]
@@ -1121,19 +1121,23 @@ async def _has_exam_today(session: AsyncSession, today: date) -> bool:
     return row is not None
 
 
-async def _upcoming_exam_subjects(
-    session: AsyncSession, today: date, within_days: int
+async def _upcoming_pin_subjects(
+    session: AsyncSession,
+    today: date,
+    within_days: int,
+    kinds: tuple[str, ...],
 ) -> frozenset[str]:
-    """today..today+within_days（含两端）内有 kind='exam' 事件的学科集合。
+    """today..today+within_days（含两端）内指定硬事件 kind 的学科集合。
 
-    只读查询；subject 为空/空白的考试不驱动置顶（无法匹配，如实）。
+    P8-41 考试 / P9-2 作业截止共用同一窗口与置顶集合（union）；只读查询，
+    subject 为空/空白的事件不驱动置顶（无法匹配，如实）。
     """
 
     window_end = today + timedelta(days=within_days)
     rows = (
         await session.scalars(
             select(CalendarEvent.subject).where(
-                CalendarEvent.kind == "exam",
+                CalendarEvent.kind.in_(kinds),
                 CalendarEvent.date >= today,
                 CalendarEvent.date <= window_end,
                 CalendarEvent.subject.is_not(None),
@@ -1186,9 +1190,10 @@ async def due_queue(
     配置 `exam_day_limit_factor` 放大（默认 1.5），仍受 200 收口，并标记
     `exam_today`；竞赛/请假/其它事件不放宽。排序、任务类型、thin/gap 不变。
 
-    P8-41 考试临近置顶：`today..today+EXAM_PIN_WITHIN_DAYS`（含端点）内有
+    P8-41 考试临近置顶：`today..today+PIN_WITHIN_DAYS`（含端点）内有
     `kind='exam'` 事件时，该事件 subject 对应的到期项在返回队列中排到最前，
     同置顶组内仍按原到期升序（稳定排序）；subject 为空的考试不驱动置顶。
+    P9-2 作业 deadline 复用同一窗口与置顶集合（exam ∪ deadline），排序稳定；
     只改展示顺序，不改 due_date / 排期 / 事件 / 上限。
 
     v2.5 考核优先/重做兜底：按 `primary_topic_id` 检索运行时题池（seed + 已入库家长题）——
@@ -1271,8 +1276,8 @@ async def due_queue(
                 subject=resolved_subject,
             )
         )
-    pinned_subjects = await _upcoming_exam_subjects(
-        session, today, EXAM_PIN_WITHIN_DAYS
+    pinned_subjects = await _upcoming_pin_subjects(
+        session, today, PIN_WITHIN_DAYS, ("exam", "deadline")
     )
     if pinned_subjects:
         # 稳定排序：仅把命中临近考试学科的项移到最前，同组内保持原到期升序。

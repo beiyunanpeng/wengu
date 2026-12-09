@@ -15,7 +15,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 
-CALENDAR_KINDS = ("exam", "competition", "leave", "other")
+CALENDAR_KINDS = ("exam", "competition", "leave", "deadline", "other")
 
 
 class TimetableSlot(Base):
@@ -61,7 +61,7 @@ class CalendarEvent(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('exam', 'competition', 'leave', 'other')",
+            "kind IN ('exam', 'competition', 'leave', 'deadline', 'other')",
             name="ck_calendar_events_kind",
         ),
         Index("ix_calendar_events_date", "date"),

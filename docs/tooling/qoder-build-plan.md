@@ -8537,6 +8537,31 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【禁止】改排期算法/due_date/exam_day_limit_factor 语义；deadline 抬权重或改上限（决策人明确只置顶）；新造事件事实来源（复用 calendar_events）；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p9-2-deadline-pin origin/main`（基线 = P9-1 合并后 main）；一票一PR分支冻结；中文 commit 走仓库外 UTF-8 文件；`git diff --name-only` 白名单核对（越界即停）；卡面与盘上不符以盘上为准并上报。串行第 2 票（P9-3 迁移 0032 须在其后，head 顺序不可乱）。
 
+
+### P9-2 交付补记（2026-12-09，施工方）
+
+- 分支 `feat/p9-2-deadline-pin`（基线 `0e85fd8`），交付提交见 `git log`；**未推送、未建 PR、未合并**。
+- **白名单扩展 2 处（经决策人 2026-12-09 授权，待审核方追认）**：① `wengu-api/app/api/reviews.py`
+  的 `CalendarEventItemView.kind` 五值（否则 deadline 进入复习日历响应 500）；② `wengu-web/src/components/ScheduleBrief.tsx`
+  的 `KIND_LABELS/KIND_COLORS` 加 deadline（`Record<CalendarKind,…>` 在 types.ts 扩值后 tsc 必炸）。
+- 迁移 `0031_deadline_kind`：`batch_alter_table(recreate="always")` 重建 `calendar_events`，CHECK 五值；
+  `ix_calendar_events_date` 保留；既有四类行逐列不变；down 收回四值（存在 deadline 行时需先清理，docstring 写明）。
+- 置顶：`_upcoming_pin_subjects(kinds)`（exam ∪ deadline，窗口 `PIN_WITHIN_DAYS=3` 含端点、subject 空不驱动、
+  稳定排序）；`_has_exam_today`/`exam_day_limit_factor` 零改（D3）；due_date/排期/事件零写。
+- head 锚点：`recitations.py` seed 闸门 + `test_migrations` 当前 head + STATUS :7/:4.8/:5.2 + README + 目录结构，全部 0031；
+  `test_docs_current_state` 自派生复跑绿。
+- 测试：迁移 +1（up/down/up + 4 旧行逐列 + 索引 + 非法 kind）；排程 +1（deadline 201/422/列表/日历投影）；
+  复习 +2（deadline 置顶+D3；exam∪deadline union+D2 窗口/学科/空 subject 边界）；既有 limit 循环纳入 deadline。
+- 验证：后端全量 **1162 passed in 928.59s**（基线 1158 + 4）、前端 **213/0**（+1）、`tsc` 0、`ruff` 全仓绿、守卫 25。
+- 换靶：① `CalendarKind` 去 deadline → `test_calendar_event_accepts_deadline_kind` 红（sha `de337289…`）；
+  ② 置顶 kinds 去 deadline → `test_due_queue_pins_upcoming_deadline_subject_to_front` 红（sha `845559dd…`）；均字节还原。
+- 运行态（scratch 生产库副本升级 0031；API 8103 / Vite 5177 / Chrome 9226）：副本 `calendar_events` 旧行零改、
+  DDL 含 deadline；SchedulePage UI 录入截止（201）→ 列表作业截止徽标 → 复习队列 语文置顶于数学前；
+  `shots/01-schedule-deadline.png`、`shots/02-review-pinned.png`；`runtime.json` base [数学,语文,数学] →
+  after [语文,数学,数学]，`daily_limit=10`、`exam_today=false`。
+- 复核点：① 白名单扩展两文件；② union 稳定排序与 N=3 窗口；③ 上限不放宽；④ down 需先清 deadline 行；
+  ⑤ `ReviewCalendarPage` 对未知 kind 走原文+灰徽标兜底（未改，非本票范围）。
+
 ### P9-3 投单块（2026-12-08，审核方出卡·含后端·迁移 0032·第9批第3票·家长周报叙述·串行）
 
 【依赖】P9-2 合并后开工（head 顺序 0031→0032）。P8-13（PR#103）ParentPage 三区骨架在。决策人 2026-12-08 拍板：家长区只读展示区形态 / 叙述由外部 agent 定时产出、家长 unlocked 门控下手动粘贴、来源固定 ai / wengu 零模型不生成。

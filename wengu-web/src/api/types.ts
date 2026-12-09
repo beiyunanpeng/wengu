@@ -1045,7 +1045,7 @@ export interface SessionStatus {
   parent_unlocked: boolean;
 }
 
-export type CalendarKind = "exam" | "competition" | "leave" | "other";
+export type CalendarKind = "exam" | "competition" | "leave" | "deadline" | "other";
 
 export interface TimetableSlot {
   id: number;
