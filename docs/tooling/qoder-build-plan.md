@@ -8639,6 +8639,33 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【禁止】AI 生成/编造题目（AGENTS §2 红线）；返回 bank 答案/verify 字段；随机排序；加迁移/新依赖；改 P8-40 BFS/掌握度；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p9-4-diagnostic-bank-fallback origin/main`（基线 = P9-3 合并后 main）；一票一PR分支冻结；中文 commit 走仓库外 UTF-8 文件；白名单核对越界即停；卡面与盘上不符以盘上为准并上报。串行第 4 票（第 9 批末票）。
 
+
+### P9-4 交付补记（2026-12-09，施工方）
+
+- 分支 `feat/p9-4-diagnostic-bank-fallback`（基线 `7e0fecf`），交付提交见 `git log`；**未推送、未建 PR、未合并**。
+- diff 面 8 文件（全部白名单）：`services/diagnosis.py`、`api/concepts.py`、`PrerequisiteTree.tsx`、
+  `api/types.ts`、`test_prerequisites_api.py`、`prerequisiteTree.test.ts`、CHANGELOG、TICKETS、
+  STATUS、build-plan。**零迁移、零新依赖；无 main.py/models/__init__.py 连带**（本票不新增路由/表）。
+- 补位逻辑：`_bank_diagnostics` 按 `topic_id` 取 `problem_bank` **active** 题，`order_by(topic_id, id)`
+  确定性取 1 条；空/空白题干跳过、继续下一条（不猜题）。seed `_diagnostic_text` 非空则 **seed 优先**；
+  双空维持 None。答案四字段（answer/acceptable/verify/verify_vars）**从不 SELECT**，响应无泄漏面。
+- 端点视图：前置节点加 `diagnostic_source` / `diagnostic_bank_item_id` / `diagnostic_unaudited` /
+  `diagnostic_blind_verified`（原有 `diagnostic_question` 保留，向后兼容）。
+- 前端：`PrerequisiteTree` 来源徽标「内置诊断题 / 题库题」，题库题且 `unaudited=true` 显示「未经审核」、
+  `blind_verified=false` 显示「未经二遍复核」；无新增 `size=`。
+- 测试：`test_prerequisites_api.py` +1 综合用例（seed 优先 / 题库 active 确定性 / voided 不进池 /
+  答案四字段与作废题面不外泄 / 双空 None）；`prerequisiteTree.test.ts` +1 静态守卫；既有 8 条前置用例全绿。
+- 验证：后端全量 **1167 passed in 877.26s**（基线 1166 + 1）、前端 **218/0**（+1）、`tsc` 0、
+  `ruff` 全仓绿、守卫 25。
+- 换靶（sha `2defa0dc…`）：① seed 优先条件失效 → 综合用例红；② 去 `status='active'` 过滤 →
+  voided 被选中 → 综合用例红；均字节还原，定向复绿。
+- 运行态（scratch 0032 库 + API 8105 / Vite 5179 / Chrome 9228）：造 p94_root 三条前置
+  （seed 有题 / 题库有 active 题 / 双空），错题详情展开前置树：
+  `shots/01-seed-diagnostic.png`（内置诊断题）、`02-bank-diagnostic.png`（题库题 + 未经审核 + 未经二遍复核）、
+  `03-no-diagnostic.png`（双空不显示诊断小题）；`runtime.json` 全真。
+- 复核点：① seed 优先与双空不猜题；② voided 过滤 + id asc 确定性；③ 答案四字段零泄漏；
+  ④ 视图字段向后兼容；⑤ P8-40 BFS/掌握度/`_diagnostic_text` 零碰。
+
 ### 第 9 批施工顺序与交付纪律（2026-12-08）
 
 - **串行**：P9-1 → P9-2 → P9-3 → P9-4（P9-1/P9-2 均碰 review.py；迁移 0031→0032 head 顺序不可乱）。一票一交付一报告，不合并报告。

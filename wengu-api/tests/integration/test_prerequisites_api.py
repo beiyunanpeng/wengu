@@ -29,6 +29,7 @@ from app.models import (
     MistakeVersion,
     PracticeRecord,
     PrerequisiteEdge,
+    ProblemBankItem,
     ReviewSchedule,
 )
 from app.services.recompute import Event as RecomputeEvent
@@ -105,6 +106,50 @@ async def _seed_edge(
                 source="test",
             )
         )
+
+
+async def _seed_bank_item(
+    factory: async_sessionmaker,
+    *,
+    topic_id: str,
+    problem_text: str,
+    answer: str,
+    status: str = "active",
+    unaudited: bool = True,
+    blind_verified: bool = False,
+) -> int:
+    """题库行带非空 answer/verify/别名（答案不外泄断言才有牙）。"""
+
+    now = datetime.now(UTC)
+    async with factory() as session, session.begin():
+        row = ProblemBankItem(
+            external_id=f"p94-{uuid4().hex}",
+            subject="数学",
+            problem_text=problem_text,
+            answer=answer,
+            acceptable_answers_json=json.dumps(
+                [f"{answer}别名"], ensure_ascii=False
+            ),
+            unordered=False,
+            verify=f"机密验证表达式-{answer}",
+            verify_vars_json=json.dumps(
+                {"v": f"机密变量-{answer}"}, ensure_ascii=False
+            ),
+            verify_status="unverified",
+            source="import",
+            created_at=now,
+            topic_id=topic_id,
+            question_type="choice",
+            difficulty="basic",
+            choices_json="[]",
+            unaudited=unaudited,
+            blind_verified=blind_verified,
+            status=status,
+            updated_at=None,
+        )
+        session.add(row)
+        await session.flush()
+        return row.id
 
 
 async def _seed_concept(
@@ -507,3 +552,92 @@ async def test_prerequisites_endpoint_is_read_only(tmp_path) -> None:
 
     after = [await _count(factory, model) for model in models]
     assert before == after
+
+
+@pytest.mark.integration
+async def test_diagnostic_bank_fallback_priority_active_only_and_no_leak(
+    tmp_path,
+) -> None:
+    """P9-4：seed 优先；seed 空时题库 active 确定性补位；voided 不进池；答案不外泄。"""
+
+    factory = _migrated(tmp_path)
+    await _seed_topic(factory, topic_id="cnm_root")
+    await _seed_topic(factory, topic_id="cnm_bank")  # 无 seed 诊断题
+    await _seed_topic(factory, topic_id="cnm_none")  # 双空
+    await _seed_topic(
+        factory,
+        topic_id="cnm_seed",
+        diagnostic_question=json.dumps(
+            {"question": "种子题干甲", "answer": "种子机密甲"},
+            ensure_ascii=False,
+        ),
+    )
+    for prerequisite in ("cnm_bank", "cnm_none", "cnm_seed"):
+        await _seed_edge(factory, topic_id="cnm_root", prerequisite_id=prerequisite)
+
+    # 作废题 id 更小：若漏 status 过滤会被优先选中（D5 有牙）。
+    await _seed_bank_item(
+        factory,
+        topic_id="cnm_bank",
+        problem_text="作废题面（不应出现）",
+        answer="作废答案",
+        status="voided",
+    )
+    active_id = await _seed_bank_item(
+        factory,
+        topic_id="cnm_bank",
+        problem_text="题库诊断题干乙",
+        answer="机密答案乙",
+        unaudited=True,
+        blind_verified=False,
+    )
+    await _seed_bank_item(
+        factory,
+        topic_id="cnm_bank",
+        problem_text="后一条题库题（id 更大不应选）",
+        answer="后一条答案",
+    )
+    # seed 已有诊断题时，即使题库有题也必须 seed 优先（D2）。
+    await _seed_bank_item(
+        factory,
+        topic_id="cnm_seed",
+        problem_text="题库不该覆盖种子（不应出现）",
+        answer="题库覆盖答案",
+    )
+
+    async with _client(factory) as client:
+        response = await client.get("/api/knowledge/cnm_root/prerequisites")
+        assert response.status_code == 200, response.text
+        by_id = {item["topic_id"]: item for item in response.json()["items"]}
+
+        bank = by_id["cnm_bank"]
+        assert bank["diagnostic_question"] == "题库诊断题干乙"
+        assert bank["diagnostic_source"] == "bank"
+        assert bank["diagnostic_bank_item_id"] == active_id
+        assert bank["diagnostic_unaudited"] is True
+        assert bank["diagnostic_blind_verified"] is False
+
+        seed = by_id["cnm_seed"]
+        assert seed["diagnostic_question"] == "种子题干甲"
+        assert seed["diagnostic_source"] == "seed"
+        assert seed["diagnostic_bank_item_id"] is None
+        assert seed["diagnostic_unaudited"] is None
+        assert seed["diagnostic_blind_verified"] is None
+
+        # D4：双空不猜题。
+        none = by_id["cnm_none"]
+        assert none["diagnostic_question"] is None
+        assert none["diagnostic_source"] is None
+
+        # D3：答案四字段与作废题面一律不进响应。
+        for secret in (
+            "机密答案乙",
+            "机密答案乙别名",
+            "机密验证表达式-机密答案乙",
+            "机密变量-机密答案乙",
+            "作废题面",
+            "后一条题库题",
+            "种子机密甲",
+            "题库覆盖答案",
+        ):
+            assert secret not in response.text, secret

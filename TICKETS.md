@@ -6580,7 +6580,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P9-4 详卡 · U1 诊断题题库检索补位（含后端·零迁移；批次 9）
 
-- **状态**：**已出卡待投**（2026-12-08 审核方出卡；U1（P8-40，PR#126 → main `db5b5ad`）收尾票）。
+- **状态**：**已交付待审**（2026-12-09 施工方交付，分支 `feat/p9-4-diagnostic-bank-fallback`，基线 `7e0fecf`；PR→SHA 锚点待合并后回填。U1（P8-40，PR#126 → main `db5b5ad`）收尾票，第 9 批末票）。
 
 **背景（2026-12-08 盘上实取）**：P8-40 交付 `services/diagnosis.py`——`_diagnostic_text` 只取 seed `diagnostic_question` 题干（JSON `question` 或纯文本），空/异常一律 None **不猜题**、seed 答案不外泄；端点 `GET /api/knowledge/{topic_id}/prerequisites`（api/concepts.py:182-206，`diagnostic_question` 透出）；前端 `PrerequisiteTree.tsx` 非空才显示诊断小题。`ProblemBankItem` 有 `topic_id` FK（models/grading.py:72，ondelete SET NULL）+ `status` CHECK（'active'/'voided'，:85-89）+ `verify_status` + `unaudited`/`blind_verified` 标签 + `answer`/`verify` 字段。
 

@@ -180,6 +180,10 @@ class PrerequisiteNodeView(BaseModel):
     edge_type: str
     mastery: float
     diagnostic_question: str | None
+    diagnostic_source: str | None
+    diagnostic_bank_item_id: int | None
+    diagnostic_unaudited: bool | None
+    diagnostic_blind_verified: bool | None
     has_prerequisites: bool
 
 
@@ -204,6 +208,10 @@ def _prerequisite_node(node: PrerequisiteNode) -> PrerequisiteNodeView:
         edge_type=node.edge_type,
         mastery=node.mastery,
         diagnostic_question=node.diagnostic_question,
+        diagnostic_source=node.diagnostic_source,
+        diagnostic_bank_item_id=node.diagnostic_bank_item_id,
+        diagnostic_unaudited=node.diagnostic_unaudited,
+        diagnostic_blind_verified=node.diagnostic_blind_verified,
         has_prerequisites=node.has_prerequisites,
     )
 
