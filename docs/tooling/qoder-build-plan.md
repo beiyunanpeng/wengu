@@ -8573,6 +8573,61 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 【禁止】wengu 内核生成叙述（零模型红线）；叙述进判分/排期/掌握度/消息盒子；加非 require_parent 的写端点；新依赖；skip/xfail。
 【投单纪律】`git fetch origin; git switch -c feat/p9-3-parent-reports origin/main`（基线 = P9-2 合并后 main）；一票一PR分支冻结；中文 commit 走仓库外 UTF-8 文件；白名单核对越界即停；卡面与盘上不符以盘上为准并上报。串行第 3 票。
 
+
+### P9-3 交付补记（2026-12-09，施工方）
+
+- 分支 `feat/p9-3-parent-reports`（基线 `1e0570a`），交付提交见 `git log`；**未推送、未建 PR、未合并**。
+- **机械连带 2 处（报审核方）**：`wengu-api/app/main.py`（新路由注册两行）、`wengu-api/app/models/__init__.py`
+  （新模型导出）；两者均为「新路由 + 新表」的必然挂载点，无口径/DoD 变更；`api/session.py` 复用
+  `require_parent` 零改（diff=0）。
+- 迁移 `0032_parent_reports`：新表 `parent_reports`（week_start UNIQUE、narrative、source default `'ai'`、
+  created_at）；up/down/up 可重入；业务表 24→25（EXPECTED_TABLES/表数断言与文档当前态同步）。
+- 端点：`GET/POST /api/parent/reports` 同挂 `require_parent`（未解锁/孩子会话 403）；POST 服务端固定
+  `source='ai'`（客户端传 source 被忽略）、narrative strip + 上限 10000、同 week_start 409（预检 + UNIQUE 兜底）；
+  GET 按 week_start desc；读端点同样挂门禁（孩子不可见）。
+- 前端：ParentPage「每周周报」区在 unlocked 门控内（锁定页不渲染），周起始日 + 粘贴框 + 来源徽标 +
+  纯文本列表（`<script>` 字样作文本展示）；无新增 `size=`，presentation 分布表零变动。
+- 红线 diff=0：`services/review.py` / `services/recompute.py` / `judge/` / `MessageTray.tsx` 均零改；
+  叙述不进判分/排期/掌握度/消息盒子。
+- 测试：新增 `test_parent_reports_api.py` 3 条（roundtrip+唯一/spoof 来源忽略/纯文本；读写 403；
+  校验 422）+ `test_0032_parent_reports_up_down_up`（表数 25/列/UNIQUE/source 默认）；既有 P5-6 当前表数断言 24→25。
+- 验证：后端全量 **1166 passed in 918.96s**、前端 **216/0**（+3）、`tsc` 0、`ruff` 全仓绿、守卫 25。
+- 换靶：① 去迁移 UNIQUE → `test_0032_parent_reports_up_down_up` 红（sha `42ddd023…`）；
+  ② POST 去 `require_parent` → `test_parent_reports_require_parent_for_read_and_write` 红（sha `4b5babd2…`）；
+  均字节还原。
+- 运行态（scratch 生产副本 0031→0032：24→25、其它表不变；API 8104 / Vite 5178 / Chrome 9227）：
+  锁定页无周报区 → 解锁后粘贴 `<script>alert('p93')</script>` 原文 → 列表「来源 AI」+ 原文展示
+  （script 标签数不增、无弹窗）→ 无 cookie GET/POST 均 403；`shots/01-locked.png`、`02-unlocked-empty.png`、
+  `03-report-saved.png`；`runtime.json` 全真。
+- 复核点：① main.py/models/__init__.py 机械连带（待追认）；② GET 同样挂 require_parent；③ 一周一报同
+  week_start 409（补录修正是否另开票待定）；④ 叙述纯文本渲染；⑤ 红线 diff=0。
+
+
+### P9-3 退回修复补记（2026-12-09，施工方；基于 `8de241b` 追加，不 amend、不 rebase）
+
+- 分支 `feat/p9-3-parent-reports` 不新建；修复提交基于 `8de241b` 追加；**未推送、未建 PR、未合并**。
+- **口径按退回单改（决策人 2026-12-09）**：
+  ① 同 week_start **覆盖更新** narrative/created_at（source 仍 `ai`、UNIQUE 保留、不再 409；
+  `IntegrityError` 捕获后转 UPDATE，无 409 死分支；`_apply_update` 两条路径共用）；
+  ② `GET /api/parent/reports` 去 `require_parent`（孩子只读可见 200），`POST` 保持门禁（孩子 403）；
+  ③ 孩子侧展示落点 = **DashboardPage 共见区**（`LatestParentReport`：最新一条 week_start + 来源徽标 +
+  纯文本正文；空则整卡不渲染；禁新页面/新路由）；
+  ④ 覆盖会刷新 created_at、不留同周历史（试用期口径）。
+- 新增/改写测试：`test_parent_reports_roundtrip_and_weekly_uniqueness` 改为 **D2' 覆盖断言**
+  （仅 1 行 / 新正文 / source 仍 ai / id 不变）；原 `require_parent` 用例**改写不删**为
+  `test_parent_reports_child_reads_but_write_requires_parent`（**D4'** 孩子 GET 200 + POST 403）；
+  `dashboard.test.ts` 新增 **D9'** 孩子侧展示静态断言（`getParentReports()`、`<LatestParentReport />`、
+  `{report.narrative}`、无 `dangerouslySetInnerHTML`）；前端 217/0（+1）。
+- 换靶（退回新增，字节还原 sha `1589a1a9…`）：① 覆盖分支改回 409 → `test_parent_reports_roundtrip_*` 红；
+  ② POST 去 `require_parent` → `test_parent_reports_child_reads_but_write_requires_parent` 红；定向 3 passed 复绿。
+- 零新迁移；`review/recompute/judge/MessageTray` 仍 diff=0。
+- 运行态（scratch 0032 库 + API 8104 / Vite 5178 / Chrome 9227）：清 cookie 后孩子打开看板 → 「最新家长周报」
+  展示旧正文；家长解锁同周二次粘贴 → 页面旧文被替换、API 该周仍 1 行（source ai）；
+  `shots/04-child-dashboard-report.png`、`shots/05-parent-overwrite.png`；`rework-runtime.json` 全真。
+- 验证：后端全量 **1166 passed in 909.33s**、前端 **217/0**、`tsc` 0、`ruff` 全仓绿、守卫 25。
+- 复核点：① D2' 覆盖分支与 UNIQUE 兜底；② D4' 读写分权（GET 公开只读 / POST 家长）；③ 孩子侧落点
+  DashboardPage 共见区；④ 覆盖刷新 created_at、无历史版本（另票再议）；⑤ 治理文档冲突按退回单取 main 版。
+
 ### P9-4 投单块（2026-12-08，审核方出卡·含后端·零迁移·第9批末票·U1 诊断题题库检索补位·串行）
 
 【依赖】P8-40（PR#126 → main `db5b5ad`）诊断服务/端点/前端已合并。决策人 2026-12-08 拍板：题库检索补位，**不 AI 生成、不凭空造题**（AGENTS §2 红线）。

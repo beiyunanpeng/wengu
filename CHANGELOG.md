@@ -9,6 +9,16 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P9-3 家长周报叙述（含后端·迁移 0032）**（2026-12-09，交付分支 `feat/p9-3-parent-reports`，基线 `1e0570a`；退回修复基于 `8de241b`）：
+  新增 `parent_reports` 表（week_start 唯一、narrative、source 固定 `ai`、created_at；业务表 24→25）。
+  **退回新口径（决策人 2026-12-09 裁定）**：同 week_start **覆盖更新** narrative/created_at（source 仍 `ai`、
+  UNIQUE 保留、不再 409，`IntegrityError` 兜底转 UPDATE）；`GET` 去 `require_parent`（孩子只读可见），
+  `POST` 保持门禁；ParentPage 家长区展示不变，DashboardPage 共见区新增「最新家长周报」纯文本卡。
+  **内核零模型**：wengu 不生成叙述，叙述不进判分/排期/掌握度/消息盒子（review/recompute/judge/MessageTray diff=0）。
+  五处 head 锚点 + seed 闸门 + 迁移/文档守卫同步 0032。验证：后端全量 **1166**（+4）、前端 **217/0**（+4）、
+  `tsc` 0、`ruff` 绿、守卫 25；迁移 up/down/up + 表数 25；换靶覆盖分支/POST 门禁各红字节还原；
+  scratch 运行态：孩子看板读最新周报 → 家长同周覆盖后旧文被替换。
+
 - **P9-2 作业 deadline 录入 + 临近置顶（含后端·迁移 0031）**（2026-12-09，交付分支 `feat/p9-2-deadline-pin`，基线 `0e85fd8`）：
   `calendar_events.kind` CHECK 放开 `'deadline'`（batch recreate，索引与旧行逐列保留；表数仍 24）；
   `due_queue` 置顶集合 = 临近窗口内 exam ∪ deadline 的学科 union（P8-41 同窗口 N=3、稳定排序、

@@ -59,6 +59,8 @@ import type {
   PaperDetail,
   PaperItem,
   PaperListResponse,
+  ParentReportsResponse,
+  ParentReportView,
   PracticeListResponse,
   PracticeStatsResponse,
   PracticeStartResponse,
@@ -1352,3 +1354,14 @@ export function getSetupStatus(): Promise<SetupStatus> {
   return apiRequest<SetupStatus>("/api/setup/status");
 }
 
+
+export function getParentReports(): Promise<ParentReportsResponse> {
+  return apiRequest<ParentReportsResponse>("/api/parent/reports");
+}
+
+export function createParentReport(payload: {
+  week_start: string;
+  narrative: string;
+}): Promise<ParentReportView> {
+  return requestJson<ParentReportView>("/api/parent/reports", "POST", payload);
+}

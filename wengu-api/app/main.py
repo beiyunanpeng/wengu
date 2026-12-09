@@ -24,6 +24,7 @@ from app.api.imports import router as imports_router
 from app.api.local_seed import router as local_seed_router
 from app.api.mistakes import router as mistakes_router
 from app.api.papers import router as papers_router
+from app.api.parent_reports import router as parent_reports_router
 from app.api.pomodoro import router as pomodoro_router
 from app.api.practice import router as practice_router
 from app.api.problem_bank import router as problem_bank_router
@@ -109,6 +110,7 @@ def create_app() -> FastAPI:
     application.include_router(imports_router)
     application.include_router(dashboard_router)
     application.include_router(session_router)
+    application.include_router(parent_reports_router)
     application.include_router(config_router)
     application.include_router(config_public_router)
     application.include_router(schedule_router)

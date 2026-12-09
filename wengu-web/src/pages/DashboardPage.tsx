@@ -1,5 +1,6 @@
 import {
   Alert,
+  Badge,
   Box,
   Button,
   Card,
@@ -17,7 +18,7 @@ import { Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/client";
-import { getDashboard } from "../api/endpoints";
+import { getDashboard, getParentReports } from "../api/endpoints";
 import ScheduleBrief from "../components/ScheduleBrief";
 import { chartTokens } from "../lib/colorScheme";
 import { mistakesSubjectHref, reviewCta } from "../lib/dashboard";
@@ -29,6 +30,7 @@ import type {
   DashboardResponse,
   DashboardStreak,
   DashboardSubjectInventory,
+  ParentReportView,
 } from "../api/types";
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -435,6 +437,50 @@ function ErrorCauseCard({
   );
 }
 
+function LatestParentReport() {
+  const [report, setReport] = useState<ParentReportView | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getParentReports()
+      .then((response) => {
+        if (active) {
+          setReport(response.items[0] ?? null);
+        }
+      })
+      .catch(() => {
+        // 周报读取失败不影响看板其余只读统计。
+        if (active) {
+          setReport(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!report) {
+    return null;
+  }
+
+  return (
+    <Card withBorder padding="md">
+      <Stack gap="xs">
+        <Group justify="space-between" align="center" wrap="wrap">
+          <Text fw={600}>最新家长周报（{report.week_start} 起）</Text>
+          <Badge color="grape" variant="light">
+            来源 {report.source}
+          </Badge>
+        </Group>
+        <Text style={{ whiteSpace: "pre-wrap" }}>{report.narrative}</Text>
+        <Text c="dimmed" fz="sm">
+          由外部 agent 生成、家长粘贴；只读展示，不参与判分、复习排期或掌握度。
+        </Text>
+      </Stack>
+    </Card>
+  );
+}
+
 export default function DashboardPage() {
   const navigate = useNavigate();
   // D26=A：中断率只在家长解锁后展示；孩子页不显示中断次数。
@@ -529,6 +575,8 @@ export default function DashboardPage() {
       )}
 
       <ScheduleBrief />
+
+      <LatestParentReport />
 
       <StreakCard streak={data.streak} />
 
