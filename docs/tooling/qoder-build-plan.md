@@ -8618,3 +8618,14 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 其余复核点裁定：② deadline 与 exam 同窗口同 union 置顶集合、`PIN_WITHIN_DAYS=3` 常量更名不变 → 认可；③ 上限不放宽零改 → 认可（自造靶③独立验证有牙）；④ down 限制 docstring 如实 → 认可；⑤ `endpoints.ts` 实 diff=0（已按 CalendarKind 泛化，未做无意义改动）→ 认可，卡面原列 endpoints.ts 属预防性纳入、实际零碰不算越界。
 - **观察项登记（非缺陷）**：ReviewCalendarPage 对未知 kind 走「原文+灰徽标」兜底未改（非本票范围如实上报）；deadline 现为已知 kind，该页显示口径留人工验收核对（并入第 9 批批末统一清单）。
 - **串行下一票 = P9-3 家长周报叙述（迁移 0032），投单块已在盘（`3177933`），待「投」。**
+
+
+### P9-3 验收退回块（2026-12-09，审核方；决策人两项新裁定覆盖原卡 D2/D4）
+
+- 交付 `8de241b` 取证通过项：迁移 0032 可重入 + up/down/up + 表数 24→25（`test_p5_6` 当前表数断言同步、历史固定版本用例 24 保留）、五处 head 锚点 + seed 闸门逐处实取 0032、红线 diff=0（review/recompute/judge/MessageTray/reviews/diagnosis 六项零碰）、守卫 25、前端 216/0、tsc 0、`source` 服务端固定、空正文 422、应用层查重 + `IntegrityError` 双防线、`<ParentReports />` 在 `unlocked` 门控内、仅 `fz="sm"` 无 `size=` 无 `dangerouslySetInnerHTML`。审核方自造换靶 2 枚（GET 去门禁 → read_and_write 用例红；空正文校验失效 → validation 用例红），字节还原 sha `4b5babd2…` diff=0。
+- **决策人 2026-12-09 裁定（覆盖原卡口径）**：① 一周一报由「409 拒绝」改 **同周覆盖更新**（UPDATE `narrative`/`created_at`，`source` 仍固定 `ai`，UNIQUE 保留，`IntegrityError` 兜底转 UPDATE）；② 周报由「家长专属」改 **孩子只读可见**（`GET` 去 `require_parent`、`POST` 保持门禁；孩子侧新增展示落点，倾向 DashboardPage 共见区显示最新一条，实读后选定报审核方，禁新造页面/新路由）。
+- **更新后 DoD**：D2' 同周二次提交仅 1 行 + 正文为新值 + source 仍 ai；D4' 孩子 GET 200 + 孩子 POST 4xx，原 `require_parent` 用例**改写不得整条删除**；D9' 孩子侧展示存在性断言；其余 D1/D3/D5–D8 与红线维持原卡。零新迁移。
+- **退回方式**：分支 `feat/p9-3-parent-reports` 不新建、不 amend，在 `8de241b` 上追加修复提交；退回载体 `P9-3-rework-order.md`（工作区）。
+- **第 84 次审核方卡面缺陷登 §7 第 68 条**：必改清单漏 `main.py` include_router 注册 + `models/__init__.py` 模型导出两处必然连带（第 82 次前端 App.tsx 同族的后端复发）；施工方按投单包纪律上报、审核方追认，处置正确。`test_p5_6` 表数断言属卡面泛指覆盖范围，不另计缺陷。
+- 覆盖更新会刷新 `created_at`、不留同周历史版本（决策人试用期口径；如需修订留痕另票）。
+- **下一票不变 = P9-4 诊断题题库检索补位（零迁移），待「投」。**
