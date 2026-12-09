@@ -8602,6 +8602,32 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - 复核点：① main.py/models/__init__.py 机械连带（待追认）；② GET 同样挂 require_parent；③ 一周一报同
   week_start 409（补录修正是否另开票待定）；④ 叙述纯文本渲染；⑤ 红线 diff=0。
 
+
+### P9-3 退回修复补记（2026-12-09，施工方；基于 `8de241b` 追加，不 amend、不 rebase）
+
+- 分支 `feat/p9-3-parent-reports` 不新建；修复提交基于 `8de241b` 追加；**未推送、未建 PR、未合并**。
+- **口径按退回单改（决策人 2026-12-09）**：
+  ① 同 week_start **覆盖更新** narrative/created_at（source 仍 `ai`、UNIQUE 保留、不再 409；
+  `IntegrityError` 捕获后转 UPDATE，无 409 死分支；`_apply_update` 两条路径共用）；
+  ② `GET /api/parent/reports` 去 `require_parent`（孩子只读可见 200），`POST` 保持门禁（孩子 403）；
+  ③ 孩子侧展示落点 = **DashboardPage 共见区**（`LatestParentReport`：最新一条 week_start + 来源徽标 +
+  纯文本正文；空则整卡不渲染；禁新页面/新路由）；
+  ④ 覆盖会刷新 created_at、不留同周历史（试用期口径）。
+- 新增/改写测试：`test_parent_reports_roundtrip_and_weekly_uniqueness` 改为 **D2' 覆盖断言**
+  （仅 1 行 / 新正文 / source 仍 ai / id 不变）；原 `require_parent` 用例**改写不删**为
+  `test_parent_reports_child_reads_but_write_requires_parent`（**D4'** 孩子 GET 200 + POST 403）；
+  `dashboard.test.ts` 新增 **D9'** 孩子侧展示静态断言（`getParentReports()`、`<LatestParentReport />`、
+  `{report.narrative}`、无 `dangerouslySetInnerHTML`）；前端 217/0（+1）。
+- 换靶（退回新增，字节还原 sha `1589a1a9…`）：① 覆盖分支改回 409 → `test_parent_reports_roundtrip_*` 红；
+  ② POST 去 `require_parent` → `test_parent_reports_child_reads_but_write_requires_parent` 红；定向 3 passed 复绿。
+- 零新迁移；`review/recompute/judge/MessageTray` 仍 diff=0。
+- 运行态（scratch 0032 库 + API 8104 / Vite 5178 / Chrome 9227）：清 cookie 后孩子打开看板 → 「最新家长周报」
+  展示旧正文；家长解锁同周二次粘贴 → 页面旧文被替换、API 该周仍 1 行（source ai）；
+  `shots/04-child-dashboard-report.png`、`shots/05-parent-overwrite.png`；`rework-runtime.json` 全真。
+- 验证：后端全量 **1166 passed in 909.33s**、前端 **217/0**、`tsc` 0、`ruff` 全仓绿、守卫 25。
+- 复核点：① D2' 覆盖分支与 UNIQUE 兜底；② D4' 读写分权（GET 公开只读 / POST 家长）；③ 孩子侧落点
+  DashboardPage 共见区；④ 覆盖刷新 created_at、无历史版本（另票再议）；⑤ 治理文档冲突按退回单取 main 版。
+
 ### P9-4 投单块（2026-12-08，审核方出卡·含后端·零迁移·第9批末票·U1 诊断题题库检索补位·串行）
 
 【依赖】P8-40（PR#126 → main `db5b5ad`）诊断服务/端点/前端已合并。决策人 2026-12-08 拍板：题库检索补位，**不 AI 生成、不凭空造题**（AGENTS §2 红线）。

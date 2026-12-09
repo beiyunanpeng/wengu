@@ -91,10 +91,13 @@ async def test_parent_reports_roundtrip_and_weekly_uniqueness(tmp_path) -> None:
 
         duplicate = await client.post(
             "/api/parent/reports",
-            json={"week_start": "2026-12-07", "narrative": "重复"},
+            json={"week_start": "2026-12-07", "narrative": "覆盖后的新正文"},
         )
-        assert duplicate.status_code == 409, duplicate.text
-        assert await _count(factory) == 1
+        assert duplicate.status_code == 201, duplicate.text
+        assert duplicate.json()["id"] == body["id"]
+        assert duplicate.json()["narrative"] == "覆盖后的新正文"
+        assert duplicate.json()["source"] == "ai"
+        assert await _count(factory) == 1  # 同周覆盖：仍只有一行
 
         # 客户端若试图改来源也无效：服务端固定 ai。
         spoof = await client.post(
@@ -130,19 +133,10 @@ async def test_parent_reports_roundtrip_and_weekly_uniqueness(tmp_path) -> None:
 
 
 @pytest.mark.integration
-async def test_parent_reports_require_parent_for_read_and_write(tmp_path) -> None:
+async def test_parent_reports_child_reads_but_write_requires_parent(tmp_path) -> None:
+    """P9-3 D4'（退回新口径）：孩子 GET 200 只读可见；孩子 POST 403。"""
+
     factory = _migrated(tmp_path)
-
-    async with _client(factory, unlock=False) as child:
-        create = await child.post(
-            "/api/parent/reports",
-            json={"week_start": "2026-12-07", "narrative": "孩子尝试写入"},
-        )
-        assert create.status_code == 403, create.text
-        listing = await child.get("/api/parent/reports")
-        assert listing.status_code == 403, listing.text
-
-    assert await _count(factory) == 0
 
     async with _client(factory) as client:
         created = await client.post(
@@ -152,8 +146,18 @@ async def test_parent_reports_require_parent_for_read_and_write(tmp_path) -> Non
         assert created.status_code == 201, created.text
 
     async with _client(factory, unlock=False) as child:
-        listing = await child.get("/api/parent/reports")
-        assert listing.status_code == 403, listing.text
+        read = await child.get("/api/parent/reports")
+        assert read.status_code == 200, read.text
+        assert [item["narrative"] for item in read.json()["items"]] == [
+            "家长写入"
+        ]
+        write = await child.post(
+            "/api/parent/reports",
+            json={"week_start": "2026-12-14", "narrative": "孩子尝试写入"},
+        )
+        assert write.status_code == 403, write.text
+
+    assert await _count(factory) == 1
 
 
 @pytest.mark.integration

@@ -114,3 +114,12 @@ test("P8-24 D26=A：中断率只在家长解锁后展示，孩子页无中断次
   assert.ok(src.includes("仅家长可见"));
   assert.ok(src.includes("data.pomodoro_interrupt_rate"));
 });
+
+test("P9-3 D9'：看板孩子共见区展示最新周报（GET 去门禁）纯文本", () => {
+  const src = DASHBOARD();
+  assert.ok(src.includes("getParentReports()"), "看板必须读取周报");
+  assert.ok(src.includes("<LatestParentReport />"), "看板必须挂载周报卡");
+  assert.ok(src.includes("最新家长周报"), "缺周报卡标题");
+  assert.ok(src.includes("{report.narrative}"), "缺正文纯文本渲染");
+  assert.ok(!src.includes("dangerouslySetInnerHTML"), "周报正文不得注入 HTML");
+});
