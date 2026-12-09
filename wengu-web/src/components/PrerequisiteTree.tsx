@@ -118,7 +118,29 @@ export default function PrerequisiteTree({ topicId }: Props) {
           )}
         </Group>
         {node.diagnostic_question && (
-          <Text c="dimmed">诊断小题：{node.diagnostic_question}</Text>
+          <Stack gap={2}>
+            <Group gap="xs" wrap="wrap">
+              <Badge
+                variant="light"
+                color={node.diagnostic_source === "bank" ? "grape" : "blue"}
+              >
+                {node.diagnostic_source === "bank" ? "题库题" : "内置诊断题"}
+              </Badge>
+              {node.diagnostic_source === "bank" &&
+                node.diagnostic_unaudited === true && (
+                  <Badge color="orange" variant="light">
+                    未经审核
+                  </Badge>
+                )}
+              {node.diagnostic_source === "bank" &&
+                node.diagnostic_blind_verified === false && (
+                  <Badge color="yellow" variant="light">
+                    未经二遍复核
+                  </Badge>
+                )}
+            </Group>
+            <Text c="dimmed">诊断小题：{node.diagnostic_question}</Text>
+          </Stack>
         )}
         {branch?.error && <Text c="red">{branch.error}</Text>}
         {branch?.diagnosis?.items.map((child) => renderNode(child))}

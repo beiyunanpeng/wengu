@@ -1261,6 +1261,10 @@ export interface PrerequisiteNode {
   edge_type: string;
   mastery: number;
   diagnostic_question: string | null;
+  diagnostic_source: "seed" | "bank" | null;
+  diagnostic_bank_item_id: number | null;
+  diagnostic_unaudited: boolean | null;
+  diagnostic_blind_verified: boolean | null;
   has_prerequisites: boolean;
 }
 

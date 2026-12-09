@@ -53,3 +53,21 @@ test("P8-40 两页接入：错题详情与复习页都挂前置树（按各自�
   assert.ok(review.includes('import PrerequisiteTree from "../components/PrerequisiteTree"'));
   assert.ok(review.includes("PrerequisiteTree topicId={item.primary_topic_id}"));
 });
+
+test("P9-4 来源徽标：内置诊断题 / 题库题 + 题库 unaudited 提示透传", () => {
+  const src = read("src/components/PrerequisiteTree.tsx");
+  assert.ok(src.includes('"题库题"'));
+  assert.ok(src.includes('"内置诊断题"'));
+  assert.ok(src.includes('node.diagnostic_source === "bank"'));
+  assert.ok(src.includes("node.diagnostic_unaudited === true"));
+  assert.ok(src.includes("node.diagnostic_blind_verified === false"));
+  const types = read("src/api/types.ts");
+  for (const field of [
+    "diagnostic_source",
+    "diagnostic_bank_item_id",
+    "diagnostic_unaudited",
+    "diagnostic_blind_verified",
+  ]) {
+    assert.ok(types.includes(field), field);
+  }
+});

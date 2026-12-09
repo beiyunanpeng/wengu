@@ -9,6 +9,16 @@
 
 （2026-12-02 v0.9.0 定版后本区清空，后续条目从这里开始累积。）
 
+- **P9-4 诊断题题库检索补位（含后端·零迁移）**（2026-12-09，交付分支 `feat/p9-4-diagnostic-bank-fallback`，基线 `7e0fecf`）：
+  `services/diagnosis.py` 在 seed 诊断题为空时按 `topic_id` 检索 `problem_bank` **active** 现成题
+  （id asc 确定性取 1 条；voided 不进池），返回题干 + `diagnostic_source=bank` + `bank_item_id` +
+  `unaudited`/`blind_verified` 透传；seed 有则 **seed 优先**（source=seed）；双空维持 None **不猜题**；
+  bank `answer`/`acceptable_answers_json`/`verify`/`verify_vars_json` **绝不进响应**。
+  `api/concepts.py` 前置节点视图扩展来源/标签字段（向后兼容）；`PrerequisiteTree` 来源徽标
+  （内置诊断题 / 题库题）+ unaudited / 未二遍提示。**不 AI 生成**（AGENTS §2），P8-40 BFS/掌握度/
+  `_diagnostic_text` 零碰，零迁移。验证：后端全量 **1167**（+1）、前端 **218/0**（+1）、`tsc` 0、
+  `ruff` 绿、守卫 25；换靶 seed 优先 / voided 过滤各红字节还原；scratch 三场景（内置题/题库题/双空）截图。
+
 - **P9-3 家长周报叙述（含后端·迁移 0032）**（2026-12-09，交付分支 `feat/p9-3-parent-reports`，基线 `1e0570a`；退回修复基于 `8de241b`）：
   新增 `parent_reports` 表（week_start 唯一、narrative、source 固定 `ai`、created_at；业务表 24→25）。
   **退回新口径（决策人 2026-12-09 裁定）**：同 week_start **覆盖更新** narrative/created_at（source 仍 `ai`、

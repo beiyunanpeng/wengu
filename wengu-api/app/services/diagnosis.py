@@ -3,12 +3,13 @@
 硬纪律：
 - **只读**：只有 SELECT，不写任何表，不碰判分 / 排期 / 事件 / 掌握度公式。
 - **默认浅层**：`depth` 默认 1（只回直接前置），`depth`/`limit` 逐步展开；
-  **绝不在服务端一次递归整条链**（大 seed 会爆炸）。
+  **绝不在服务端一次递归整条链**（大 seed 会炸）。
 - **防环防爆炸**：visited 集 + 深度上限 + 节点上限三层；遍历是迭代 BFS，不递归。
 - **掌握度同源**：复用 `review._mastery_for`（已确认 concept 的 min mastery，P8-21 同源），
   绝不新造掌握度公式；知识点下无已确认 concept 时按 `recompute` 口径给 0.0（无信号 = 0）。
-- **不猜题**：`diagnostic_question` 只透出 seed 里的题干文本，字段为空或结构异常一律不给；
-  答案（seed 里的 `answer`）绝不外泄。
+- **不猜题**：`diagnostic_question` 先取 seed 题干（JSON `question` 或纯文本），为空/异常时
+  P9-4 从 `problem_bank` 按 topic 检索 **active** 现成题（id asc 确定性取 1 条）；
+  双空仍 None、绝不生成/编造。答案四字段（answer/acceptable/verify/verify_vars）一律不外泄。
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from app.models import (
     Mistake,
     MistakeVersion,
     PrerequisiteEdge,
+    ProblemBankItem,
 )
 from app.services.review import _confirmed_concepts, _mastery_for
 
@@ -54,7 +56,19 @@ class PrerequisiteNode:
     edge_type: str
     mastery: float
     diagnostic_question: str | None
+    diagnostic_source: str | None
+    diagnostic_bank_item_id: int | None
+    diagnostic_unaudited: bool | None
+    diagnostic_blind_verified: bool | None
     has_prerequisites: bool
+
+
+@dataclass(frozen=True)
+class _BankDiagnostic:
+    text: str
+    item_id: int
+    unaudited: bool | None
+    blind_verified: bool | None
 
 
 @dataclass(frozen=True)
@@ -93,6 +107,44 @@ def _diagnostic_text(raw: str | None) -> str | None:
         if isinstance(question, str) and question.strip():
             return question.strip()
     return None
+
+
+async def _bank_diagnostics(
+    session: AsyncSession, topic_ids: Sequence[str]
+) -> dict[str, _BankDiagnostic]:
+    """按 topic_id 取 active 题库的确定性第一条（id asc）；答案字段一律不选。"""
+
+    if not topic_ids:
+        return {}
+    rows = (
+        await session.execute(
+            select(
+                ProblemBankItem.topic_id,
+                ProblemBankItem.id,
+                ProblemBankItem.problem_text,
+                ProblemBankItem.unaudited,
+                ProblemBankItem.blind_verified,
+            )
+            .where(
+                ProblemBankItem.topic_id.in_(topic_ids),
+                ProblemBankItem.status == "active",
+            )
+            .order_by(ProblemBankItem.topic_id, ProblemBankItem.id)
+        )
+    ).all()
+    result: dict[str, _BankDiagnostic] = {}
+    for topic_id, item_id, text, unaudited, blind in rows:
+        if topic_id is None or topic_id in result:
+            continue
+        if not isinstance(text, str) or not text.strip():
+            continue
+        result[topic_id] = _BankDiagnostic(
+            text=text.strip(),
+            item_id=item_id,
+            unaudited=bool(unaudited) if unaudited is not None else None,
+            blind_verified=bool(blind) if blind is not None else None,
+        )
+    return result
 
 
 async def _walk(
@@ -228,11 +280,38 @@ async def diagnose_prerequisites(
     )
     root_mastery = await _topic_mastery(session, topic_id, concept_ids)
 
+    seed_diagnostics = {
+        parent_id: _diagnostic_text(topics[parent_id].diagnostic_question)
+        for parent_id in node_ids
+        if parent_id in topics
+    }
+    bank_needed = [
+        parent_id
+        for parent_id, text in seed_diagnostics.items()
+        if text is None
+    ]
+    bank_diagnostics = await _bank_diagnostics(session, bank_needed)
+
     items: list[PrerequisiteNode] = []
     for parent_id, level, edge_type in found:
         topic = topics.get(parent_id)
         if topic is None:
             continue
+        diagnostic_question = seed_diagnostics.get(parent_id)
+        diagnostic_source: str | None = None
+        bank_item_id: int | None = None
+        diagnostic_unaudited: bool | None = None
+        diagnostic_blind_verified: bool | None = None
+        if diagnostic_question is not None:
+            diagnostic_source = "seed"
+        else:
+            bank = bank_diagnostics.get(parent_id)
+            if bank is not None:
+                diagnostic_question = bank.text
+                diagnostic_source = "bank"
+                bank_item_id = bank.item_id
+                diagnostic_unaudited = bank.unaudited
+                diagnostic_blind_verified = bank.blind_verified
         items.append(
             PrerequisiteNode(
                 topic_id=parent_id,
@@ -241,7 +320,11 @@ async def diagnose_prerequisites(
                 depth=level,
                 edge_type=edge_type,
                 mastery=await _topic_mastery(session, parent_id, concept_ids),
-                diagnostic_question=_diagnostic_text(topic.diagnostic_question),
+                diagnostic_question=diagnostic_question,
+                diagnostic_source=diagnostic_source,
+                diagnostic_bank_item_id=bank_item_id,
+                diagnostic_unaudited=diagnostic_unaudited,
+                diagnostic_blind_verified=diagnostic_blind_verified,
                 has_prerequisites=parent_id in expandable,
             )
         )
