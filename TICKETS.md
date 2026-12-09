@@ -6580,7 +6580,7 @@ U4→P8-27、U2→P8-28 为决策人当日确认"随这批做"的未完成功能
 
 ### P9-4 详卡 · U1 诊断题题库检索补位（含后端·零迁移；批次 9）
 
-- **状态**：**已交付待审**（2026-12-09 施工方交付，分支 `feat/p9-4-diagnostic-bank-fallback`，基线 `7e0fecf`；PR→SHA 锚点待合并后回填。U1（P8-40，PR#126 → main `db5b5ad`）收尾票，第 9 批末票）。
+- **状态**：**已合并**（2026-12-09 施工方交付 `60ed839`（基线 `7e0fecf`）→ **PR #133 → main `1d7651b`** squash、分支已删。审核方独立验收：`test_prerequisites_api` 9 passed（宿主复跑同数）、前端 218/0、tsc 0、ruff 绿、守卫 25；CI 日志实取 api **1167 passed in 334.23s**；红线 `migrations/`/`models/`/`requirements.txt`/`main.py` diff=0；自造换靶 2 枚（`order_by` 倒序红 / `answer` 塞进 SELECT 拼进题干红），字节还原 sha `2defa0dc…` diff=0；夹具带牙核实（voided 故意小 id、第三条大 id、seed 并存、双空节点）。偏差裁定：题干空白顺延无独立用例登记观察项。U1（P8-40，PR#126 → main `db5b5ad`）收尾票，第 9 批末票收官）。
 
 **背景（2026-12-08 盘上实取）**：P8-40 交付 `services/diagnosis.py`——`_diagnostic_text` 只取 seed `diagnostic_question` 题干（JSON `question` 或纯文本），空/异常一律 None **不猜题**、seed 答案不外泄；端点 `GET /api/knowledge/{topic_id}/prerequisites`（api/concepts.py:182-206，`diagnostic_question` 透出）；前端 `PrerequisiteTree.tsx` 非空才显示诊断小题。`ProblemBankItem` 有 `topic_id` FK（models/grading.py:72，ondelete SET NULL）+ `status` CHECK（'active'/'voided'，:85-89）+ `verify_status` + `unaudited`/`blind_verified` 标签 + `answer`/`verify` 字段。
 

@@ -8726,3 +8726,15 @@ compose、Dockerfile、两份 README、`目录结构.md`、`backup-restore.md` /
 - **第 84 次审核方卡面缺陷**（§7 第 68 条）：P9-3 必改清单漏 `main.py` include_router + `models/__init__.py` 导出两处必然连带（第 82 次前端 App.tsx 同族的后端复发）；施工方按投单包纪律上报、审核方追认，处置正确。固化教训已续写：新端点/新模型票必列「路由文件 + main.py 注册 + 模型文件 + models/__init__.py 导出」四处。
 - 部署前生产库备份：`VACUUM INTO D:/MyProducts/StudyDesk/.backups/p93-deploy-pre0032.db`（head 0031 时点）。
 - **串行下一票 = P9-4 U1 诊断题题库检索补位（零迁移，第 9 批末票），投单块已在盘（`3177933`），待「投」。**
+
+
+### P9-4 合并留痕（2026-12-09，审核方）
+
+- **PR #133 → main `1d7651b`**（squash；交付提交 `60ed839`；基线 `7e0fecf` = 当时 main，无分叉、**免 rebase**；分支合并后已删）。
+- CI 三 job 全绿：api 5m56s（日志实取 **1167 passed in 334.23s** = 基线 1166+1）/ web 19s / transcribe 6s。
+- 审核方独立复验：diff 面 10 文件 +314/−8 全在白名单；`test_prerequisites_api` 9 passed（沙箱与宿主各跑一次同数）；前端 **218/0**、tsc 0、宿主守卫 25。
+- 实码取证：`_bank_diagnostics` SELECT 仅 5 列（answer/acceptable_answers_json/verify/verify_vars_json **不进 SELECT**）、`status=='active'`、`order_by(topic_id, id)`、每 topic 首条即留、空白题干 `continue` 顺延；seed 优先分支与双空 None 分支齐备；P8-40 交付面（BFS/visited/`_mastery_for`/`_diagnostic_text`）零碰。
+- 审核方自造换靶 2 枚（避开施工方两靶「seed 优先恒假」「voided 过滤去掉」）：① `order_by` 改 `id.desc()` → `test_diagnostic_bank_fallback_priority_active_only_and_no_leak` **红**（确定性排序有牙）；② 把 `ProblemBankItem.answer` 加进 SELECT 并拼进返回题干 → 同用例 **红**（8 个秘密串断言真有牙）；两靶字节还原 sha `2defa0dc…` diff=0。
+- 夹具带牙独立核实：voided 题故意 id 最小（漏 status 过滤会被选中）、第三条 active id 更大不应选（排序有牙）、同 topic seed 与题库并存（优先级有牙）、`cnm_none` 双空节点（空集护栏）。
+- 偏差裁定：① 题库题只取题干、不展示题型/选项/图表（卡面未要求扩展，认可）；② 空白题干顺延仅运行态取证、无独立用例（卡面 DoD 未要求，**登记观察项**，如后续要证可随下票补）；③ docstring 笔误自改（会爆炸→会炸）无碍。
+- **第 9 批 P9-1/P9-2/P9-3/P9-4 全部合并部署收官。** 下一步 = 审核方整理**第 5–9 批统一真机人工核对清单**（按多票演进后的最终态写、标注归属页；含 P7-1 真机 13 项欠账、ReviewCalendarPage deadline 显示口径观察项、题库题展示形态观感项）交决策人批末统一验收。
